@@ -69,7 +69,7 @@ units, mark only the shelves that fell short, or carry a mark one period early.
 
 A planner that is written in the normal way sees only its log. Each log it gets is a separate copy
 that ends with the period before, in arrays that can't be edited. The demand has no public way to
-read its numbers, and it refuses to be printed or pickled.
+read its numbers. Printed, it shows only its size, and it refuses to be pickled.
 
 This stops mistakes. It doesn't stop somebody who wants to cheat:
 
