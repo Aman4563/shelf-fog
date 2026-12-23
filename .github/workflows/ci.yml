@@ -62,9 +62,11 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run mypy --strict src scripts eval
       - run: uv run shelffog fetch vn2
-      - run: uv run pytest
+      - run: uv run pytest --durations=10
         env:
           TEST_PROCESSES: "4"
+          # The trees use 2 threads each. Waiting ones must leave the processor to the others.
+          OMP_WAIT_POLICY: passive
 
   browser-check-rules:
     # Only the rules. The check itself needs a quiet machine and a browser, so it is run by hand.
