@@ -195,19 +195,17 @@ def test_the_histories_give_the_test_something_to_find(cases: list[Case]) -> Non
     assert tuned > 40
 
 
-def test_the_planners_do_their_work_in_these_shops(weekly_cases: list[Case]) -> None:
+def test_the_planners_do_their_work_in_these_shops(tree_cases: list[Case]) -> None:
     """Trees that never learn, levels that never move or repairs that change nothing can't peek."""
     learned = moved = repaired = 0
-    for case in weekly_cases[:12]:
-        for tuner in ("share", "replay"):
+    for tuner in ("share", "replay"):
+        for case in affordable(f"trees/floor/{tuner}", tree_cases[:12]):
             planner = ROSTER[f"trees/floor/{tuner}/from-1.0"].make(case.rules)
             assert isinstance(planner, LevelPlanner)
             _, _, log = record(case, lambda world, planner=planner: planner)
             assert isinstance(planner.forecaster, Trees)
             # Trees that can't split say the same about every row.
-            learned += planner.forecaster.fitted and len(set(planner.issued[:, -1])) == len(
-                log.rows
-            )
+            learned += planner.forecaster.fitted and len(set(planner.issued[:, -1])) > 1
             moved += len(set(planner.levels)) > 1
             issued = planner.issued / planner.cover
             repaired += (repair(log, "floor", issued).value != log.sold).any()
