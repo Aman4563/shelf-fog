@@ -5,8 +5,13 @@ Usage: python3 scripts/check_wall.py
 
 Inside src/shelffog, only shop.py opens the demand and the ledger. No other module may import
 shop.py, the evaluation or the tests, and only the command line may load the recorded sales. The
-usual ways around an import statement are refused too. Exit 0 when the wall holds, 1 with one line
-per problem, 2 when a file can't be read. Standard library only.
+usual ways around an import statement are refused too.
+
+In the folder eval, which may open both, a shop is only run by ``replay``. So nothing is measured
+that is not in the roster, whose planners are all tested for peeking.
+
+Exit 0 when the wall holds, 1 with one line per problem, 2 when a file can't be read. Standard
+library only.
 """
 
 from __future__ import annotations
@@ -16,7 +21,9 @@ import sys
 from collections.abc import Iterator
 from pathlib import Path, PurePosixPath
 
-PACKAGE = Path(__file__).resolve().parents[1] / "src" / "shelffog"
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGE = ROOT / "src" / "shelffog"
+EVALUATION = ROOT / "eval"
 TRUTH = "shop.py"
 LOADS_DATA = "cli.py"
 # Modules of this package that need care, and the names that every module may take from them.
@@ -26,9 +33,39 @@ GUARDED: dict[str, set[str]] = {
     "shelffog.cli": set(),
 }
 OUTSIDE = {"eval", "tests", "support", "scripts"}
-BACK_DOORS = {"builtins", "ctypes", "gc", "importlib", "inspect", "sys"}
+BACK_DOORS = {
+    "builtins",
+    "ctypes",
+    "gc",
+    "importlib",
+    "inspect",
+    "pickle",
+    "runpy",
+    "subprocess",
+    "sys",
+}
+# Names of shop.py, refused wherever they come from: another module may have imported them.
+SEALED = {"Demand", "Ledger", "Shop", "replay"}
 CALLS = {"__import__", "compile", "eval", "exec"}
-ATTRIBUTES = {"_demand", "_entries", "_not_observed", "_wanted", "__globals__", "__subclasses__"}
+PRIVATE = {"_demand", "_entries", "_not_observed", "_opens", "_roster", "_start", "_wanted"}
+FRAMES = {
+    "__closure__",
+    "__globals__",
+    "__subclasses__",
+    "__traceback__",
+    "_getframe",
+    "ag_frame",
+    "cell_contents",
+    "cr_frame",
+    "f_back",
+    "f_builtins",
+    "f_globals",
+    "f_locals",
+    "gi_frame",
+    "tb_frame",
+    "tb_next",
+}
+ATTRIBUTES = PRIVATE | FRAMES | BACK_DOORS | SEALED
 
 
 def imported(node: ast.Import | ast.ImportFrom, name: str) -> Iterator[tuple[str, str]]:
@@ -53,6 +90,8 @@ def refusal(module: str, taken: str, name: str) -> str | None:
         return f"{module} belongs to the evaluation or the tests"
     if top in BACK_DOORS:
         return f"{module} can reach around the wall"
+    if taken in BACK_DOORS | CALLS | SEALED | PRIVATE:
+        return f"{taken} is refused, also from {module}"
     if top == "shelffog" and not taken:
         return f"{module}: import names, not whole modules of this package"
     if module not in GUARDED or taken in GUARDED[module]:
@@ -72,8 +111,24 @@ def problems(name: str, text: str) -> list[str]:
         elif isinstance(node, ast.Name) and node.id in CALLS:
             found.append((node.lineno, f"{node.id} can reach around the wall"))
         elif isinstance(node, ast.Attribute) and node.attr in ATTRIBUTES:
-            found.append((node.lineno, f"{node.attr} is sealed"))
+            found.append((node.lineno, f".{node.attr} can reach around the wall"))
     return [f"{name}:{line}: {reason}" for line, reason in sorted(found)]
+
+
+def evaluation_problems(name: str, text: str) -> list[str]:
+    """One line per way around the roster in a module of the evaluation."""
+    found = []
+    for node in ast.walk(ast.parse(text)):
+        used = ""
+        if isinstance(node, ast.Attribute) and node.attr in PRIVATE:
+            used = node.attr
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+            used = node.func.attr if node.func.attr == "step" else ""
+        elif isinstance(node, ast.ImportFrom | ast.Import):
+            used = next((alias.name for alias in node.names if alias.name in PRIVATE), "")
+        if used and isinstance(node, ast.expr | ast.stmt):
+            found.append((node.lineno, f"{used}: run a planner of the roster with replay"))
+    return [f"eval/{name}:{line}: {reason}" for line, reason in sorted(found)]
 
 
 def main() -> int:
@@ -88,6 +143,9 @@ def main() -> int:
             if name != TRUTH
             for line in problems(name, path.read_text(encoding="utf-8"))
         ]
+        for path in sorted(EVALUATION.rglob("*.py")):
+            name = path.relative_to(EVALUATION).as_posix()
+            found += evaluation_problems(name, path.read_text(encoding="utf-8"))
     except (OSError, SyntaxError, ValueError) as error:
         print(f"check-wall: {error}", file=sys.stderr)
         return 2

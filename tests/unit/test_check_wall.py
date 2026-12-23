@@ -58,6 +58,28 @@ def test_this_package_keeps_the_wall() -> None:
         "x = eval('1')",
         "wanted = thing._wanted",
         "found = object.__subclasses__()",
+        "x = shop._demand",
+        "x = shop._entries",
+        "x = shop._start",
+        "x = order.__globals__",
+        "import builtins",
+        "import tests.support",
+        "from tests.support import build",
+        "import runpy",
+        "import pickle",
+        "from subprocess import run",
+        "from os import sys",
+        "from numpy import sys as s",
+        "import os\nos.sys.modules",
+        "from shelffog.log import Demand",
+        "from .planner import Shop as S",
+        "from shelffog.roster import _roster",
+        "from .planner import exec",
+        "x = frame.f_back.f_locals",
+        "x = error.__traceback__",
+        "x = error.tb_frame",
+        "x = work.gi_frame",
+        "x = make.__closure__[0].cell_contents",
     ],
 )
 def test_a_planner_module_with_this_line_is_refused(line: str) -> None:
@@ -71,6 +93,7 @@ def test_a_planner_module_with_this_line_is_refused(line: str) -> None:
         "from shelffog.rules import Rules, play",
         "from .rules import Rules",
         "from shelffog import __version__",
+        "from shelffog.roster import ROSTER, Entry",
         "from shelffog.data import Row",
         "import numpy as np",
         "model.eval()",
@@ -103,6 +126,31 @@ def test_a_leak_in_a_folder_is_found(
     monkeypatch.setattr(check, "PACKAGE", tmp_path)
     assert check.main() == 1
     assert "deep/planner.py:2: " in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("line", "refused"),
+    [
+        ("from shelffog.shop import Demand, Shop, replay", False),
+        ("replay(shop, 'moving average', log)", False),
+        ("size = tuner.step", False),
+        ("seen = shop.step(order)", True),
+        ("from shelffog.roster import _roster", True),
+        ("roster._roster['mine'] = entry", True),
+        ("shop._entries", True),
+    ],
+)
+def test_the_evaluation_only_runs_the_roster(
+    line: str,
+    refused: bool,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    (tmp_path / "grid.py").write_text(line)
+    monkeypatch.setattr(check, "EVALUATION", tmp_path)
+    assert check.main() == int(refused)
+    assert ("eval/grid.py:1: " in capsys.readouterr().out) is refused
 
 
 def test_an_empty_folder_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
