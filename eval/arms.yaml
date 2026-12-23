@@ -1,4 +1,5 @@
 # What the grid compares. Every planner here is in the roster, src/shelffog/roster.py.
+# Where a tuned planner ends up depends on the level it starts from, so each one starts from three.
 # The view "all-sales" and the tuner "truth" are yardsticks: no real shop could run them.
 main:
   studies: [vn2]
@@ -6,10 +7,12 @@ main:
   views: [none, drop, floor, all-sales]
   tuners: [share, replay, truth]
   lost: [10, 4, 2]
-# The same weekly sales, with nothing wanted in weeks marked as out of stock.
+  starts: [1, 1.5, 2]
+# The same weekly sales, with nothing wanted in weeks marked as out of stock. Not judged.
 flagged_weeks_as_zero:
   studies: [vn2-zeros]
   forecasters: [average, trees]
   views: [none, drop, floor, all-sales]
   tuners: [share, replay]
   lost: [10]
+  starts: [1, 1.5, 2]

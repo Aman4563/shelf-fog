@@ -12,8 +12,9 @@ So every view of the empty shelf gets the same settings. They go into the packag
 
 ``levels`` runs every fixed level with the true cost, to learn two things. The share of empty
 shelves at the cheapest level with all sales shown becomes the target of the share tuner. The
-cheapest level of each planner goes into eval/truth.json, for the yardsticks tuned with the truth. A
-cheapest level at the edge of the levels is never used: a cheaper one may lie beyond.
+cheapest level of each planner goes into eval/truth.json, for the yardsticks tuned with the truth.
+If the cheapest level is the highest there is, it is never used: a cheaper one may lie beyond. Each
+cost of a lost sale has its own target, and a missing one stops only the planners that need it.
 
 Finished trials and runs are kept, so each step can stop and go on. Commit both files afterwards:
 the no-peeking tests then go through the planners with the settings that were chosen.
@@ -36,7 +37,7 @@ if __name__ == "__main__":  # so that this file can be run by its path
 
 from eval.arms import TRUTH, read_cells
 from eval.grid import CACHE, Todo, loader, run_all
-from eval.measure import Run, code_digest, read_result, save_result
+from eval.measure import Run, code_digest, libraries, machine, read_result, save_result
 from eval.opening import live
 from eval.periods import TUNE, VALIDATE, WEEK, Span
 from eval.studies import Study, StudyError
@@ -140,6 +141,11 @@ def forecaster_of(candidate: dict[str, Any], cover: int) -> Forecaster:
     return Tsb(candidate["alpha"], candidate["beta"])
 
 
+def trial_stamp(candidate: dict[str, Any], study: Study, span: Span) -> str:
+    parts = [candidate, study.digest, repr(span), code_digest(), libraries(), machine()]
+    return hashlib.sha256(json.dumps(parts).encode()).hexdigest()
+
+
 def choose_forecasts(
     study: Study, span: Span, folder: Path, tried: Sequence[dict[str, Any]], minutes: float | None
 ) -> dict[str, Any] | None:
@@ -148,8 +154,7 @@ def choose_forecasts(
     found: Mornings | None = None
     errors = []
     for candidate in tried:
-        text = json.dumps([candidate, study.digest, repr(span), code_digest(), POWER])
-        stamp = hashlib.sha256(text.encode()).hexdigest()
+        stamp = trial_stamp(candidate, study, span)
         path = folder / "forecasts" / f"{stamp[:16]}.json"
         kept = read_result(path)
         if kept is None or kept["stamp"] != stamp:
@@ -184,10 +189,9 @@ class Cheapest:
 
 
 def cheapest(costs: dict[float, int]) -> Cheapest:
-    """Between equals, the lowest level. The lowest and the highest level tried are the edges."""
+    """Between equals, the lowest level. Only the highest is an edge: 0 orders nothing."""
     level = min(costs, key=lambda level: (costs[level], level))
-    # An equally cheap neighbour outside the choice is a flat curve, not an edge. This is stricter.
-    return Cheapest(level, level in (min(costs), max(costs)))
+    return Cheapest(level, level == max(costs))
 
 
 def sweep(only: str = "") -> Todo:
@@ -206,7 +210,7 @@ def sweep(only: str = "") -> Todo:
 
 
 def learn(results: Callable[[str], dict[str, Any]]) -> tuple[Any, Any, list[str]]:
-    """Targets for the share tuner, levels for the yardsticks, and every cheapest level at an edge.
+    """Targets for the share tuner, levels for the yardsticks, and each cheapest level at the edge.
 
     ``results`` gives the result of a planner by its name in the roster.
     """
@@ -226,8 +230,10 @@ def learn(results: Callable[[str], dict[str, Any]]) -> tuple[Any, Any, list[str]
                     edges.append(f"{forecaster}/{view}, lost sale at {lost}")
                 elif view == "all-sales":
                     run = runs[best.level]
-                    share = sum(run["emptied"]) / sum(run["judged"])
-                    targets.setdefault(forecaster, {})[str(lost)] = share
+                    # At level 0 there may be no shelf left to judge, and so nothing to aim at.
+                    if sum(run["judged"]):
+                        share = sum(run["emptied"]) / sum(run["judged"])
+                        targets.setdefault(forecaster, {})[str(lost)] = share
     return targets, levels, edges
 
 
@@ -254,9 +260,7 @@ def estimate(study: Study) -> dict[str, float]:
     def run(periods: int) -> float:
         return (periods // refit + 1) * fit + periods * order
 
-    cells = [
-        cell for cell in read_cells() if cell.study == study.name and cell.forecaster == "trees"
-    ]
+    cells = [cell for cell in read_cells() if cell.forecaster == "trees"]
     return {
         "one fit": fit,
         "one forecast": order,
@@ -326,13 +330,18 @@ def levels_step(
     targets, levels, edges = learn(results)
     write_whole(truth, json.dumps(levels, indent=2) + "\n")
     for edge in edges:
-        print(f"the cheapest level is at the edge, so it is not used: {edge}")
-    if any(set(targets.get(name, {})) != {str(lost) for lost in LOST} for name in FORECASTERS):
-        print("a target is missing, so no target was saved: the levels must reach further")
-        return 1
+        print(f"the cheapest level is the highest there is, so it is not used: {edge}")
     update(settings, {"targets": targets})
     print(f"the targets are in {settings.name} and the yardsticks' levels in {truth.name}")
-    return 0
+    lacking = [
+        f"{name}, lost sale at {lost}"
+        for name in FORECASTERS
+        for lost in LOST
+        if str(lost) not in targets.get(name, {})
+    ]
+    for one in lacking:
+        print(f"no target, so the planners that need it can't run: {one}")
+    return 1 if lacking else 0
 
 
 if __name__ == "__main__":

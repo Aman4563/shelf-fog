@@ -27,7 +27,15 @@ from shelffog.shop import Ledger, replay_with_notes
 
 ROOT = Path(__file__).resolve().parents[1]
 # What a result depends on, beside the sales. The rest of eval only chooses or reads results.
-CODE = ("src/shelffog", "eval/measure.py", "eval/opening.py", "eval/periods.py", "eval/studies.py")
+LIBRARIES = ("numpy", "lightgbm")
+CODE = (
+    "src/shelffog",
+    "eval/measure.py",
+    "eval/opening.py",
+    "eval/periods.py",
+    "eval/studies.py",
+    "eval/tune.py",
+)
 
 
 @dataclass(frozen=True)
@@ -53,7 +61,7 @@ def code_digest() -> str:
 
 @cache
 def commit() -> str:
-    """Git's name for the code, marked if a tracked file differs from it."""
+    """Git's name for the code, marked if any file differs from it or isn't in it."""
 
     def git(*words: str) -> str:
         done = subprocess.run(  # noqa: S603
@@ -66,18 +74,27 @@ def commit() -> str:
         )
         return done.stdout.strip()
 
-    return git("rev-parse", "HEAD") + ("-changed" if git("status", "--porcelain", "-uno") else "")
+    return git("rev-parse", "HEAD") + ("-changed" if git("status", "--porcelain") else "")
 
 
 def settings_of(run: Run) -> dict[str, Any]:
     """The settings that this planner uses, so that choosing others leaves its results valid."""
     found = asdict(read_settings())
-    forecaster, _, tuner = run.planner.rpartition(" ")[2].split("/")
+    forecaster, _, tuner = run.planner.rpartition(" ")[2].split("/")[:3]
     used = {"average": ["window"], "tsb": ["alpha", "beta"], "trees": ["trees"]}[forecaster]
     settings = {name: found[name] for name in used}
     if tuner == "share":
         settings["target"] = found["targets"].get(forecaster, {}).get(run.lost)
     return settings
+
+
+def libraries() -> dict[str, str]:
+    return {name: version(name) for name in LIBRARIES}
+
+
+def machine() -> str:
+    """Trees may round differently on another kind."""
+    return f"{platform.system()} {platform.machine()}"
 
 
 def stamp(run: Run, study: Study) -> str:
@@ -87,9 +104,9 @@ def stamp(run: Run, study: Study) -> str:
         "sales": study.digest,
         "code": code_digest(),
         "settings": settings_of(run),
-        "libraries": {name: version(name) for name in ("numpy", "lightgbm")},
-        # Trees may round differently on another kind of machine.
-        "machine": f"{platform.system()} {platform.machine()}",
+        "libraries": libraries(),
+        "machine": machine(),
+        "commit": commit(),
     }
     text = json.dumps(parts, sort_keys=True, default=str)
     return hashlib.sha256(text.encode()).hexdigest()
@@ -127,6 +144,14 @@ def dead_rows(log: ShopLog, ledger: Ledger, past: int, window: int) -> tuple[Any
     return dead, dead & (ledger.lost[:, -window:] > 0).any(axis=1)
 
 
+def bare_openings(log: ShopLog) -> Any:
+    """Rows that opened with nothing on the shelf and nothing on its way. They sold too little."""
+    first = log.open.argmax(axis=1)
+    every = np.arange(len(log.rows))
+    stock = log.shelf[every, first].sum(axis=1) + log.transit[every, first].sum(axis=1)
+    return log.open[every, first] & (stock == 0)
+
+
 def measure(run: Run, study: Study, registry: Registry | None = None) -> dict[str, Any]:
     """Play the whole span and score its last part. The stock is never restarted."""
     entry = ROSTER[run.planner]
@@ -155,6 +180,8 @@ def measure(run: Run, study: Study, registry: Registry | None = None) -> dict[st
         "sales": study.digest,
         "settings": settings_of(run),
         "stamp": stamp(run, study),
+        "libraries": libraries(),
+        "machine": machine(),
         "rows": [row.id for row in study.rows],
         "products": [row.product for row in study.rows],
         "stores": [row.store for row in study.rows],
@@ -162,6 +189,8 @@ def measure(run: Run, study: Study, registry: Registry | None = None) -> dict[st
         "lost_units": ledger.lost[:, scored].sum(axis=1).tolist(),
         "forecast_error": error.tolist(),
         "own_sales": sold.tolist(),
+        "opened": log.open[:, -1].tolist(),
+        "opened_without_stock": bare_openings(log).tolist(),
         "dead": dead.tolist(),
         "dead_but_wanted": wanted.tolist(),
         "emptied": counts.emptied.tolist(),

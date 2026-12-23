@@ -17,7 +17,7 @@ if __name__ == "__main__":  # so that this file can be run by its path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from eval.arms import Cell, MissingLevel, TruthLevels, read_cells, read_truth
-from eval.measure import Run, measure, read_result, save_result, stamp
+from eval.measure import Run, commit, measure, read_result, save_result, stamp
 from eval.periods import VALIDATE
 from eval.studies import Study, StudyError, load_study
 from shelffog.data import DataError
@@ -77,7 +77,7 @@ def plan(cells: Iterable[Cell], truth: TruthLevels) -> tuple[Todo, list[str]]:
         except MissingLevel as error:
             refused.append(str(error))
             continue
-        if planner not in ROSTER:
+        if planner not in ROSTER or cell.lost not in ROSTER[planner].lost:
             refused.append(f"{cell.key}: its settings were not chosen yet")
             continue
         todo.append((cell.key, Run(cell.study, VALIDATE, planner, cell.lost)))
@@ -98,6 +98,9 @@ def main() -> int:
     if asked.list:
         print("\n".join(cell.key for cell in cells))
         return 0
+    if commit().endswith("-changed"):
+        print("grid: commit your changes, or the results can't be traced", file=sys.stderr)
+        return 2
     todo, refused = plan(cells, read_truth())
     for reason in refused:
         print(f"can't run: {reason}", file=sys.stderr)

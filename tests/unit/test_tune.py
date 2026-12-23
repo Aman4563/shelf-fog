@@ -21,9 +21,10 @@ def test_the_cheapest_level() -> None:
     assert cheapest(costs) == Cheapest(0.625, at_edge=False)
 
 
-@pytest.mark.parametrize("costs", [{0.5: 3, 0.625: 4, 0.75: 9}, {0.5: 9, 0.625: 4, 0.75: 3}])
-def test_the_cheapest_level_at_the_edge_is_marked(costs: dict[float, int]) -> None:
-    assert cheapest(costs).at_edge
+def test_only_the_highest_level_is_an_edge() -> None:
+    """Below 0 there is nothing to order, so 0 is an answer like any other."""
+    assert cheapest({0.0: 9, 0.125: 4, 0.25: 3}).at_edge
+    assert cheapest({0.0: 3, 0.125: 4, 0.25: 9}) == Cheapest(0.0, at_edge=False)
 
 
 def test_the_same_orders_at_another_cost_of_a_lost_sale() -> None:
@@ -40,7 +41,7 @@ def results_with_the_best_at(best: dict[str, float]) -> Any:
             "cost": [100 + int(80 * abs(level - best[view]))],
             "lost_units": [0],
             "lost_sale": 10,
-            "emptied": [int(100 * (3 - level)), 0],
+            "emptied": [int(100 * (6 - level)), 0],
             "judged": [500, 500],
         }
 
@@ -51,12 +52,12 @@ def test_the_target_is_the_share_at_the_cheapest_level_with_all_sales_shown() ->
     best = {"none": 1.5, "drop": 1.0, "floor": 0.75, "all-sales": 2.0}
     targets, levels, edges = learn(results_with_the_best_at(best))
     assert not edges
-    assert targets["trees"] == {"10": 0.1, "4": 0.1, "2": 0.1}
+    assert targets["trees"] == {"10": 0.4, "4": 0.4, "2": 0.4}
     assert levels["tsb"] == {view: {str(lost): best[view] for lost in LOST} for view in VIEWS}
 
 
 def test_a_level_at_the_edge_teaches_nothing() -> None:
-    best = {"none": 0.5, "drop": 1.0, "floor": 1.0, "all-sales": 3.0}
+    best = {"none": 6.0, "drop": 1.0, "floor": 1.0, "all-sales": 6.0}
     targets, levels, edges = learn(results_with_the_best_at(best))
     assert targets == {}
     assert (
@@ -66,6 +67,41 @@ def test_a_level_at_the_edge_teaches_nothing() -> None:
     )
     assert len(edges) == 3 * 2 * 3
     assert "average/none, lost sale at 10" in edges
+
+
+def test_an_edge_at_one_cost_leaves_the_targets_of_the_others() -> None:
+    """The dearer a lost sale, the higher the cheapest level."""
+
+    def results(name: str) -> dict[str, Any]:
+        level = float(name.partition("@")[2])
+        # At a cost of 10 the lost units outweigh the rest up to the top. At 4 and 2 they don't.
+        held, lost = int(100 * level**2), int(100 * (20 - 2 * level))
+        if name.startswith("YARDSTICK tsb"):
+            held = 0
+        return {
+            "cost": [held + 10 * lost],
+            "lost_units": [lost],
+            "lost_sale": 10,
+            "emptied": [int(10 * (6 - level))],
+            "judged": [100],
+        }
+
+    targets, levels, edges = learn(results)
+    assert targets == {name: {"4": 0.2, "2": 0.4} for name in ("average", "trees")}
+    assert levels["average"]["none"] == {"10": None, "4": 4.0, "2": 2.0}
+    assert "average/all-sales, lost sale at 10" in edges
+
+
+def test_nothing_to_judge_gives_no_target() -> None:
+    honest = results_with_the_best_at(dict.fromkeys(VIEWS, 0.0))
+
+    def results(name: str) -> dict[str, Any]:
+        found: dict[str, Any] = honest(name)
+        return found | {"judged": [0, 0], "emptied": [0, 0]}
+
+    targets, levels, edges = learn(results)
+    assert targets == {} and not edges
+    assert levels["trees"]["none"]["10"] == 0.0
 
 
 def test_the_sweep_runs_every_level_on_the_tuning_period() -> None:
@@ -132,6 +168,30 @@ def test_the_choice_can_stop_and_go_on(tmp_path: Path) -> None:
     assert chosen is not None and set(chosen) == {"window", "alpha", "beta", "trees"}
     # All is on file now, so no time is needed.
     assert tune.choose_forecasts(study, SHORT, tmp_path, tried, minutes=0) == chosen
+
+
+def test_a_kept_trial_is_reused_for_the_same_sales_and_libraries_only(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    tried: list[dict[str, Any]] = [{"window": 13}, {"window": 2}]
+    runs = []
+    honest = tune.error_of
+    monkeypatch.setattr(tune, "error_of", lambda *a: runs.append(1) or honest(*a))
+
+    def choose(seed: int = 6) -> None:
+        tune.choose_forecasts(made_up(seed=seed), SHORT, tmp_path, tried, minutes=None)
+        runs.append(0)
+
+    choose()
+    choose()
+    assert runs == [1, 1, 0, 0]
+    choose(seed=7)
+    assert runs == [1, 1, 0, 0, 1, 1, 0]
+    monkeypatch.setattr(tune, "libraries", lambda: {"numpy": "0"})
+    choose()
+    monkeypatch.setattr(tune, "machine", lambda: "another kind")
+    choose()
+    assert runs[7:] == [1, 1, 0, 1, 1, 0]
 
 
 def test_the_levels_are_learned_and_written_down(
