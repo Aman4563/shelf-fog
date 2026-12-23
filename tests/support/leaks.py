@@ -1,9 +1,11 @@
 """Planted leaks. The no-peeking tests must find every one of them."""
 
 from collections.abc import Callable
+from dataclasses import replace
 
 import numpy as np
 
+from eval.opening import Openings, opening_stock, wait_for
 from shelffog import roster
 from shelffog.log import Observed, Planner, ShopLog
 from shelffog.roster import Entry
@@ -11,7 +13,7 @@ from shelffog.rules import Units
 from shelffog.shop import Shop, replay
 from support import planners
 from support.build import open_log, recorded
-from support.peeking import World, build_shop
+from support.peeking import Case, World, build_shop, joining
 
 Secret = Callable[[World, int], Units]
 
@@ -147,8 +149,28 @@ LOGS: dict[str, Callable[[Shop, Observed], Observed]] = {
     "tomorrow's mark": tomorrows_mark,
 }
 
-# Opening stock worked out with sales from this many periods after the opening morning.
-OPENINGS = {"opening stock from later sales": 3}
+# The opening rule, spoiled.
+
+
+def stock_from_later_sales(case: Case) -> Openings:
+    """The stock counts the 3 periods after the opening morning as well."""
+    joined = joining(case)
+    mornings = joined.opens + case.past + 3
+    wait = wait_for(case.every)
+    return replace(joined, stock=opening_stock(case.sales, case.hidden, mornings, wait, case.rules))
+
+
+def one_period_early(case: Case) -> Openings:
+    """A row joins on the morning of the last period it still had to wait for."""
+    joined = joining(case)
+    early = (joined.opens > 0) & (joined.opens <= case.periods)
+    return replace(joined, opens=joined.opens - early)
+
+
+OPENINGS: dict[str, Callable[[Case], Openings]] = {
+    "opening stock from later sales": stock_from_later_sales,
+    "opening on a period still to come": one_period_early,
+}
 
 
 def write_too_much(leak: Callable[[Shop, Observed], Observed]) -> None:

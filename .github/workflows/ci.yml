@@ -63,6 +63,8 @@ jobs:
       - run: uv run mypy --strict src scripts eval
       - run: uv run shelffog fetch vn2
       - run: uv run pytest
+        env:
+          TEST_PROCESSES: "4"
 
   browser-check-rules:
     # Only the rules. The check itself needs a quiet machine and a browser, so it is run by hand.

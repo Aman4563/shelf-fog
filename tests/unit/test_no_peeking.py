@@ -8,11 +8,13 @@ from datetime import date, timedelta
 import numpy as np
 import pytest
 from support import leaks, planners
-from support.build import WEEK, open_log
+from support.build import DAY, WEEK, open_log
 from support.peeking import (
     Case,
     build_shop,
+    cast,
     differences,
+    families,
     find_peeks,
     new_processes,
     play_worlds,
@@ -22,8 +24,12 @@ from support.peeking import (
 )
 
 from shelffog.data import Row
+from shelffog.forecast import Trees
 from shelffog.log import ShopLog
+from shelffog.planner import LevelPlanner
+from shelffog.repair import repair
 from shelffog.roster import ROSTER
+from shelffog.settings import LOST
 from shelffog.shop import Demand
 
 HISTORIES = 50
@@ -40,14 +46,24 @@ def pool() -> Iterator[ProcessPoolExecutor]:
         yield started
 
 
-@pytest.mark.parametrize("name", ROSTER)
+def test_every_planner_plays_in_the_test(cases: list[Case]) -> None:
+    """Each entry of the roster plays at least one shop, and each cost of a lost sale is met."""
+    played = {name for family in families() for name in cast(family, cases)}
+    assert played == set(ROSTER)
+    for every in (WEEK, DAY):
+        assert {case.rules.lost for case in cases if case.every == every} == set(LOST)
+
+
+@pytest.mark.parametrize("family", families())
 def test_no_planner_of_the_roster_peeks(
-    pool: ProcessPoolExecutor, cases: list[Case], name: str
+    pool: ProcessPoolExecutor, cases: list[Case], family: str
 ) -> None:
-    peeks = find_peeks(pool, name, cases)
+    peeks = find_peeks(pool, family, cases)
     assert peeks.ahead == set()
+    shown = {ROSTER[name].all_sales_shown for name in families()[family]}
+    assert len(shown) == 1, "a family is shown all sales, or it isn't"
     for extra, changed in peeks.behind.items():
-        if ROSTER[name].all_sales_shown:
+        if shown == {True}:
             # It does see behind the empty shelf. That is what its label says.
             assert changed >= {"sold", "order"}, extra
         else:
@@ -62,8 +78,8 @@ FOUND_BY = {
     "the true cost": (False, {1, 5, 60}),
     "true losses, every 13 periods": (False, {1, 5, 60}),
     "a 13-period share of true shortfalls": (False, {1, 5, 60}),
-    # An extra 5 is enough where a shelf was already far too short.
-    "only losses above 20": (False, {5, 60}),
+    # No shelf here falls short by 16 or more, so an extra 5 doesn't reach it.
+    "only losses above 20": (False, {60}),
     # It also hands what the first shop wanted to all later shops of its process.
     "a cache by row and period": (True, {1, 5, 60}),
     "another planner's log": (False, {1, 5, 60}),
@@ -86,7 +102,7 @@ def test_a_planner_that_peeks_is_caught(
     [
         ("lost units in sold", "sold", {1, 5, 60}),
         ("empty only if units were lost", "ended_empty", {1, 5, 60}),
-        ("no mark above 20 lost units", "ended_empty", {5, 60}),
+        ("no mark above 20 lost units", "ended_empty", {60}),
         ("tomorrow's mark", "not_observed", set()),
     ],
 )
@@ -104,6 +120,13 @@ def test_opening_stock_from_later_sales_is_caught(
 ) -> None:
     peeks = find_peeks(pool, "opening stock from later sales", cases)
     assert {"shelf", "transit", "order"} <= peeks.ahead
+
+
+def test_opening_on_a_period_still_to_come_is_caught(
+    pool: ProcessPoolExecutor, cases: list[Case]
+) -> None:
+    peeks = find_peeks(pool, "opening on a period still to come", cases)
+    assert {"open", "shelf", "transit"} <= peeks.ahead
 
 
 def test_a_cache_hides_its_leak_when_both_worlds_share_a_process(
@@ -137,6 +160,24 @@ def test_the_histories_give_the_test_something_to_find(cases: list[Case]) -> Non
     assert min(exact, short, never_sold) > 100
     assert joined > 50
     assert tuned > 40
+
+
+def test_the_planners_do_their_work_in_these_shops(cases: list[Case]) -> None:
+    """Trees that never learn, levels that never move or repairs that change nothing can't peek."""
+    learned = moved = repaired = 0
+    for case in cases[:12]:
+        dataset = "vn2" if case.every == WEEK else "lt"
+        for tuner in ("share", "replay"):
+            planner = ROSTER[f"{dataset}/trees/floor/{tuner}"].make(case.rules)
+            assert isinstance(planner, LevelPlanner)
+            _, _, log = record(case, lambda world, planner=planner: planner)
+            assert isinstance(planner.forecaster, Trees)
+            learned += planner.forecaster.fitted
+            moved += len(set(planner.levels)) > 1
+            issued = planner.issued / planner.cover
+            repaired += (repair(log, "floor", issued).value != log.sold).any()
+    assert learned == repaired == 24
+    assert moved > 18
 
 
 # What an object holds, beyond its fields.

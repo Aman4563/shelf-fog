@@ -10,25 +10,30 @@ give the same answers in the other one, and hide the leak that filled it.
 
 import hashlib
 import multiprocessing
+import os
+from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, fields, replace
 from datetime import timedelta
+from functools import partial
 
 import numpy as np
 
+from eval.opening import Openings, one_by_one, together, wait_for
 from shelffog import roster
 from shelffog.log import Planner, ShopLog
-from shelffog.roster import Entry
-from shelffog.rules import VN2, Flags, Rules, Stock, Units, whole_units
+from shelffog.roster import YARDSTICK, Entry
+from shelffog.rules import VN2, Flags, Rules, Units
+from shelffog.settings import LOST
 from shelffog.shop import Demand, Shop, replay
 from support import planners
 from support.build import DAY, FRESH, MONDAY, WEEK, open_log, recorded
 
 ROWS = 5
-WAIT = 6  # periods between a row's first sale and the morning it opens
 EXTRA = (1, 5, 60)  # units, wanted on top wherever the shelf sold out anyway
+PROCESSES = int(os.environ.get("TEST_PROCESSES", "2"))
 SAMPLES = 4  # moments per shop from which the future is changed
 
 
@@ -86,60 +91,54 @@ class Recorder:
         return order
 
 
-def random_case(rng: np.random.Generator, daily: bool) -> Case:
+def random_case(rng: np.random.Generator, daily: bool, lost: int = 10) -> Case:
     """Long enough for a tuner that acts every 13 weeks, or every 28 days and looks back 56."""
-    past, periods = (12, 70) if daily else (12, 42)
+    past, periods = (48, 70) if daily else (15, 42)
     shape = (ROWS, past + periods)
     sales = rng.poisson(rng.uniform(0.5, 6, (ROWS, 1)), shape)
-    # Two rows start to sell late, so that some open during the replay.
+    # Two rows start to sell late, so that some weekly ones open during the replay.
     for row in range(2):
-        sales[row, : rng.integers(past - WAIT + 1, past + periods // 2)] = 0
+        sales[row, : rng.integers(1, 10 if daily else past + periods // 2)] = 0
     hidden = rng.random(shape) < 0.1
     sales[hidden] = 0
-    return Case(FRESH if daily else VN2, DAY if daily else WEEK, past, sales, hidden)
+    rules = replace(FRESH if daily else VN2, lost=lost)
+    return Case(rules, DAY if daily else WEEK, past, sales, hidden)
 
 
 def random_cases(count: int, seed: int) -> list[Case]:
     rng = np.random.default_rng(seed)
-    return [random_case(rng, daily=i % 3 == 2) for i in range(count)]
+    return [random_case(rng, i % 2 == 1, LOST[i // 2 % 3]) for i in range(count)]
 
 
-def joining(case: Case, late: int = 0) -> tuple[Units, Stock]:
-    """When each row opens, and its stock then: 1.5 periods of sales on the shelf, 1 per delivery.
-
-    The average is of the last periods before the opening morning. ``late`` periods of it are later
-    ones, which is a leak.
-    """
-    opens = np.full(ROWS, case.periods, np.int64)
-    mean = np.zeros(ROWS)
-    for row, sales in enumerate(case.sales):
-        if sales.any():
-            morning = max(int(np.argmax(sales > 0)) + WAIT, case.past)
-            opens[row] = min(morning - case.past, case.periods)
-            mean[row] = sales[morning - WAIT + late : morning + late].sum() / WAIT
-    shelf = np.zeros((ROWS, case.rules.shelf_columns), np.int64)
-    shelf[:, -1] = whole_units(1.5 * mean)
-    transit = np.repeat(whole_units(mean)[:, None], case.rules.lead, axis=1)
-    return opens, Stock(shelf, transit)
+def joining(case: Case) -> Openings:
+    """The rule of the evaluation: weekly rows join one by one, daily rows all together."""
+    rule = one_by_one if case.every == WEEK else together
+    return rule(case.sales, case.hidden, case.past, wait_for(case.every), case.rules)
 
 
-def build_shop(case: Case, late: int = 0) -> Shop:
-    opens, start = joining(case, late)
+Join = Callable[[Case], Openings]
+
+
+def build_shop(case: Case, join: Join = joining) -> Shop:
+    joined = join(case)
     now = case.past
     first = MONDAY + now * case.every
     demand = Demand(case.sales[:, now:], first, case.every, case.hidden[:, now:])
-    return Shop(demand, case.rules, start, opens)
+    return Shop(demand, case.rules, joined.stock, joined.opens)
 
 
 def record(
-    case: Case, make: Callable[[World], Planner], all_sales_shown: bool = False, late: int = 0
+    case: Case,
+    make: Callable[[World], Planner],
+    all_sales_shown: bool = False,
+    join: Join = joining,
 ) -> tuple[Recorder, Shop, ShopLog]:
     """Play one case and keep every log that the planner was given."""
-    shop = build_shop(case, late)
+    shop = build_shop(case, join)
     recorder = Recorder(make(World(case, shop)))
     past = recorded(case.sales[:, : case.past], case.hidden[:, : case.past])
     log = open_log(shop, past, all_sales_shown)
-    name = "recorder"
+    name = f"{YARDSTICK if all_sales_shown else ''}recorder"
     roster._roster[name] = Entry(lambda rules: recorder, all_sales_shown)
     try:
         log = replay(shop, name, log)
@@ -148,30 +147,49 @@ def record(
     return recorder, shop, log
 
 
+def families() -> dict[str, list[str]]:
+    """The names in the roster by family. An entry without a family is its own."""
+    found: dict[str, list[str]] = {}
+    for name, entry in roster.ROSTER.items():
+        found.setdefault(entry.family or name, []).append(name)
+    return found
+
+
+def cast(family: str, cases: Sequence[Case]) -> list[str]:
+    """Which member of a family plays each case. They take turns, among those that fit it."""
+    turns: Counter[timedelta] = Counter()
+    chosen = []
+    for case in cases:
+        fits = [n for n in families()[family] if roster.ROSTER[n].every in (None, case.every)]
+        chosen.append(fits[turns[case.every] % len(fits)])
+        turns[case.every] += 1
+    return chosen
+
+
 def digest(part: object) -> bytes:
     text = part.tobytes() if isinstance(part, np.ndarray) else repr(part).encode()
     return hashlib.blake2b(text + repr(np.shape(part)).encode(), digest_size=16).digest()
 
 
 def play_worlds(name: str, cases: Sequence[Case]) -> list[Played]:
-    """Play the cases with a planner of the roster or with a planted leak. For a new process."""
+    """Play the cases with a family of the roster or with a planted leak. For a new process."""
     from support import leaks
 
     make: Callable[[World], Planner]
-    late, all_sales_shown = 0, False
-    if name in roster.ROSTER:
-        entry = roster.ROSTER[name]
-        make, all_sales_shown = lambda world: entry.make(world.case.rules), entry.all_sales_shown
+    join, entries = joining, [Entry(lambda rules: planners.BoldAfterSellOut())] * len(cases)
+    if name in families():
+        entries = [roster.ROSTER[member] for member in cast(name, cases)]
     elif name in leaks.PLANNERS:
         make = leaks.PLANNERS[name]
     elif name in leaks.LOGS:
         leaks.write_too_much(leaks.LOGS[name])
-        make = lambda world: planners.BoldAfterSellOut()  # noqa: E731
     else:
-        make, late = lambda world: planners.BoldAfterSellOut(), leaks.OPENINGS[name]
+        join = leaks.OPENINGS[name]
     played = []
-    for case in cases:
-        recorder, shop, _ = record(case, make, all_sales_shown, late)
+    for case, entry in zip(cases, entries, strict=True):
+        if name not in leaks.PLANNERS:
+            make = partial(lambda entry, world: entry.make(world.case.rules), entry)
+        recorder, shop, _ = record(case, make, entry.all_sales_shown, join)
         ledger = shop.ledger()
         # From the ledger and not from the log, because the log's own mark may be the leak.
         sold_out = ledger.open & (ledger.left + ledger.expired == 0)
@@ -190,7 +208,7 @@ def new_processes() -> Iterator[ProcessPoolExecutor]:
     """One process per task, started from a clean server that has never run a planner."""
     context = multiprocessing.get_context("forkserver")
     context.set_forkserver_preload(["support.leaks"])
-    with ProcessPoolExecutor(4, context, max_tasks_per_child=1) as pool:
+    with ProcessPoolExecutor(PROCESSES, context, max_tasks_per_child=1) as pool:
         yield pool
 
 

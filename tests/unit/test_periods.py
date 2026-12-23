@@ -11,7 +11,7 @@ WEEK, DAY = timedelta(weeks=1), timedelta(days=1)
 
 
 def test_the_closed_dates() -> None:
-    assert LAST_OPEN == {"vn2": date(2023, 4, 10), "lt": date(2025, 1, 15)}
+    assert {"vn2": date(2023, 4, 10), "lt": date(2025, 1, 15)} == LAST_OPEN
 
 
 @pytest.mark.parametrize(
@@ -39,7 +39,7 @@ def test_the_last_open_date_is_allowed() -> None:
     ],
 )
 def test_dates_that_make_no_sense(dates: tuple[date, date, date]) -> None:
-    with pytest.raises(ValueError, match="Monday|period|order"):
+    with pytest.raises(ValueError, match=r"Monday|period|order"):
         Span("x", "vn2", *dates)
 
 
