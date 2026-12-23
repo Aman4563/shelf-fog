@@ -9,8 +9,8 @@ from typing import NoReturn
 
 import numpy as np
 
-from shelffog.log import Observed, ShopLog
-from shelffog.roster import ROSTER
+from shelffog.log import Observed, Planner, ShopLog
+from shelffog.roster import ROSTER, check_label
 from shelffog.rules import Flags, Rules, Stock, Units, counts, marks, play
 
 
@@ -156,14 +156,30 @@ class Shop:
         return Ledger(is_open, left, lost, expired, cost)
 
 
+@dataclass(frozen=True, eq=False, slots=True)
+class Replayed:
+    """A finished run. The planner still holds its own notes, such as the forecasts it issued."""
+
+    log: ShopLog
+    planner: Planner
+
+
 def replay(shop: Shop, name: str, log: ShopLog) -> ShopLog:
-    """Let a planner of the roster run the shop until the demand ends, and return its log.
+    """Let a planner of the roster run the shop until the demand ends, and return its log."""
+    return replay_with_notes(shop, name, log).log
+
+
+def replay_with_notes(shop: Shop, name: str, log: ShopLog) -> Replayed:
+    """Let a planner of the roster run the shop until the demand ends.
 
     Before each period, the planner gets a separate copy of the log, up to the period before.
     """
     if not isinstance(name, str) or name not in ROSTER:
         raise ValueError(f"{name!r} is not a name in the roster, so its peeking is not tested")
     entry = ROSTER[name]
+    check_label(name, entry)
+    if entry.every not in (None, shop.every):
+        raise ValueError(f"{name}: not made for a period every {shop.every.days} days")
     if entry.all_sales_shown != log.all_sales_shown:
         raise ValueError(f"{name}: the roster and the log disagree on whether all sales are shown")
     if (log.every, log.date_of(log.now)) != (shop.every, shop.today):
@@ -185,4 +201,4 @@ def replay(shop: Shop, name: str, log: ShopLog) -> ShopLog:
             wanted = seen.sold + shop._entries[-1][2]
             seen = Observed(wanted, seen.ended_empty, seen.not_observed, seen.nothing_to_sell)
         log = log.append(order, seen, shop.stock, shop.open_now)
-    return log
+    return Replayed(log, planner)

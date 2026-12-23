@@ -47,7 +47,7 @@ BACK_DOORS = {
     "sys",
 }
 # Names of shop.py, refused wherever they come from: another module may have imported them.
-SEALED = {"Demand", "Ledger", "Shop", "replay"}
+SEALED = {"Demand", "Ledger", "Shop", "replay", "replay_with_notes"}
 CALLS = {"__import__", "compile", "eval", "exec"}
 # In the folder eval: the names that only one module may take.
 KEEPERS = {

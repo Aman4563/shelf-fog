@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / ".cache"
 ORDERS = ROOT / "tests" / "fixtures" / "official"
 FIRST = date(2024, 4, 15)
+NAME = "YARDSTICK official"
 WEEKLY = [3806, 5332, 7848, 9154, 7332, 6032, 6040, 6934]
 
 
@@ -67,8 +68,8 @@ def open_official_log(vn2: Vn2, shop: Shop) -> ShopLog:
 
 
 def play(vn2: Vn2, shop: Shop, planner: Planner, monkeypatch: pytest.MonkeyPatch) -> ShopLog:
-    monkeypatch.setitem(roster._roster, "official", Entry(lambda rules: planner, True))
-    return replay(shop, "official", open_official_log(vn2, shop))
+    monkeypatch.setitem(roster._roster, NAME, Entry(lambda rules: planner, True))
+    return replay(shop, NAME, open_official_log(vn2, shop))
 
 
 def test_the_organisers_orders_cost_what_the_organiser_says(
