@@ -1,10 +1,10 @@
 # Data terms
 
-This repository does not hold the sales data. `shelffog fetch vn2` downloads it to a local folder,
-from one fixed commit, and refuses a file whose size or SHA-256 differs from
+This repository does not hold the sales data. `shelffog fetch` downloads each source to a local
+folder, from one fixed commit, and refuses a file whose size or SHA-256 differs from
 [`data.lock`](../data.lock).
 
-## Shop sales
+## Weekly shop sales
 
 The sales are real. They come from the **VN2 Inventory Planning Challenge**, organised by Nicolas
 Vandeput (SupChains) and sponsored by Flieber, Daybreak and SupChains, under
@@ -37,6 +37,43 @@ both files at 8 April 2024, the last week the competitors knew before they order
 - **When a store began to stock a product.** Before the first sale, most weeks are marked as out of
   stock. That mostly looks like "not sold here yet", not an empty shelf.
 - **Mistakes in the marks.** The publisher warns that some may be wrong.
+
+## Daily fresh-food sales
+
+These sales are real too. They come from **FreshRetailNet-LT** by Dingdong-Inc, under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The publisher's citation has no author
+names or paper number yet, so this is the credit we give:
+
+> Dingdong-Inc (2026). FreshRetailNet-LT: A Stockout-Annotated Censored Demand Dataset for Latent
+> Demand Recovery and Forecasting in Fresh Retail. Version 1.0.
+> <https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-LT>
+
+`shelffog fetch fresh-lt` reads the training file (315 MB) at revision
+[`dcf7246`](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-LT/tree/dcf724623c45d4b0029521297618eff1a95668ec).
+The files are not republished here: this repository holds only totals and shares computed from them.
+We changed the data in three ways: we left out days, chose rows, and estimated demand on days with an
+empty shelf. The publisher does not endorse this project.
+
+To see which rows were already public, we compare with an earlier set by the same publisher, under the
+same licence. `shelffog fetch fresh-50k` reads its training file (106 MB) at revision
+[`c374e85`](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-50K/tree/c374e85975c82816c495acfa904cc55ab14a47d3):
+
+> Wang, Y., Gu, J., Long, L., Li, X., Shen, L., Fu, Z., Zhou, X., & Jiang, X. (2025).
+> FreshRetailNet-50K: A Stockout-Annotated Censored Demand Dataset for Latent Demand Recovery and
+> Forecasting in Fresh Retail. [arXiv:2505.16319](https://arxiv.org/abs/2505.16319)
+
+### Days held back
+
+Days after 15 January 2025 are kept for a final test. The code refuses to load them, they are in no
+figure here, and the publisher's separate evaluation file, which lies wholly after that day, is never
+downloaded.
+
+### What the fresh-food files can't show
+
+- **Demand on days with an empty shelf.** Any figure for it is our estimate. The
+  `estimate_demand` function in `src/shelffog/data.py` says how it is made.
+- **Units or money.** The publisher multiplied all sales by an undisclosed number.
+- **Deliveries, stock levels, prices, shelf life or waste.**
 
 ## Browser model
 
