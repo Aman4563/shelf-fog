@@ -71,7 +71,7 @@ downloaded.
 ### What the fresh-food files can't show
 
 - **Demand on days with an empty shelf.** Any figure for it is our estimate. The
-  `estimate_demand` function in `src/shelffog/data.py` says how it is made.
+  [data profile](data-profile.md) says how it is made and how often it is used.
 - **Units or money.** The publisher multiplied all sales by an undisclosed number.
 - **Deliveries, stock levels, prices, shelf life or waste.**
 
