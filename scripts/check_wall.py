@@ -8,7 +8,9 @@ shop.py, the evaluation or the tests, and only the command line may load the rec
 usual ways around an import statement are refused too.
 
 In the folder eval, which may open both, a shop is only run by ``replay``. So nothing is measured
-that is not in the roster, whose planners are all tested for peeking.
+that is not in the roster, whose planners are all tested for peeking. There, only periods.py makes a
+``Demand``, and it refuses the dates that are kept for a final test. Only studies.py reads the files
+and makes a ``Shop``.
 
 Exit 0 when the wall holds, 1 with one line per problem, 2 when a file can't be read. Standard
 library only.
@@ -47,6 +49,13 @@ BACK_DOORS = {
 # Names of shop.py, refused wherever they come from: another module may have imported them.
 SEALED = {"Demand", "Ledger", "Shop", "replay"}
 CALLS = {"__import__", "compile", "eval", "exec"}
+# In the folder eval: the names that only one module may take.
+KEEPERS = {
+    "Demand": "periods.py",
+    "Shop": "studies.py",
+    "load_vn2": "studies.py",
+    "load_lt": "studies.py",
+}
 PRIVATE = {"_demand", "_entries", "_not_observed", "_opens", "_roster", "_start", "_wanted"}
 FRAMES = {
     "__closure__",
@@ -115,19 +124,35 @@ def problems(name: str, text: str) -> list[str]:
     return [f"{name}:{line}: {reason}" for line, reason in sorted(found)]
 
 
+def evaluation_refusal(node: ast.AST, name: str) -> str | None:
+    """Why a module of the evaluation may not hold this, or None."""
+    roster = "run a planner of the roster with replay"
+    if isinstance(node, ast.Attribute):
+        if node.attr in PRIVATE:
+            return f"{node.attr}: {roster}"
+        if KEEPERS.get(node.attr, name) != name:
+            return f"{node.attr} is for {KEEPERS[node.attr]} only"
+    elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
+        if node.func.attr == "step":
+            return f"step: {roster}"
+    elif isinstance(node, ast.Import | ast.ImportFrom):
+        for module, taken in imported(node, name):
+            if taken in PRIVATE:
+                return f"{taken}: {roster}"
+            if KEEPERS.get(taken, name) != name:
+                return f"{taken} is for {KEEPERS[taken]} only"
+            if module in ("shelffog.shop", "shelffog.data") and taken in ("", "*"):
+                return f"{module}: import names, not the whole module"
+    return None
+
+
 def evaluation_problems(name: str, text: str) -> list[str]:
-    """One line per way around the roster in a module of the evaluation."""
-    found = []
-    for node in ast.walk(ast.parse(text)):
-        used = ""
-        if isinstance(node, ast.Attribute) and node.attr in PRIVATE:
-            used = node.attr
-        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
-            used = node.func.attr if node.func.attr == "step" else ""
-        elif isinstance(node, ast.ImportFrom | ast.Import):
-            used = next((alias.name for alias in node.names if alias.name in PRIVATE), "")
-        if used and isinstance(node, ast.expr | ast.stmt):
-            found.append((node.lineno, f"{used}: run a planner of the roster with replay"))
+    """One line per way around the roster or the open dates in a module of the evaluation."""
+    found = [
+        (node.lineno, reason)
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.expr | ast.stmt) and (reason := evaluation_refusal(node, name))
+    ]
     return [f"eval/{name}:{line}: {reason}" for line, reason in sorted(found)]
 
 
