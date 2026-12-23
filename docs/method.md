@@ -68,7 +68,7 @@ shop could do, and no copy of the log loses the mark. There, `sold` is the deman
 
 - **The roster.** An evaluation runs planners by name, from the list in `roster.py`, and a setting is
   part of the entry. The two tests below go through that whole list.
-- **The future.** Each planner replays 50 random shops of 5 rows, two of which begin to sell late.
+- **The future.** Planners replay random shops of 5 rows, two of which begin to sell late.
   This project's planners are made for weeks and get 78 shops of 42 weeks. The tests' own planners get
   34 of those and 16 with goods that expire, of 70 days. That is long enough for a planner that learns
   and adjusts itself every 13 weeks. The shops cycle through the three costs of a lost sale. Entries
