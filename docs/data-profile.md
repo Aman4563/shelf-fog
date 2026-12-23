@@ -4,9 +4,10 @@ Daily sales of fresh food, with a mark for every hour in which the shelf was emp
 [FreshRetailNet-LT](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-LT) by Dingdong-Inc,
 CC BY 4.0. See the [data terms](DATA_TERMS.md) for the credit and the exact revision.
 
-**In short:** only 198 of 19,134 rows are complete enough to learn from. We set the floor at 300
-before we opened the file, so no result of this project rests on these sales. Results come from the
-weekly sales alone.
+**In short:** 198 of 19,134 rows qualified, where 300 were required. We set that floor before we
+opened the file, so no result of this project rests on these sales. Results come from the weekly sales
+alone. Even the 198 rows get less complete later: 84.6% of their days are known up to 30 September
+2024, but only 74.2% after it.
 
 A row is one product in one store. All figures stop at 15 January 2025. Later days are held back for
 a final test and are in no figure here.
@@ -108,6 +109,25 @@ are in one row of the other set.
 | Drawn rows | 137 of 198 | 0 of 137 (0.0%) |
 
 Rows that could not be compared may still be in both sets.
+
+None of the 137 rows that pass the rules was found, against 38.8% of all rows compared. We looked for a mistake
+in our own matching and found none:
+
+- Matching on sales alone, without the marks, also finds none of the 137. So does matching on each
+  hour's share of the day, which would still work if the two sets used different units.
+- Matches turn up in all 18 cities, and in all but 4 of the 477 stores with 10 or more comparable rows.
+
+Two patterns in the data account for most of it. Of the 137 rows, 118 are of products for which no
+store has a match. And matches get rarer the less often a shelf was empty:
+
+| Known days, 28 March to 25 June 2024 | Rows compared | Found |
+| --- | --- | --- |
+| Under 60% | 5,940 | 2,955 (49.7%) |
+| 60% to 70% | 2,266 | 761 (33.6%) |
+| 70% to 80% | 1,339 | 191 (14.3%) |
+| 80% or more | 521 | 1 (0.2%) |
+
+The publisher does not say how the rows of either set were chosen, so we can't say why.
 
 ## Reproduce it
 
