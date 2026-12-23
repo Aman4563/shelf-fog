@@ -283,6 +283,17 @@ class HourLines:
     empty: npt.NDArray[np.bool_]  # [line, hour]
 
 
+_NO_LINES = HourLines(
+    store=np.empty(0, np.int64),
+    product=np.empty(0, np.int64),
+    groups=np.empty((0, len(LT_GROUPS)), np.int32),
+    day=np.empty(0, np.int32),
+    sold=np.empty(0, np.int32),
+    hourly=np.empty((0, HOURS), np.int32),
+    empty=np.empty((0, HOURS), np.bool_),
+)
+
+
 def _whole(values: npt.NDArray[np.float64], what: str) -> npt.NDArray[np.int64]:
     """Sales as whole numbers of 1/LT_SCALE. Anything else is refused, never rounded away."""
     scaled = values * LT_SCALE
@@ -333,11 +344,19 @@ def _lines(table: pa.Table, dates: pa.ChunkedArray) -> HourLines:
     )
 
 
-def read_hours(cache: Path, name: str, since: date = date.min, until: date = LT_LAST) -> HourLines:
+def read_hours(
+    cache: Path,
+    name: str,
+    since: date = date.min,
+    until: date = LT_LAST,
+    part: tuple[int, int] = (0, 1),
+) -> HourLines:
     """Read ``fresh-lt`` or ``fresh-50k`` from ``since`` to ``until``, both included.
 
     The dates of a block of lines are read alone. A block with no wanted day is never opened
     further, and the other lines are dropped before anything looks at their values.
+
+    ``part`` (i, n) keeps the products whose code leaves i when divided by n, to save memory.
     """
     if until > LT_LAST:
         raise DataError(f"days after {LT_LAST} are held back for a final test and can't be read")
@@ -365,15 +384,18 @@ def read_hours(cache: Path, name: str, since: date = date.min, until: date = LT_
                 )
                 # A line without a date stays, and is refused below.
                 wanted = pc.fill_null(wanted, True)
+                if pc.any(wanted).as_py() and part[1] > 1:
+                    codes = parquet.read_row_group(block, columns=["product_id"])["product_id"]
+                    wanted = pc.and_(wanted, pa.array(codes.to_numpy() % part[1] == part[0]))
                 if pc.any(wanted).as_py():
                     blocks[block] = (wanted, dates.filter(wanted))
             # The room for all lines is reserved once: joining parts at the end would need it twice.
             total, end = sum(len(dates) for _, dates in blocks.values()), 0
             for block, (wanted, dates) in blocks.items():
                 table = parquet.read_row_group(block, columns=list(LT_COLUMNS)).filter(wanted)
-                part = _lines(table, dates)
+                found = _lines(table, dates)
                 for field in fields(HourLines):
-                    values = getattr(part, field.name)
+                    values = getattr(found, field.name)
                     if field.name not in joined:
                         joined[field.name] = np.empty((total, *values.shape[1:]), values.dtype)
                     joined[field.name][end : end + len(dates)] = values
@@ -381,7 +403,7 @@ def read_hours(cache: Path, name: str, since: date = date.min, until: date = LT_
         except (pa.ArrowException, KeyError) as error:
             raise DataError(f"{name}/{pin.name} can't be read as expected") from error
     if not joined:
-        raise DataError(f"{name} has no day from {since} to {until}")
+        return _NO_LINES
     return HourLines(**joined)  # type: ignore[arg-type]
 
 
@@ -418,40 +440,70 @@ def estimate_demand(
     return demand, basis
 
 
-def load_lt(cache: Path, until: date = LT_LAST) -> Daily:
-    """Read FreshRetailNet-LT up to and including ``until``, which can't be after 2025-01-15."""
-    lines = read_hours(cache, "fresh-lt", until=until)
+@dataclass(frozen=True)
+class _RowDays:
+    """The recorded days of one row, in order."""
+
+    row: Row
+    day: npt.NDArray[np.int32]
+    sold: npt.NDArray[np.int32]
+    empty_hours: npt.NDArray[np.int8]
+    demand: npt.NDArray[np.int32]
+    basis: npt.NDArray[np.int8]
+
+
+def _row_days(lines: HourLines) -> list[_RowDays]:
     order = np.lexsort((lines.day, lines.product, lines.store))
     store, product, day = lines.store[order], lines.product[order], lines.day[order]
     new_row = (np.diff(store) != 0) | (np.diff(product) != 0)
     if (~new_row & (np.diff(day) == 0)).any():
         raise DataError("a row has the same day twice")
     starts = np.concatenate([[0], np.flatnonzero(new_row) + 1])
-    ends = np.append(starts[1:], len(order))
-    first = int(day.min())
-    shape = (len(starts), (until - date(1970, 1, 1)).days - first + 1)
+    found = []
+    for a, b in zip(starts, np.append(starts[1:], len(order)), strict=True):
+        mine = order[a:b]
+        groups, empty, sold = lines.groups[mine], lines.empty[mine], lines.sold[mine]
+        if (groups != groups[0]).any():
+            raise DataError("a row changes its groups")
+        codes = dict(zip(LT_GROUPS, map(int, groups[0]), strict=True))
+        row = Row(f"{store[a]}-{product[a]}", int(store[a]), int(product[a]), codes)
+        empty_hours = empty[:, OPEN].sum(axis=1).astype(np.int8)
+        demand, basis = estimate_demand(sold, lines.hourly[mine], empty)
+        # A copy, because a slice would keep the days of every row in memory.
+        found.append(_RowDays(row, day[a:b].copy(), sold, empty_hours, demand, basis))
+    return found
+
+
+def load_lt(cache: Path, until: date = LT_LAST) -> Daily:
+    """Read FreshRetailNet-LT up to and including ``until``, which can't be after 2025-01-15.
+
+    The hourly figures are large, so half of the products are read at a time.
+    """
+    found: list[_RowDays] = []
+    for half in range(2):
+        lines = read_hours(cache, "fresh-lt", until=until, part=(half, 2))
+        if len(lines.day):
+            found += _row_days(lines)
+        del lines
+    if not found:
+        raise DataError(f"fresh-lt has no day up to {until}")
+    found.sort(key=lambda one: (one.row.store, one.row.product))
+    first = min(int(one.day[0]) for one in found)
+    shape = (len(found), (until - date(1970, 1, 1)).days - first + 1)
     sold = np.zeros(shape, dtype=np.int32)
     empty_hours = np.full(shape, -1, dtype=np.int8)
     demand = np.zeros(shape, dtype=np.int32)
     basis = np.full(shape, Basis.NO_RECORD, dtype=np.int8)
-    rows = []
-    for i, (a, b) in enumerate(zip(starts, ends, strict=True)):
-        mine, at = order[a:b], day[a:b] - first
-        groups = lines.groups[mine]
-        if (groups != groups[0]).any():
-            raise DataError("a row changes its groups")
-        empty = lines.empty[mine]
-        sold[i, at] = lines.sold[mine]
-        empty_hours[i, at] = empty[:, OPEN].sum(axis=1)
-        demand[i, at], basis[i, at] = estimate_demand(lines.sold[mine], lines.hourly[mine], empty)
-        codes = dict(zip(LT_GROUPS, map(int, groups[0]), strict=True))
-        rows.append(Row(f"{store[a]}-{product[a]}", int(store[a]), int(product[a]), codes))
+    for i, one in enumerate(found):
+        at = one.day - first
+        sold[i, at], empty_hours[i, at] = one.sold, one.empty_hours
+        demand[i, at], basis[i, at] = one.demand, one.basis
     known = empty_hours == 0
     for array in (sold, empty_hours, known, demand, basis):
         array.flags.writeable = False
     start = date(1970, 1, 1) + timedelta(days=first)
     days = tuple(start + timedelta(days=i) for i in range(shape[1]))
-    return Daily(sold, empty_hours, known, demand, basis, tuple(rows), days)
+    return Daily(sold, empty_hours, known, demand, basis, tuple(one.row for one in found), days)
 
 
 def qualifying(daily: Daily) -> dict[str, npt.NDArray[np.bool_]]:

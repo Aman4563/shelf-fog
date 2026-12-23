@@ -77,12 +77,13 @@ def test_only_the_dates_of_a_later_block_are_read(
     read = pq.ParquetFile.read_row_group
 
     def spy(self: Any, block: int, columns: list[str]) -> Any:
-        asked.append((block, "sale_amount" in columns))
+        asked.append((block, tuple(columns)))
         return read(self, block, columns=columns)
 
     monkeypatch.setattr(pq.ParquetFile, "read_row_group", spy)
     load(tmp_path, monkeypatch, [poisoned(date(2025, 1, 16))], [line(LAST)])
-    assert asked == [(0, False), (1, False), (1, True)]
+    assert {columns for block, columns in asked if block == 0} == {("dt",)}
+    assert any("sale_amount" in columns for block, columns in asked if block == 1)
 
 
 @pytest.mark.parametrize("until", [date(2025, 1, 16), date(2025, 7, 13), date.max])
@@ -96,7 +97,7 @@ def test_a_later_day_cannot_be_asked_for(tmp_path: Path, until: date) -> None:
 def test_a_file_with_only_later_days_says_nothing_about_them(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    with pytest.raises(DataError, match=r"^fresh-lt has no day from 0001-01-01 to 2025-01-15$"):
+    with pytest.raises(DataError, match=r"^fresh-lt has no day up to 2025-01-15$"):
         load(tmp_path, monkeypatch, [poisoned(date(2025, 3, 3))])
 
 
@@ -259,6 +260,15 @@ def test_a_changed_or_missing_file_is_not_read(
     path.unlink()
     with pytest.raises(DataError, match="shelffog fetch fresh-lt"):
         load_lt(cache)
+
+
+def test_the_parts_share_out_the_products(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lines = [line(LAST, product=product) for product in (4, 7, 9, 10)]
+    cache = install(tmp_path, monkeypatch, "fresh-lt", [lines[:2], lines[2:]])
+    halves = [read_hours(cache, "fresh-lt", part=(i, 2)).product.tolist() for i in range(2)]
+    assert halves == [[4, 10], [7, 9]]
+    assert [row.product for row in load_lt(cache).rows] == [4, 7, 9, 10]
+    assert len(read_hours(cache, "fresh-lt", until=date(2024, 1, 1)).day) == 0
 
 
 # --- The choice of rows ---------------------------------------------------------------------------
