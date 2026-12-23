@@ -4,4 +4,35 @@ What does an empty shelf hide from a shop?
 
 When a product sells out, the shop records what it sold, not what people wanted. A stock planner that learns from those records orders less, sells out again and learns less again. This project measures what that costs and which fix is worth paying for, on real sales.
 
-**In development.** There are no results yet.
+> **Status:** in development. No planner has been measured yet, so there are no results here.
+
+## What is here today
+
+The project can download the real sales, check every file and read them. There is no planner yet.
+
+```sh
+uv sync
+uv run shelffog fetch vn2
+uv run pytest
+```
+
+```python
+from pathlib import Path
+from shelffog.data import load_vn2
+
+shop = load_vn2(Path(".cache"))
+shop.sales  # units sold, one line per product in a store, one column per week
+shop.in_stock  # False when the shelf was empty at the end of the week
+```
+
+The files have limits that matter for this question: see
+[what they can't show](docs/DATA_TERMS.md#what-the-files-cant-show).
+
+There is also a [browser check](web/model-check/README.md) of whether a small forecasting model runs
+well enough on a visitor's own device.
+
+## Data and licence
+
+The sales come from the [VN2 Inventory Planning Challenge](https://supchains.com/vn2-inventory-competition/)
+by Nicolas Vandeput (SupChains), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See
+the [data terms](docs/DATA_TERMS.md). The code is under [Apache-2.0](LICENSE).

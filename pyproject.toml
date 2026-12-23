@@ -1,0 +1,52 @@
+[project]
+name = "shelf-fog"
+version = "0.1.0"
+description = "What does an empty shelf hide from a shop, and which fix is worth paying for?"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Aman Yadav" }]
+requires-python = ">=3.12"
+dependencies = [
+    "numpy>=2.5.5",
+    "typer>=0.29.5",
+]
+
+[project.scripts]
+shelffog = "shelffog.cli:app"
+
+[project.urls]
+Repository = "https://github.com/Aman4563/shelf-fog"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/shelffog"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--strict-markers"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "S607", "S311"]
+"scripts/**" = ["S603", "S607"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+
+[dependency-groups]
+dev = [
+    "mypy>=2.5.0",
+    "pytest>=9.0.2",
+    "ruff>=0.17.8",
+]
