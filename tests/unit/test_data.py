@@ -193,7 +193,7 @@ def test_fetch_keeps_nothing_with_the_wrong_hash(tmp_path: Path) -> None:
 
 
 def test_every_source_is_pinned() -> None:
-    assert set(sources()) == {"vn2", "browser-model"}
+    assert set(sources()) == {"vn2", "fresh-lt", "fresh-50k", "browser-model"}
     for source in sources().values():
         assert source.base.startswith("https://")
         assert len(source.revision) == 40
@@ -202,6 +202,11 @@ def test_every_source_is_pinned() -> None:
         for pin in source.files:
             assert len(pin.sha256) == 64
             assert pin.size > 0
+
+
+def test_the_later_file_of_the_fresh_food_sales_is_not_pinned() -> None:
+    """The publisher's evaluation file lies wholly in the period that is held back."""
+    assert [pin.path for pin in sources()["fresh-lt"].files] == ["data/train.parquet"]
 
 
 def test_the_lock_is_plain_json() -> None:

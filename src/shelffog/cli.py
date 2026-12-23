@@ -33,7 +33,7 @@ def main(
 
 @app.command("fetch")
 def fetch_source(
-    name: Annotated[str, typer.Argument(help="vn2, or browser-model for the browser check.")],
+    name: Annotated[str, typer.Argument(help="vn2, fresh-lt, fresh-50k or browser-model.")],
 ) -> None:
     """Download a pinned source into .cache and check every file's hash."""
     known = sources()
