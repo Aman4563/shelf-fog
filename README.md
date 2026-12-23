@@ -32,6 +32,10 @@ shop.in_stock  # False when the shelf was empty at the end of the week
 The files have limits that matter for this question: see
 [what they can't show](docs/DATA_TERMS.md#what-the-files-cant-show).
 
+A second set, daily fresh-food sales with a mark for every empty hour, can be downloaded and read too.
+Too few of its rows are complete enough to build results on: see the
+[data profile](docs/data-profile.md).
+
 [How the shop works](docs/method.md) explains the rules, what a planner may see and how that is
 checked.
 
@@ -41,5 +45,6 @@ well enough on a visitor's own device.
 ## Data and licence
 
 The sales come from the [VN2 Inventory Planning Challenge](https://supchains.com/vn2-inventory-competition/)
-by Nicolas Vandeput (SupChains), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See
-the [data terms](docs/DATA_TERMS.md). The code is under [Apache-2.0](LICENSE).
+by Nicolas Vandeput (SupChains), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The
+fresh-food sales are [FreshRetailNet-LT](https://huggingface.co/datasets/Dingdong-Inc/FreshRetailNet-LT)
+by Dingdong-Inc, under the same licence. See the [data terms](docs/DATA_TERMS.md). The code is under [Apache-2.0](LICENSE).

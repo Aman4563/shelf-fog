@@ -186,8 +186,8 @@ they have no usable record.
 A row whose shelf stayed bare for the last 13 weeks, with nothing ordered, is counted as **dead**. Its
 own sales are zero, so a planner that believes them won't order again. It stays in every total.
 
-The grid compares planners on the weekly VN2 sales only. A daily dataset was considered: 198 of its
-rows qualified, and 300 were required beforehand. The simulator can still handle daily goods that
+The grid compares planners on the weekly VN2 sales only. Of the [daily dataset](data-profile.md), 198
+rows qualified where 300 were required beforehand. The simulator can still handle daily goods that
 expire.
 
 ## Checked against known answers

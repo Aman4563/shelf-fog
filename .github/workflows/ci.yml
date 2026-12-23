@@ -61,6 +61,8 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run mypy --strict src scripts eval
+      # Not the fresh-food sales: 315 MB is too much for every push. Their code is tested here on small
+      # made-up files, and tests/data/test_fresh.py checks the real ones on a machine that has them.
       - run: uv run shelffog fetch vn2
       - run: uv run pytest --durations=10
         env:
