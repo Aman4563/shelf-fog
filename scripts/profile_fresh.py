@@ -10,8 +10,9 @@ Every figure covers days up to 15 January 2025. The later days are never read in
 import hashlib
 import resource
 import sys
-from collections.abc import Collection
-from datetime import date
+from collections.abc import Collection, Iterable, Iterator
+from dataclasses import dataclass
+from datetime import date, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -43,35 +44,56 @@ MIN_SHARE = 0.9
 Key = tuple[int, int]
 
 
-def _prints(lines: HourLines) -> tuple[npt.NDArray[np.uint64], npt.NDArray[np.int64]]:
-    """A 64-bit fingerprint of each telling line: its date, its 24 sales and its 24 marks."""
-    telling = np.flatnonzero((lines.hourly > 0).sum(axis=1) >= SELLING_HOURS)
+@dataclass(frozen=True)
+class Prints:
+    """A 64-bit fingerprint of each telling line, and the row that the line belongs to."""
+
+    value: npt.NDArray[np.uint64]
+    store: npt.NDArray[np.int64]
+    product: npt.NDArray[np.int64]
+
+
+def prints(parts: Iterable[HourLines]) -> Prints:
+    """Each fingerprint covers the date, the 24 sales and the 24 marks of one line."""
     weights = np.random.default_rng(1).integers(1, 2**63, 49, dtype=np.uint64) | np.uint64(1)
-    prints = lines.day[telling].astype(np.uint64) * weights[48]
-    for hour in range(24):
-        prints += lines.hourly[telling, hour].astype(np.uint64) * weights[hour]
-        prints += lines.empty[telling, hour].astype(np.uint64) * weights[24 + hour]
-    return prints, telling
+    values, stores, products = [], [], []
+    for lines in parts:
+        telling = np.flatnonzero((lines.hourly > 0).sum(axis=1) >= SELLING_HOURS)
+        value = lines.day[telling].astype(np.uint64) * weights[48]
+        for hour in range(24):
+            value += lines.hourly[telling, hour].astype(np.uint64) * weights[hour]
+            value += lines.empty[telling, hour].astype(np.uint64) * weights[24 + hour]
+        values.append(value)
+        stores.append(lines.store[telling])
+        products.append(lines.product[telling])
+    return Prints(np.concatenate(values), np.concatenate(stores), np.concatenate(products))
 
 
-def matched_rows(lines: HourLines, other: HourLines) -> tuple[set[Key], set[Key]]:
-    """The rows of ``lines`` that ``other`` holds too, and the rows that could be compared.
+def shared_days(cache: Path, name: str) -> Iterator[HourLines]:
+    """The days that both sets cover, ten at a time, to stay small in memory."""
+    since, last = SHARED
+    while since <= last:
+        until = min(since + timedelta(days=9), last)
+        yield read_hours(cache, name, since, until)
+        since = until + timedelta(days=1)
+
+
+def matched_rows(mine: Prints, other: Prints) -> tuple[set[Key], set[Key]]:
+    """The rows of ``mine`` that ``other`` holds too, and the rows that could be compared.
 
     Codes may differ between two data sets, so a row is recognised by its values alone: at least
     90% of its telling days must be found, all of them in one and the same row of ``other``.
     """
-    mine, telling = _prints(lines)
-    theirs, their_lines = _prints(other)
     # A print that occurs twice in the other set can't point at one row.
-    theirs, first, count = np.unique(theirs, return_index=True, return_counts=True)
-    theirs, their_lines = theirs[count == 1], their_lines[first[count == 1]]
-    at = np.minimum(np.searchsorted(theirs, mine), max(len(theirs) - 1, 0))
-    found = theirs[at] == mine if len(theirs) else np.zeros(len(mine), dtype=np.bool_)
+    theirs, first, count = np.unique(other.value, return_index=True, return_counts=True)
+    theirs, their_lines = theirs[count == 1], first[count == 1]
+    at = np.minimum(np.searchsorted(theirs, mine.value), max(len(theirs) - 1, 0))
+    found = theirs[at] == mine.value if len(theirs) else np.zeros(len(at), dtype=np.bool_)
 
     days: dict[Key, int] = {}
     votes: dict[Key, dict[Key, int]] = {}
-    for line, hit, place in zip(telling, found, at, strict=True):
-        key = (int(lines.store[line]), int(lines.product[line]))
+    for store, product, hit, place in zip(mine.store, mine.product, found, at, strict=True):
+        key = (int(store), int(product))
         days[key] = days.get(key, 0) + 1
         if hit:
             their_line = their_lines[place]
@@ -203,11 +225,12 @@ def marks(lines: HourLines) -> str:
 def main() -> int:
     cache = Path(".cache")
     daily = load_lt(cache)
-    lines = read_hours(cache, "fresh-lt", *SHARED)
-    same, compared = matched_rows(lines, read_hours(cache, "fresh-50k", *SHARED))
+    same, compared = matched_rows(
+        prints(shared_days(cache, "fresh-lt")), prints(shared_days(cache, "fresh-50k"))
+    )
     print(profile(daily, same, compared))
     print()
-    print(marks(lines))
+    print(marks(read_hours(cache, "fresh-lt", *SHARED)))
     print(f"\nEstimates use the last {USUAL_DAYS} known days, at most {CAP} times their mean.")
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     peak_mb = peak / (1e6 if sys.platform == "darwin" else 1e3)

@@ -56,7 +56,8 @@ def test_rows_are_recognised_by_their_values(
     cache = install(tmp_path, monkeypatch, "fresh-lt", [mine])
     install(cache, monkeypatch, "fresh-50k", [other])
     same, compared = profile_fresh.matched_rows(
-        read_hours(cache, "fresh-lt"), read_hours(cache, "fresh-50k")
+        profile_fresh.prints([read_hours(cache, "fresh-lt")]),
+        profile_fresh.prints([read_hours(cache, "fresh-50k")]),
     )
     # Store 3 has too few days, and store 4 sells in too few hours.
     assert compared == {(1, 1), (2, 1)}
@@ -110,3 +111,13 @@ def test_the_marks_at_night_are_counted(tmp_path: Path, monkeypatch: pytest.Monk
     assert "| Known days with an empty hour at night | 1 of 2 (50.0%) |" in text
     assert "| Sales made at night, 22:00 to 06:00 | 20.0% |" in text
     assert "| Hours marked empty that still have sales | 1 of 3 (33.3%) |" in text
+
+
+def test_the_shared_days_are_read_once_each(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    lines = run_of_days(START - timedelta(days=2), 100)
+    cache = install(tmp_path, monkeypatch, "fresh-lt", [lines])
+    days = [day for part in profile_fresh.shared_days(cache, "fresh-lt") for day in part.day]
+    assert len(days) == len(set(days)) == 90
+    assert date(1970, 1, 1) + timedelta(days=int(min(days))) == START
