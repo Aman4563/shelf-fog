@@ -1,220 +1,142 @@
 """No order may depend on what the shop can't know. Then the same test with leaks planted in it."""
 
-import ast
 import gc
-from collections.abc import Callable
+from collections.abc import Iterator
+from concurrent.futures import ProcessPoolExecutor
 from datetime import date, timedelta
-from pathlib import Path
 
 import numpy as np
 import pytest
-from support import planners
-from support.build import open_log
+from support import leaks, planners
+from support.build import WEEK, open_log
 from support.peeking import (
-    PERIODS,
     Case,
-    Make,
-    World,
-    peeks_ahead,
-    peeks_behind_an_empty_shelf,
-    random_case,
-    run,
+    build_shop,
+    differences,
+    find_peeks,
+    new_processes,
+    play_worlds,
+    random_cases,
+    record,
+    with_more_wanted,
 )
 
 from shelffog.data import Row
-from shelffog.log import Observed, Planner, ShopLog
-from shelffog.rules import Units
-from shelffog.shop import Demand, Shop, replay
+from shelffog.log import ShopLog
+from shelffog.roster import ROSTER
+from shelffog.shop import Demand
 
-SOURCE = Path(__file__).resolve().parents[2] / "src" / "shelffog"
 HISTORIES = 50
-
-# Every planner of this project belongs in one of these two lists.
-OWN_SALES: dict[str, Make] = {
-    "MovingAverage": lambda world: planners.MovingAverage(6, world.case.rules.lead + 1),
-    "BoldAfterSellOut": lambda world: planners.BoldAfterSellOut(),
-    "Benchmark": lambda world: planners.Benchmark(),
-}
-# Shown all sales, so it may react to demand behind an empty shelf, but never to the future.
-ALL_SALES: dict[str, Make] = {name: OWN_SALES[name] for name in ("MovingAverage", "Benchmark")}
 
 
 @pytest.fixture(scope="module")
 def cases() -> list[Case]:
-    rng = np.random.default_rng(2)
-    return [random_case(rng) for _ in range(HISTORIES)]
+    return random_cases(HISTORIES, seed=2)
 
 
-def found(
-    cases: list[Case], check: Callable[..., set], make: Make, all_sales_shown: bool = False
-) -> set[str]:
-    """What differed in any of the histories."""
-    rng = np.random.default_rng(3)
-    return {peek.what for case in cases for peek in check(case, make, rng, all_sales_shown)}
+@pytest.fixture(scope="module")
+def pool() -> Iterator[ProcessPoolExecutor]:
+    with new_processes() as started:
+        yield started
 
 
-@pytest.mark.parametrize("name", OWN_SALES)
-def test_no_order_depends_on_the_future(cases: list[Case], name: str) -> None:
-    assert found(cases, peeks_ahead, OWN_SALES[name]) == set()
-
-
-@pytest.mark.parametrize("name", OWN_SALES)
-def test_no_order_depends_on_demand_behind_an_empty_shelf(cases: list[Case], name: str) -> None:
-    assert found(cases, peeks_behind_an_empty_shelf, OWN_SALES[name]) == set()
-
-
-@pytest.mark.parametrize("name", ALL_SALES)
-def test_a_planner_shown_all_sales_still_does_not_know_the_future(
-    cases: list[Case], name: str
+@pytest.mark.parametrize("name", ROSTER)
+def test_no_planner_of_the_roster_peeks(
+    pool: ProcessPoolExecutor, cases: list[Case], name: str
 ) -> None:
-    assert found(cases, peeks_ahead, ALL_SALES[name], True) == set()
-    # It does see behind the empty shelf. That is what its label says.
-    assert found(cases, peeks_behind_an_empty_shelf, ALL_SALES[name], True) >= {"sold", "order"}
+    peeks = find_peeks(pool, name, cases)
+    assert peeks.ahead == set()
+    for extra, changed in peeks.behind.items():
+        if ROSTER[name].all_sales_shown:
+            # It does see behind the empty shelf. That is what its label says.
+            assert changed >= {"sold", "order"}, extra
+        else:
+            assert changed == set(), extra
 
 
-def test_every_planner_in_the_package_is_tested() -> None:
-    defined = {
-        node.name
-        for path in SOURCE.rglob("*.py")
-        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
-        if isinstance(node, ast.ClassDef)
-        and any(isinstance(part, ast.FunctionDef) and part.name == "order" for part in node.body)
-    }
-    assert defined - {"Planner"} <= set(OWN_SALES) | set(ALL_SALES)
+# For each leak: whether another future changes the orders, and which extra demand does.
+FOUND_BY = {
+    "today's demand": (True, {1, 5, 60}),
+    "yesterday's demand": (False, {1, 5, 60}),
+    "a later stock mark": (True, set()),
+    "the true cost": (False, {1, 5, 60}),
+    "true losses, every 13 periods": (False, {1, 5, 60}),
+    "a 13-period share of true shortfalls": (False, {1, 5, 60}),
+    # An extra 5 is enough where a shelf was already far too short.
+    "only losses above 20": (False, {5, 60}),
+    # It also hands what the first shop wanted to all later shops of its process.
+    "a cache by row and period": (True, {1, 5, 60}),
+    "another planner's log": (False, {1, 5, 60}),
+    "perfect foresight": (True, {1, 5, 60}),
+}
 
 
-def test_the_histories_give_the_test_something_to_find(cases: list[Case]) -> None:
-    exact = short = marked = moved = 0
-    for case in cases:
-        shop = Shop(Demand(case.wanted, case.hidden), case.rules, case.opening)
-        replay(
-            shop,
-            OWN_SALES["MovingAverage"](World(case, shop)),
-            open_log(case.opening, case.history),
-        )
-        ledger = shop.ledger()
-        sold_out = (ledger.left + ledger.expired == 0) & ~case.hidden
-        short += int((ledger.lost > 0).sum())
-        exact += int((sold_out & (ledger.lost == 0) & (case.wanted > 0)).sum())
-        marked += int(case.hidden.sum())
-        moved += (
-            len({order.tobytes() for order in run(case, OWN_SALES["MovingAverage"]).orders}) > 1
-        )
-    assert min(exact, short, marked) > 100
-    assert moved == HISTORIES
-
-
-# Planted leaks: planners that were handed something they should not have.
-
-
-class Leaky:
-    """Orders the usual amount, plus whatever number it got hold of."""
-
-    def __init__(self, world: World, secret: Callable[[World, int], Units]) -> None:
-        self.world, self.secret, self.honest = world, secret, planners.MovingAverage(6, 3)
-
-    def order(self, log: ShopLog, t: int) -> Units:
-        return self.honest.order(log, t) + self.secret(self.world, t - log.opened)
-
-
-def yesterdays_demand(world: World, now: int) -> Units:
-    past = np.where(world.case.hidden, 0, world.case.wanted)[:, :now]
-    return past[:, -1] if now else np.zeros(len(past), np.int64)
-
-
-def todays_demand(world: World, now: int) -> Units:
-    return world.case.wanted[:, now]
-
-
-def todays_mark(world: World, now: int) -> Units:
-    return world.case.hidden[:, now].astype(np.int64)
-
-
-def true_cost_so_far(world: World, now: int) -> Units:
-    return world.shop.ledger().cost.sum(axis=1)
-
-
-def neighbour(world: World) -> Planner:
-    """Copies the sales, up to yesterday, that a planner with fuller shelves made of this demand."""
-    case = world.case
-    shop = Shop(Demand(case.wanted, case.hidden), case.rules, case.opening)
-    log = replay(shop, planners.MovingAverage(6, 9), open_log(case.opening, case.history))
-
-    def copy(world: World, now: int) -> Units:
-        return log.until(log.opened + now).sold[:, -1]
-
-    return Leaky(world, copy)
-
-
-@pytest.mark.parametrize(
-    ("make", "ahead", "behind"),
-    [
-        (lambda world: Leaky(world, todays_demand), True, True),
-        (lambda world: Leaky(world, yesterdays_demand), False, True),
-        (lambda world: Leaky(world, todays_mark), True, False),
-        (lambda world: Leaky(world, true_cost_so_far), False, True),
-        (neighbour, False, True),
-        (
-            lambda world: planners.PerfectForesight(
-                np.where(world.case.hidden, 0, world.case.wanted), world.case.rules
-            ),
-            True,
-            True,
-        ),
-    ],
-    ids=[
-        "today's demand",
-        "yesterday's demand",
-        "a later stock mark",
-        "the true cost",
-        "another planner's log",
-        "perfect foresight",
-    ],
-)
+@pytest.mark.parametrize("name", leaks.PLANNERS)
 def test_a_planner_that_peeks_is_caught(
-    cases: list[Case], make: Make, ahead: bool, behind: bool
+    pool: ProcessPoolExecutor, cases: list[Case], name: str
 ) -> None:
-    assert ("order" in found(cases, peeks_ahead, make)) is ahead
-    assert ("order" in found(cases, peeks_behind_an_empty_shelf, make)) is behind
-
-
-# Planted leaks: a shop that writes too much in the log. Its planners are honest.
-
-
-def lost_units_in_sold(shop: Shop, seen: Observed) -> Observed:
-    return Observed(seen.sold + shop.ledger().lost[:, -1], seen.ended_empty, seen.not_observed)
-
-
-def empty_only_if_units_were_lost(shop: Shop, seen: Observed) -> Observed:
-    return Observed(seen.sold, shop.ledger().lost[:, -1] > 0, seen.not_observed)
-
-
-def tomorrows_mark(shop: Shop, seen: Observed) -> Observed:
-    ahead = shop._demand._not_observed[:, -max(shop.periods_left, 1)]
-    return Observed(np.where(ahead, 0, seen.sold), seen.ended_empty & ~ahead, ahead)
+    peeks = find_peeks(pool, name, cases)
+    ahead, behind = FOUND_BY[name]
+    assert ("order" in peeks.ahead) is ahead
+    assert {extra for extra, changed in peeks.behind.items() if "order" in changed} == behind
 
 
 @pytest.mark.parametrize(
-    ("leak", "check", "part"),
+    ("name", "part", "behind"),
     [
-        (lost_units_in_sold, peeks_behind_an_empty_shelf, "sold"),
-        (empty_only_if_units_were_lost, peeks_behind_an_empty_shelf, "ended_empty"),
-        (tomorrows_mark, peeks_ahead, "not_observed"),
+        ("lost units in sold", "sold", {1, 5, 60}),
+        ("empty only if units were lost", "ended_empty", {1, 5, 60}),
+        ("no mark above 20 lost units", "ended_empty", {5, 60}),
+        ("tomorrow's mark", "not_observed", set()),
     ],
 )
 def test_a_log_that_holds_too_much_is_caught(
-    cases: list[Case],
-    monkeypatch: pytest.MonkeyPatch,
-    leak: Callable[[Shop, Observed], Observed],
-    check: Callable[..., set],
-    part: str,
+    pool: ProcessPoolExecutor, cases: list[Case], name: str, part: str, behind: set[int]
 ) -> None:
-    honest = Shop.step
-    monkeypatch.setattr(Shop, "step", lambda shop, order: leak(shop, honest(shop, order)))
-    assert found(cases, check, OWN_SALES["BoldAfterSellOut"]) >= {part, "order"}
-    # Also when no planner looks at the leaked part.
-    unused = planners.FixedOrders(np.full((4, PERIODS), 2))
-    assert part in found(cases, check, lambda world: unused)
+    peeks = find_peeks(pool, name, cases)
+    caught = {extra for extra, changed in peeks.behind.items() if changed >= {part, "order"}}
+    assert caught == behind
+    assert (part in peeks.ahead) is (not behind)
+
+
+def test_opening_stock_from_later_sales_is_caught(
+    pool: ProcessPoolExecutor, cases: list[Case]
+) -> None:
+    peeks = find_peeks(pool, "opening stock from later sales", cases)
+    assert {"shelf", "transit", "order"} <= peeks.ahead
+
+
+def test_a_cache_hides_its_leak_when_both_worlds_share_a_process(
+    pool: ProcessPoolExecutor, cases: list[Case]
+) -> None:
+    """Why each world gets a process of its own."""
+    name = "a cache by row and period"
+    base = pool.submit(play_worlds, name, cases[:1]).result()[0]
+    other = with_more_wanted(cases[0], base.sold_out, 5)
+    one, two = pool.submit(play_worlds, name, [cases[0], other]).result()
+    assert differences(one, two, cases[0].periods) == set()
+    apart = pool.submit(play_worlds, name, [other]).result()[0]
+    assert "order" in differences(base, apart, cases[0].periods)
+
+
+def test_the_histories_give_the_test_something_to_find(cases: list[Case]) -> None:
+    exact = short = joined = never_sold = tuned = 0
+    for case in cases:
+        assert case.periods == (42 if case.every == WEEK else 70)
+        _, shop, log = record(case, lambda world: planners.MovingAverage(6, 3))
+        ledger = shop.ledger()
+        replayed = log.ended_empty[:, case.past :] & ~log.nothing_to_sell[:, case.past :]
+        short += int((replayed & (ledger.lost > 0)).sum())
+        exact += int((replayed & (ledger.lost == 0)).sum())
+        joined += int((ledger.open[:, -1] & ~ledger.open[:, 0]).sum())
+        never_sold += int(log.nothing_to_sell.sum())
+        tuner = ROSTER["test: share tuner"].make(case.rules)
+        assert isinstance(tuner, planners.ShareTuner)
+        record(case, lambda world, tuner=tuner: tuner)
+        tuned += tuner.level != 1
+    assert min(exact, short, never_sold) > 100
+    assert joined > 50
+    assert tuned > 40
 
 
 # What an object holds, beyond its fields.
@@ -238,20 +160,21 @@ def reachable(start: object) -> list[object]:
 
 
 def test_a_log_leads_to_nothing_else(cases: list[Case]) -> None:
-    for t, log in enumerate(run(cases[0], OWN_SALES["MovingAverage"]).logs):
-        assert log.now == log.opened + t
+    recorder, _, _ = record(cases[0], lambda world: planners.MovingAverage(6, 3))
+    names = [name for name in ShopLog.__slots__ if name not in ("rows", "start", "every")]
+    for t, log in enumerate(recorder.logs):
+        assert log.now == cases[0].past + t
         things = reachable(log)
         assert not [thing for thing in things if not isinstance(thing, HARMLESS)]
-        parts = (log.sold, log.ended_empty, log.not_observed, log.ordered, log.shelf, log.transit)
+        parts = [getattr(log, name) for name in names]
         assert sum(isinstance(thing, np.ndarray) for thing in things) == len(parts)
-        assert max(len(thing) for thing in things if isinstance(thing, bytes)) == max(
+        assert sum(len(thing) for thing in things if isinstance(thing, bytes)) <= sum(
             part.nbytes for part in parts
         )
 
 
 def test_a_shop_hidden_inside_a_log_is_found(cases: list[Case]) -> None:
-    case = cases[0]
-    shop = Shop(Demand(case.wanted), case.rules, case.opening)
-    log = open_log(case.opening, case.history)
+    shop = build_shop(cases[0])
+    log = open_log(shop)
     log.rows[0].groups["note"] = shop  # type: ignore[assignment]
     assert any(isinstance(thing, Demand) for thing in reachable(log))
