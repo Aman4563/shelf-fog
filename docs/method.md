@@ -69,10 +69,12 @@ shop could do, and no copy of the log loses the mark. There, `sold` is the deman
 - **The roster.** An evaluation runs planners by name, from the list in `roster.py`, and a setting is
   part of the entry. The two tests below go through that whole list.
 - **The future.** Each planner replays 50 random shops of 5 rows, two of which begin to sell late.
-  This project's planners are made for weeks and get 50 shops of 42 weeks. The tests' own planners get
+  This project's planners are made for weeks and get 78 shops of 42 weeks. The tests' own planners get
   34 of those and 16 with goods that expire, of 70 days. That is long enough for a planner that learns
   and adjusts itself every 13 weeks. The shops cycle through the three costs of a lost sale. Entries
-  that differ in a fixed level only share the 50 shops, so each level plays two or three. Rows open by
+  that differ in the first or the fixed level only share the 78 shops. So each of the 37 fixed levels
+  plays two or three, and each starting level meets all three costs. The trees play in shops of 25
+  rows: in one of 5, trees with up to 200 examples in a leaf would never split. Rows open by
   the rule above, the one that the evaluation uses. Sales and marks are then changed
   from a period *t* onwards, for four values of *t* in each shop. Every order up to and including *t*,
   and every log handed over by then, must stay the same.
@@ -119,7 +121,8 @@ This stops mistakes. It doesn't stop somebody who wants to cheat:
 
 Before each week a planner orders up to **level × forecast**, minus the stock on hand and on its way.
 The forecast is one number per row: units over the three weeks that the order must last for. The level
-is one number for all rows, 0.5 to 3 in steps of 0.125, and starts at 1.
+is one number for all rows. There are 37 levels: 0 to 3 in steps of 0.125, then to 6 in steps of 0.25.
+At 0 nothing is ordered. Each tuned planner runs three times, starting from level 1, 1.5 and 2.
 
 **Views of an empty shelf.** A week that ended empty says "at least this many". There are three ways
 to learn from it:
@@ -147,12 +150,13 @@ doesn't show that they agree on the real sales.
 **Tuners.** Both see only the shop's own log:
 
 - `share` acts every 4 weeks. If more shelves emptied in the last 13 weeks than a target, the level
-  goes up one step; if fewer, down one step.
-- `replay` acts every 13 weeks. It replays all 21 levels on the planner's own repaired log of the last
+  goes up to the next one; if fewer, down to the one below. Where no shelf can be judged, it stays.
+- `replay` acts every 13 weeks. It replays all 37 levels on the planner's own repaired log of the last
   26 weeks, with the forecasts issued then, and takes the cheapest.
 
 The target of `share` is the share of empty shelves at the cheapest level with all sales shown, on the
-tuning period. **Learning it needs the true cost, which a shop doesn't have.**
+tuning period. **Learning it needs the true cost, which a shop doesn't have.** There is a target for
+each cost of a lost sale. If one can't be learned, only the planners that need it don't run.
 
 ## Yardsticks are not planners
 
@@ -174,17 +178,56 @@ week. The replay starts on 2021-04-12 and its stock is never restarted, so by th
 begins each planner has lived for a year with its own decisions.
 
 Forecast settings are chosen by their error on recorded sales, with all sales shown and no shop
-involved, so all three views get the same ones. The grid in `eval/arms.yaml` is run cell by cell. A
-finished cell is reused only if the sales, the code, its settings, the libraries and the kind of
-machine are the same.
+involved, so all three views get the same ones. The target of `share` is learned with all sales shown
+too. **Both favour the yardstick that is shown all sales**, so part of the damage may come from there.
 
-A cheapest level at either end of the 21 is not used, because a cheaper one may lie beyond.
+The grid in `eval/arms.yaml` is run cell by cell. A
+finished cell is reused only if the sales, the code, its settings, the libraries, the kind of machine
+and the commit are the same. The grid doesn't run with changes that are in no commit.
+
+If the cheapest level is 6, it is not used, because a cheaper one may lie beyond. Level 0 is a natural
+end: nobody can order less than nothing. The range was fixed before any cost was seen and won't be
+widened afterwards.
 
 A second, smaller table counts weeks marked as out of stock as weeks without demand. In the main one
-they have no usable record.
+they have no usable record. The second table is printed, and nothing is judged by it.
 
 A row whose shelf stayed bare for the last 13 weeks, with nothing ordered, is counted as **dead**. Its
 own sales are zero, so a planner that believes them won't order again. It stays in every total.
+
+Some rows open with an empty shelf and nothing on its way, because their mean rounds to nothing. The
+evaluation prints how many.
+
+### How damage is judged
+
+These rules were written down before any planner had run on the real sales.
+
+**Damage** is the cost of a planner that learns from its own sales as they are, divided by the cost
+of the same planner shown all sales, minus 1. It is judged with a lost sale at €1, for the trees and
+the moving average, under the tuner `share`. The other tuner is a cross-check.
+
+- **Three starting levels.** The `share` tuner swings, and what it costs in the scored year depends on
+  where it began. So damage is claimed only if both intervals, by product and by store, lie above zero
+  from all three starts. Otherwise the printout says `DEPENDS ON THE STARTING LEVEL`, shows all three,
+  and no single figure is quoted.
+- **For this year and these shops.** The intervals draw products or stores again, 4,000 times. The
+  year is one draw, and no interval shows how another year would differ.
+- **Harm from what?** The same two planners also run at their own cheapest fixed level of the tuning
+  period. That is a yardstick. If the damage is there too, hidden demand spoils the forecast. If it
+  isn't clear there, it comes from the swinging tuner.
+- **Ordering too much is not hidden demand.** Extra holding cost, extra lost sales and lost units are
+  shown apart. If most of the extra cost is holding cost from any start, the damage is not put down to
+  hidden demand.
+- **The dashboard** picks the view with the lowest forecast error on its own sales. It is right if no
+  view costs less. If one does, the difference is shown in percent with its intervals, and nothing is
+  claimed if one includes zero. The cheapest view is found on the same sales, which makes the
+  difference look a little larger than it is.
+- **The project stops** if, for both models and from all three starts, the wider interval ends below
+  10% and the dashboard is right. If that is not met, **it proves nothing**: the printout also says
+  whether the damage is surely above 0% and surely above 10%.
+- **The tuner stays as it is.** One that swings less would be another planner, compared next to this
+  one and not in its place.
+- All results that are compared must come from the same commit, libraries and kind of machine.
 
 The grid compares planners on the weekly VN2 sales only. Of the [daily dataset](data-profile.md), 198
 rows qualified where 300 were required beforehand. The simulator can still handle daily goods that
