@@ -28,6 +28,10 @@ nothing is charged. The log marks the period as `not_observed`.
 shows what the real shop recorded, and the row has no stock, no orders and no cost. On that morning
 its opening stock appears. It may be worked out only from sales before that morning.
 
+A row opens on the morning after its 13th live week: a week with a usable record, from its first sale
+onwards. Its opening stock is worked out from the mean sales of the last 13 of them: 1.5 weeks on the
+shelf and one week in each delivery on its way, in whole units. Every planner gets the same.
+
 **Real sales stand in for demand.** The simulator needs to know what people wanted, and the files
 only hold what was sold. So "demand" here means recorded sales, which are too low wherever the real
 shelf was empty. The [data terms](DATA_TERMS.md#what-the-files-cant-show) say what is missing.
@@ -64,9 +68,12 @@ shop could do, and no copy of the log loses the mark. There, `sold` is the deman
 
 - **The roster.** An evaluation runs planners by name, from the list in `roster.py`, and a setting is
   part of the entry. The two tests below go through that whole list.
-- **The future.** Each planner replays 50 random shops of 5 rows, two of which begin to sell late: 34
-  shops of 42 weeks, and 16 with goods that expire, of 70 days. That is long enough for a planner that
-  adjusts itself every 13 weeks, or every 28 days from the last 56. Sales and marks are then changed
+- **The future.** Each planner replays 50 random shops of 5 rows, two of which begin to sell late.
+  This project's planners are made for weeks and get 50 shops of 42 weeks. The tests' own planners get
+  34 of those and 16 with goods that expire, of 70 days. That is long enough for a planner that learns
+  and adjusts itself every 13 weeks. The shops cycle through the three costs of a lost sale. Entries
+  that differ in a fixed level only share the 50 shops, so each level plays two or three. Rows open by
+  the rule above, the one that the evaluation uses. Sales and marks are then changed
   from a period *t* onwards, for four values of *t* in each shop. Every order up to and including *t*,
   and every log handed over by then, must stay the same.
 - **Behind an empty shelf.** In the same shops, 1, 5 or 60 more units are wanted wherever the shelf
@@ -84,7 +91,7 @@ Leaks are planted on purpose to see that these checks can fail: planners that re
 yesterday's demand, a later mark, the true cost, true losses every 13 periods, a share of true
 shortfalls, only large losses, a cache of demand or another planner's sales. Logs that hold lost
 units, mark only the shelves that fell short, drop the mark after large losses, or carry a mark one
-period early. An opening stock worked out from later sales.
+period early. An opening stock worked out from later sales, and a row that opens one week too soon.
 
 ## What the seal does, and what it doesn't
 
@@ -103,10 +110,85 @@ This stops mistakes. It doesn't stop somebody who wants to cheat:
 - A cache in memory is found, because each world has its own process. A cache on the disk is not: both
   worlds would read the same file. A planner that reads the real sales from the disk would pass for
   the same reason, because nothing it reads would change with the shop.
-- The opening stock and mornings are worked out by the evaluation. The tests cover the way that they
-  use themselves; an evaluation with its own way needs the same test.
+- The opening stock and mornings are worked out by the evaluation, in `eval/opening.py`. The tests
+  use the same code; an evaluation with another way would need the same test.
 - A setting tuned with knowledge of lost sales carries that knowledge into the planner. No test of
   the planner can see that, so such settings must be labelled where they are chosen.
+
+## The planners
+
+Before each week a planner orders up to **level × forecast**, minus the stock on hand and on its way.
+The forecast is one number per row: units over the three weeks that the order must last for. The level
+is one number for all rows, 0.5 to 3 in steps of 0.125, and starts at 1.
+
+**Views of an empty shelf.** A week that ended empty says "at least this many". There are three ways
+to learn from it:
+
+- `none` believes the record.
+- `drop` leaves the week out.
+- `floor` puts the forecast that was in force then in its place, if that is higher than the sales. It
+  is a third of the three-week forecast. Where there was none, or a negative one, the mean of the last
+  13 weeks that did not end empty stands in for it.
+
+**Forecasts.**
+
+- A moving average of a row's last usable weeks. Once a full year is on record, it is corrected for
+  the season with one factor per week number, shared by all rows.
+- TSB, the method of Teunter, Syntetos and Babai for slow sellers. It has no season.
+- Boosted trees (LightGBM with a Tweedie loss): one model for all rows, learned anew every 13 weeks,
+  each time from the planner's own log. With fewer than 50 examples it falls back on the moving
+  average. Whether a shelf emptied is not among its inputs.
+
+The trees have fixed seeds and use at most 2 threads. They give the same result on every run on one machine.
+**They can differ between kinds of machines**, because sums may be rounded in another way there. In
+the small made-up shop of the tests, a Mac with Apple's processor and Linux on x86-64 agree. That
+doesn't show that they agree on the real sales.
+
+**Tuners.** Both see only the shop's own log:
+
+- `share` acts every 4 weeks. If more shelves emptied in the last 13 weeks than a target, the level
+  goes up one step; if fewer, down one step.
+- `replay` acts every 13 weeks. It replays all 21 levels on the planner's own repaired log of the last
+  26 weeks, with the forecasts issued then, and takes the cheapest.
+
+The target of `share` is the share of empty shelves at the cheapest level with all sales shown, on the
+tuning period. **Learning it needs the true cost, which a shop doesn't have.**
+
+## Yardsticks are not planners
+
+Two kinds of runs know more than a shop can. One is shown **all sales**. The other has a fixed level
+picked with the **true cost** on the tuning period. Their names begin with `YARDSTICK` in the roster,
+in the names of the saved files and inside them. The shop refuses to run one without that word, or a
+real planner with it.
+
+## The evaluation
+
+| Weeks (Mondays) | Use |
+|---|---|
+| 2021-04-12 to 2022-04-11 | Choosing settings. Scored from 2021-10-18 |
+| 2022-04-18 to 2023-04-10 | Comparing planners |
+| 2023-04-17 to 2024-04-08 | Closed. Kept for a final test |
+
+`eval/periods.py` is the only module there that can hand demand to a shop, and it refuses a closed
+week. The replay starts on 2021-04-12 and its stock is never restarted, so by the time the comparison
+begins each planner has lived for a year with its own decisions.
+
+Forecast settings are chosen by their error on recorded sales, with all sales shown and no shop
+involved, so all three views get the same ones. The grid in `eval/arms.yaml` is run cell by cell. A
+finished cell is reused only if the sales, the code, its settings, the libraries and the kind of
+machine are the same.
+
+A cheapest level at either end of the 21 is not used, because a cheaper one may lie beyond.
+
+A second, smaller table counts weeks marked as out of stock as weeks without demand. In the main one
+they have no usable record.
+
+A row whose shelf stayed bare for the last 13 weeks, with nothing ordered, is counted as **dead**. Its
+own sales are zero, so a planner that believes them won't order again. It stays in every total.
+
+The grid compares planners on the weekly VN2 sales only. A daily dataset was considered: 198 of its
+rows qualified, and 300 were required beforehand. The simulator can still handle daily goods that
+expire.
 
 ## Checked against known answers
 

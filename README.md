@@ -9,11 +9,13 @@ When a product sells out, the shop records what it sold, not what people wanted.
 ## What is here today
 
 The project can download the real sales, check every file and read them. It also has a simulated shop
-that replays them, and a shop log that shows a planner only what a shop can know. There is no planner
-of its own yet.
+that replays them, and a shop log that shows a planner only what a shop can know. Three forecasters,
+three ways to treat an empty shelf and two ways to tune an order level can run that shop. Their settings
+are not chosen yet.
 
 ```sh
 uv sync
+uv run python scripts/link_openmp.py  # on a Mac: lets LightGBM find OpenMP, in this environment only
 uv run shelffog fetch vn2
 uv run pytest
 ```
