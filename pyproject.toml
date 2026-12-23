@@ -8,7 +8,9 @@ license-files = ["LICENSE"]
 authors = [{ name = "Aman Yadav" }]
 requires-python = ">=3.12"
 dependencies = [
+    "lightgbm>=4.7.0",
     "numpy>=2.5.5",
+    "pyyaml>=6.0.5",
     "typer>=0.29.5",
 ]
 
@@ -27,7 +29,7 @@ packages = ["src/shelffog"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["tests"]
+pythonpath = [".", "tests"]
 addopts = "--strict-markers"
 
 [tool.ruff]
@@ -45,9 +47,17 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "SIM", "RUF"]
 python_version = "3.12"
 strict = true
 
+[[tool.mypy.overrides]]
+# LightGBM's own types are partial.
+module = "lightgbm.*"
+ignore_missing_imports = true
+follow_imports = "skip"
+
 [dependency-groups]
 dev = [
     "mypy>=2.5.0",
     "pytest>=9.0.2",
     "ruff>=0.17.8",
+    "scikit-learn>=1.10.0 ; sys_platform == 'darwin'",
+    "types-pyyaml>=6.0.12.20261223",
 ]
