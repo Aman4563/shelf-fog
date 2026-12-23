@@ -138,12 +138,27 @@ def test_a_history_that_ends_elsewhere_is_refused() -> None:
         MovingAverage(3).total(busy(), 59, 3)
 
 
-def tree_forecast() -> bytes:
-    past = busy()
+def tree_forecast(size: int) -> tuple[int, bytes]:
+    """The threads used and the forecast."""
+    import lightgbm
+
+    used, honest = [], lightgbm.train
+
+    def watched(parameters, *rest):  # type: ignore[no-untyped-def]
+        used.append(parameters["num_threads"])
+        return honest(parameters, *rest)
+
+    past = busy(size=size)
     trees = Trees(SMALL, 3)
-    trees.fit(past, 60)
-    return trees.total(past, 60, 3).tobytes()
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(lightgbm, "train", watched)
+        trees.fit(past, 60)
+    return used[0], trees.total(past, 60, 3).tobytes()
 
 
-def test_trees_are_the_same_in_another_process() -> None:
-    assert run_apart(tree_forecast) == run_apart(tree_forecast)
+@pytest.mark.parametrize(("size", "threads"), [(40, 1), (250, 2)])
+def test_trees_are_the_same_in_another_process(size: int, threads: int) -> None:
+    """Few examples take one thread. Many, as real sales give, take two."""
+    one, two = run_apart(tree_forecast, size), run_apart(tree_forecast, size)
+    assert one == two
+    assert one[0] == threads

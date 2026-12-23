@@ -94,6 +94,7 @@ def test_the_order_and_the_content_of_the_printout() -> None:
     assert lines[1].startswith("dataset, 198 rows qualified where 300 were required")
     heads = [line[:2] for line in lines if line[:1].isdigit()]
     assert heads == ["1.", "2.", "3.", "4.", "5.", "6."]
+    assert "95% intervals (4,000 resamples, seed 1)" in text
     assert "by product (20): " in text and "by store (6): " in text
     assert "share, trees, none: 4 dead, 3 of them still wanted; 0 lowest, 0 highest of 52" in text
     assert "share, trees, drop: 0 dead, 0 of them still wanted; 0 lowest, 7 highest of 52" in text

@@ -186,7 +186,7 @@ def report(results: Results) -> str:
         f"Judged on the tuner '{JUDGE}'. '{CHECK}' is a cross-check.",
         f"YARDSTICK: '{SHOWN}' is no planner that a shop could run.",
         "",
-        "1. Damage, 95% intervals",
+        f"1. Damage, 95% intervals ({RESAMPLES:,} resamples, seed {SEED})",
     ]
     for (tuner, model), found in verdicts.items():
         lines += [

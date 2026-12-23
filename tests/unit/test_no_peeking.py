@@ -179,11 +179,15 @@ def test_the_planners_do_their_work_in_these_shops(weekly_cases: list[Case]) -> 
             assert isinstance(planner, LevelPlanner)
             _, _, log = record(case, lambda world, planner=planner: planner)
             assert isinstance(planner.forecaster, Trees)
-            learned += planner.forecaster.fitted
+            # Trees that can't split say the same about every row.
+            learned += planner.forecaster.fitted and len(set(planner.issued[:, -1])) == len(
+                log.rows
+            )
             moved += len(set(planner.levels)) > 1
             issued = planner.issued / planner.cover
             repaired += (repair(log, "floor", issued).value != log.sold).any()
-    assert learned == repaired == 24
+    assert repaired == 24
+    assert learned > 18
     assert moved > 18
 
 
