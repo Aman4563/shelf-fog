@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from support.build import FRESH, MONDAY, WEEK, no_history, rows, units
 
-from shelffog.level import LEVELS, WEEKLY, FixedLevel, ReplayTuner, ShareTuner
+from shelffog.level import LEVELS, STARTS, WEEKLY, FixedLevel, ReplayTuner, ShareTuner
 from shelffog.log import AllSalesLog, Observed, ShopLog
 from shelffog.rules import VN2, Rules, Stock, Units, play
 
@@ -37,7 +37,10 @@ def constant(want: int, order: int, periods: int = 26, size: int = 3) -> ShopLog
 
 
 def test_the_levels() -> None:
-    assert (LEVELS[0], LEVELS[1], LEVELS[-1], len(LEVELS)) == (0.5, 0.625, 3, 21)
+    steps = np.diff(LEVELS)
+    assert (LEVELS[0], LEVELS[-1], len(LEVELS)) == (0, 6, 37)
+    assert (steps[:24] == 0.125).all() and LEVELS[24] == 3 and (steps[24:] == 0.25).all()
+    assert STARTS == (1, 1.5, 2) and set(STARTS) <= set(LEVELS)
 
 
 def test_the_cadence() -> None:
@@ -65,8 +68,15 @@ def test_share_moves_down_when_goods_are_always_left() -> None:
 def test_share_stays_on_target_and_inside_the_levels() -> None:
     log = constant(want=9, order=5)
     assert ShareTuner(1.0, 4, 13).next(log, 1.0, NONE, VN2) == 1.0
-    assert ShareTuner(0.2, 4, 13).next(log, 3.0, NONE, VN2) == 3.0
-    assert ShareTuner(0.2, 4, 13).next(constant(3, 5), 0.5, NONE, VN2) == 0.5
+    assert ShareTuner(0.2, 4, 13).next(log, 6.0, NONE, VN2) == 6.0
+    assert ShareTuner(0.2, 4, 13).next(constant(3, 5), 0.0, NONE, VN2) == 0.0
+
+
+def test_share_moves_one_level_where_they_are_further_apart() -> None:
+    empty, full = constant(want=9, order=5), constant(want=3, order=5)
+    assert ShareTuner(0.2, 4, 13).next(empty, 3.0, NONE, VN2) == 3.25
+    assert ShareTuner(0.2, 4, 13).next(full, 3.25, NONE, VN2) == 3.0
+    assert ShareTuner(0.2, 4, 13).next(full, 3.0, NONE, VN2) == 2.875
 
 
 def test_share_looks_only_as_far_back_as_told() -> None:
@@ -98,7 +108,9 @@ def replay_tuner(how: str = "none", cover: int = 3) -> ReplayTuner:
     return ReplayTuner(how, cover, 13, 26, 13)
 
 
-@pytest.mark.parametrize(("forecast", "best"), [(30, 1.0), (15, 2.0), (45, 0.625), (60, 0.5)])
+@pytest.mark.parametrize(
+    ("forecast", "best"), [(30, 1.0), (15, 2.0), (45, 0.625), (60, 0.5), (6, 5.0)]
+)
 def test_replay_finds_the_level_that_covers_a_constant_series(forecast: int, best: float) -> None:
     """10 a week for three weeks is 30, so a forecast of 15 needs level 2."""
     log = run(np.full((3, 26), 10), np.full(3, 10))
@@ -117,7 +129,7 @@ def test_replay_reads_the_repaired_log() -> None:
 
 def test_replay_counts_no_cost_where_the_repair_left_a_period_out() -> None:
     log = constant(want=10, order=5)
-    assert replay_tuner("drop").costs(log, np.full((3, 26), 30.0), VN2) == [0] * 21
+    assert replay_tuner("drop").costs(log, np.full((3, 26), 30.0), VN2) == [0] * 37
     # All levels cost the same, so it stays.
     assert replay_tuner("drop").next(log, 1.75, np.full((3, 26), 30.0), VN2) == 1.75
 

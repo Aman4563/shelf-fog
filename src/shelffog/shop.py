@@ -180,6 +180,8 @@ def replay_with_notes(shop: Shop, name: str, log: ShopLog) -> Replayed:
     check_label(name, entry)
     if entry.every not in (None, shop.every):
         raise ValueError(f"{name}: not made for a period every {shop.every.days} days")
+    if entry.lost and shop._rules.lost not in entry.lost:
+        raise ValueError(f"{name}: no settings for a lost sale at {shop._rules.lost}")
     if entry.all_sales_shown != log.all_sales_shown:
         raise ValueError(f"{name}: the roster and the log disagree on whether all sales are shown")
     if (log.every, log.date_of(log.now)) != (shop.every, shop.today):

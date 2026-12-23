@@ -13,9 +13,11 @@ from shelffog.log import ShopLog
 from shelffog.repair import Floats, How, repair
 from shelffog.rules import MOST_UNITS, Rules, Stock, Units, play, whole_units
 
-STEP = 0.125
-LEVELS = tuple(0.5 + STEP * i for i in range(21))  # 0.5 to 3
-START = 1.0
+# 0 to 3 in steps of 0.125, then to 6 in steps of 0.25. At level 0 nothing is ordered, so the choice
+# ends there by nature. It could go on above 6.
+LEVELS = (*(i / 8 for i in range(25)), *(3 + i / 4 for i in range(1, 13)))
+# Where a tuned planner ends up depends on where it began, so each one runs from all of these.
+STARTS = (1.0, 1.5, 2.0)
 
 
 @dataclass(frozen=True)
@@ -74,8 +76,8 @@ class ShareTuner:
         if judged == 0:
             return level
         share = int(counts.emptied.sum()) / judged
-        change = STEP * ((share > self.target) - (share < self.target))
-        return min(max(level + change, LEVELS[0]), LEVELS[-1])
+        change = (share > self.target) - (share < self.target)
+        return LEVELS[min(max(LEVELS.index(level) + change, 0), len(LEVELS) - 1)]
 
 
 class ReplayTuner:

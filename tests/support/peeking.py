@@ -90,11 +90,11 @@ class Recorder:
         return order
 
 
-def random_case(rng: np.random.Generator, daily: bool, lost: int = 10) -> Case:
+def random_case(rng: np.random.Generator, daily: bool, lost: int = 10, rows: int = ROWS) -> Case:
     """Long enough for a tuner that acts every 13 weeks, or every 28 days and looks back 56."""
     past, periods = (15, 70) if daily else (15, 42)
-    shape = (ROWS, past + periods)
-    sales = rng.poisson(rng.uniform(0.5, 6, (ROWS, 1)), shape)
+    shape = (rows, past + periods)
+    sales = rng.poisson(rng.uniform(0.5, 6, (rows, 1)), shape)
     # Two rows start to sell late, so that some open during the replay.
     for row in range(2):
         sales[row, : rng.integers(1, past + periods // 2)] = 0
@@ -104,11 +104,11 @@ def random_case(rng: np.random.Generator, daily: bool, lost: int = 10) -> Case:
     return Case(rules, DAY if daily else WEEK, past, sales, hidden)
 
 
-def random_cases(count: int, seed: int, weekly_only: bool = False) -> list[Case]:
+def random_cases(count: int, seed: int, weekly_only: bool = False, rows: int = ROWS) -> list[Case]:
     """One in three is a daily shop. Each cost of a lost sale comes up in both kinds."""
     rng = np.random.default_rng(seed)
     return [
-        random_case(rng, not weekly_only and i % 3 == 2, LOST[(i + i // 3) % 3])
+        random_case(rng, not weekly_only and i % 3 == 2, LOST[(i + i // 3) % 3], rows)
         for i in range(count)
     ]
 
@@ -161,6 +161,19 @@ def cast(family: str, cases: Sequence[Case]) -> list[str]:
     """Which member of a family plays each case. They take turns."""
     members = families()[family]
     return [members[i % len(members)] for i in range(len(cases))]
+
+
+def affordable(family: str, cases: Sequence[Case]) -> list[Case]:
+    """The cases, with another cost of a lost sale where the family has no settings for it."""
+    lost = roster.ROSTER[families()[family][0]].lost
+    if not lost:
+        return list(cases)
+    return [
+        case
+        if case.rules.lost in lost
+        else replace(case, rules=replace(case.rules, lost=lost[i % len(lost)]))
+        for i, case in enumerate(cases)
+    ]
 
 
 def digest(part: object) -> bytes:
@@ -241,6 +254,7 @@ class Peeks:
 
 def find_peeks(pool: ProcessPoolExecutor, name: str, cases: Sequence[Case]) -> Peeks:
     rng = np.random.default_rng(3)
+    cases = affordable(name, cases) if name in families() else cases
     base = pool.submit(play_worlds, name, cases)
     futures: list[tuple[list[int], Future[list[Played]]]] = []
     for part in range(SAMPLES):

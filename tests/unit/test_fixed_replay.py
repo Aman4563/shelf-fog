@@ -16,40 +16,40 @@ from shelffog.rules import VN2
 from shelffog.shop import Shop, replay
 
 NAMES = [
-    f"{'YARDSTICK ' if view == 'all-sales' else ''}{name}/{view}/{tuner}"
+    f"{'YARDSTICK ' if view == 'all-sales' else ''}{name}/{view}/{tuner}/from-1.0"
     for name in roster.FORECASTERS
     for view in roster.VIEWS
     for tuner in ("share", "replay")
 ]
 COSTS = {
-    "average/none/share": 19562,
-    "average/none/replay": 17872,
-    "average/drop/share": 20988,
-    "average/drop/replay": 23676,
-    "average/floor/share": 18338,
-    "average/floor/replay": 15756,
-    "YARDSTICK average/all-sales/share": 18320,
-    "YARDSTICK average/all-sales/replay": 15458,
-    "tsb/none/share": 23314,
-    "tsb/none/replay": 23422,
-    "tsb/drop/share": 22124,
-    "tsb/drop/replay": 27560,
-    "tsb/floor/share": 21186,
-    "tsb/floor/replay": 18460,
-    "YARDSTICK tsb/all-sales/share": 21752,
-    "YARDSTICK tsb/all-sales/replay": 17458,
+    "average/none/share/from-1.0": 19562,
+    "average/none/replay/from-1.0": 17872,
+    "average/drop/share/from-1.0": 20988,
+    "average/drop/replay/from-1.0": 23676,
+    "average/floor/share/from-1.0": 18338,
+    "average/floor/replay/from-1.0": 15756,
+    "YARDSTICK average/all-sales/share/from-1.0": 18320,
+    "YARDSTICK average/all-sales/replay/from-1.0": 15458,
+    "tsb/none/share/from-1.0": 23314,
+    "tsb/none/replay/from-1.0": 23422,
+    "tsb/drop/share/from-1.0": 22124,
+    "tsb/drop/replay/from-1.0": 27560,
+    "tsb/floor/share/from-1.0": 21186,
+    "tsb/floor/replay/from-1.0": 18460,
+    "YARDSTICK tsb/all-sales/share/from-1.0": 21752,
+    "YARDSTICK tsb/all-sales/replay/from-1.0": 17458,
 }
 # The sums inside the trees may be rounded differently on other machines. Here, a Mac with Apple's
 # processor and Linux on x86-64 agree.
 TREES = {
-    "trees/none/share": 26328,
-    "trees/none/replay": 29792,
-    "trees/drop/share": 23086,
-    "trees/drop/replay": 31704,
-    "trees/floor/share": 21738,
-    "trees/floor/replay": 22942,
-    "YARDSTICK trees/all-sales/share": 20144,
-    "YARDSTICK trees/all-sales/replay": 18334,
+    "trees/none/share/from-1.0": 26328,
+    "trees/none/replay/from-1.0": 29792,
+    "trees/drop/share/from-1.0": 23086,
+    "trees/drop/replay/from-1.0": 31704,
+    "trees/floor/share/from-1.0": 21738,
+    "trees/floor/replay/from-1.0": 22942,
+    "YARDSTICK trees/all-sales/share/from-1.0": 20144,
+    "YARDSTICK trees/all-sales/replay/from-1.0": 18334,
 }
 
 

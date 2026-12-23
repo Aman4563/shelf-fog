@@ -4,9 +4,10 @@
 planner can be measured without being tested. A setting is part of the entry: the same class with
 another setting is another entry.
 
-A name reads ``forecaster/view/tuner``. Two kinds of entries are yardsticks: one is shown
-all sales, the other has a level that the evaluation picks with the true cost. No real shop could
-run them. Their names begin with ``YARDSTICK``, and no entry can have one without the other.
+A name reads ``forecaster/view/tuner``, then the level it starts from or keeps. Two kinds of
+entries are yardsticks: one is shown all sales, the other has a level that the evaluation picks
+with the true cost. No real shop could run them. Their names begin with ``YARDSTICK``, and no entry
+can have one without the other.
 """
 
 from collections.abc import Callable, Iterator, Mapping
@@ -18,7 +19,7 @@ from types import MappingProxyType
 from typing import Literal, get_args
 
 from shelffog.forecast import Forecaster, MovingAverage, Trees, Tsb
-from shelffog.level import LEVELS, START, WEEKLY, FixedLevel, ReplayTuner, ShareTuner, Tuner
+from shelffog.level import LEVELS, STARTS, WEEKLY, FixedLevel, ReplayTuner, ShareTuner, Tuner
 from shelffog.log import Planner
 from shelffog.planner import LevelPlanner
 from shelffog.repair import How
@@ -40,14 +41,16 @@ class Entry:
     ``all_sales_shown``: its log holds all that was wanted. ``truth_tuned``: its level is picked by
     the true cost. Either makes it a yardstick, not a real planner.
     ``every``: the time between two periods it is made for. None: any.
-    ``family``: entries that differ in the fixed level only. The no-peeking tests
-    share their made-up shops among the members of a family.
+    ``lost``: the costs of a lost sale that it has settings for. Empty: any.
+    ``family``: entries that differ in the first or fixed level only. The no-peeking tests share
+    their made-up shops among the members of a family.
     """
 
     make: Callable[[Rules], Planner]
     all_sales_shown: bool = False
     truth_tuned: bool = False
     every: timedelta | None = None
+    lost: tuple[int, ...] = ()
     family: str = ""
 
     @property
@@ -60,12 +63,10 @@ def check_label(name: str, entry: Entry) -> None:
         raise ValueError(f"{name!r}: a yardstick, and nothing else, is named {YARDSTICK.strip()}")
 
 
-def name_of(forecaster: str, view: str, tuner: str, level: float | None = None) -> str:
-    """The name in the roster. ``level`` belongs to the tuner "truth" and to no other."""
-    if (level is not None) != (tuner == "truth"):
-        raise ValueError('the tuner "truth" needs a level, and no other may have one')
+def name_of(forecaster: str, view: str, tuner: str, level: float) -> str:
+    """The name in the roster. ``level`` is fixed for "truth", and only the first one for others."""
     label = YARDSTICK if view == "all-sales" or tuner == "truth" else ""
-    ending = "" if level is None else f"@{level:.3f}"
+    ending = f"@{level:.3f}" if tuner == "truth" else f"/from-{level:.1f}"
     return f"{label}{forecaster}/{view}/{tuner}{ending}"
 
 
@@ -103,20 +104,24 @@ def _planner(
 
 
 def entries(settings: Settings) -> Iterator[tuple[str, Entry]]:
-    """An entry for each planner whose settings are known, for all costs of a lost sale."""
+    """An entry for each planner whose settings are known, and for each level it starts from."""
     for name in FORECASTERS:
         if _forecaster(name, settings, 1) is None:
             continue
-        tuned = set(settings.targets.get(name, {})) >= set(LOST)
         for view, tuner in product(VIEWS, TUNERS):
-            if tuner == "share" and not tuned:
+            # A target belongs to one cost of a lost sale. The others need none.
+            costs: tuple[int, ...] = LOST
+            if tuner == "share":
+                costs = tuple(lost for lost in LOST if lost in settings.targets.get(name, {}))
+            if not costs:
                 continue
-            for level in LEVELS if tuner == "truth" else (None,):
+            for level in LEVELS if tuner == "truth" else STARTS:
                 entry = Entry(
-                    partial(_planner, settings, name, view, tuner, level or START),
+                    partial(_planner, settings, name, view, tuner, level),
                     all_sales_shown=view == "all-sales",
                     truth_tuned=tuner == "truth",
                     every=WEEK,
+                    lost=costs,
                     family=f"{name}/{view}/{tuner}",
                 )
                 yield name_of(name, view, tuner, level), entry

@@ -7,7 +7,7 @@ the next order can arrive, minus what is on the shelf and on its way.
 import numpy as np
 
 from shelffog.forecast import Forecaster
-from shelffog.level import START, Cadence, Tuner
+from shelffog.level import Cadence, Tuner
 from shelffog.log import ShopLog
 from shelffog.repair import Floats, How, repair
 from shelffog.rules import Rules, Units, whole_units
@@ -30,7 +30,7 @@ class LevelPlanner:
         tuner: Tuner,
         rules: Rules,
         cadence: Cadence,
-        level: float = START,
+        level: float,
         all_sales_shown: bool = False,
     ) -> None:
         self.forecaster, self.view, self.tuner = forecaster, view, tuner

@@ -1,8 +1,10 @@
 """No order may depend on what the shop can't know. Then the same test with leaks planted in it."""
 
 import gc
+from collections import Counter
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from datetime import date, timedelta
 
 import numpy as np
@@ -11,6 +13,7 @@ from support import leaks, planners
 from support.build import DAY, WEEK, open_log
 from support.peeking import (
     Case,
+    affordable,
     build_shop,
     cast,
     differences,
@@ -28,11 +31,13 @@ from shelffog.forecast import Trees
 from shelffog.log import ShopLog
 from shelffog.planner import LevelPlanner
 from shelffog.repair import repair
-from shelffog.roster import ROSTER
+from shelffog.roster import ROSTER, entries
 from shelffog.settings import LOST
 from shelffog.shop import Demand
 
 HISTORIES = 50
+WEEKLY = 78  # each of the 37 fixed levels plays two of them or three
+TREE_ROWS = 25  # enough sales for trees that want up to 200 examples in a leaf
 
 
 @pytest.fixture(scope="module")
@@ -49,13 +54,26 @@ def pool() -> Iterator[ProcessPoolExecutor]:
 @pytest.fixture(scope="module")
 def weekly_cases() -> list[Case]:
     """For the planners of the package, which are made for weekly sales."""
-    return random_cases(HISTORIES, seed=4, weekly_only=True)
+    return random_cases(WEEKLY, seed=4, weekly_only=True)
+
+
+@pytest.fixture(scope="module")
+def tree_cases() -> list[Case]:
+    return random_cases(WEEKLY, seed=5, weekly_only=True, rows=TREE_ROWS)
 
 
 def test_every_planner_plays_in_the_test(cases: list[Case], weekly_cases: list[Case]) -> None:
-    """Each entry of the roster plays at least one shop, and each cost of a lost sale is met."""
-    played = {name for family in families() for name in cast(family, weekly_cases)}
-    assert played == set(ROSTER)
+    """Each one plays two shops or more, and a tuned one meets each cost of a lost sale."""
+    turns = {family: cast(family, weekly_cases) for family in families()}
+    played = Counter(name for names in turns.values() for name in names)
+    assert set(played) == set(ROSTER) and min(played.values()) >= 2
+    for family, names in turns.items():
+        met = affordable(family, weekly_cases)
+        costs = {(name, case.rules.lost) for name, case in zip(names, met, strict=True)}
+        for name in names:
+            entry = ROSTER[name]
+            if entry.lost and not entry.truth_tuned:
+                assert {lost for one, lost in costs if one == name} == set(entry.lost)
     assert {case.rules.lost for case in weekly_cases} == set(LOST)
     for every in (WEEK, DAY):
         assert {case.rules.lost for case in cases if case.every == every} == set(LOST)
@@ -63,10 +81,17 @@ def test_every_planner_plays_in_the_test(cases: list[Case], weekly_cases: list[C
 
 @pytest.mark.parametrize("family", families())
 def test_no_planner_of_the_roster_peeks(
-    pool: ProcessPoolExecutor, cases: list[Case], weekly_cases: list[Case], family: str
+    pool: ProcessPoolExecutor,
+    cases: list[Case],
+    weekly_cases: list[Case],
+    tree_cases: list[Case],
+    family: str,
 ) -> None:
-    any_pace = all(ROSTER[name].every is None for name in families()[family])
-    peeks = find_peeks(pool, family, cases if any_pace else weekly_cases)
+    if all(ROSTER[name].every is None for name in families()[family]):
+        shops = cases
+    else:
+        shops = tree_cases if "trees/" in family else weekly_cases
+    peeks = find_peeks(pool, family, shops)
     assert peeks.ahead == set()
     shown = {ROSTER[name].all_sales_shown for name in families()[family]}
     assert len(shown) == 1, "a family is shown all sales, or it isn't"
@@ -175,7 +200,7 @@ def test_the_planners_do_their_work_in_these_shops(weekly_cases: list[Case]) -> 
     learned = moved = repaired = 0
     for case in weekly_cases[:12]:
         for tuner in ("share", "replay"):
-            planner = ROSTER[f"trees/floor/{tuner}"].make(case.rules)
+            planner = ROSTER[f"trees/floor/{tuner}/from-1.0"].make(case.rules)
             assert isinstance(planner, LevelPlanner)
             _, _, log = record(case, lambda world, planner=planner: planner)
             assert isinstance(planner.forecaster, Trees)
@@ -189,6 +214,22 @@ def test_the_planners_do_their_work_in_these_shops(weekly_cases: list[Case]) -> 
     assert repaired == 24
     assert learned > 18
     assert moved > 18
+
+
+@pytest.mark.parametrize("least", [100, 200])
+def test_trees_with_large_leaves_learn_in_the_larger_shops(
+    tree_cases: list[Case], least: int
+) -> None:
+    """In a shop of 5 rows they could never split, and then they say nothing that could peek."""
+    settings = replace(planners.SETTINGS.trees, least_in_leaf=least)
+    some = replace(planners.SETTINGS, trees=settings)
+    make = dict(entries(some))["trees/floor/share/from-1.0"].make
+    for case in tree_cases[:6]:
+        planner = make(replace(case.rules, lost=10))
+        assert isinstance(planner, LevelPlanner)
+        record(case, lambda world, planner=planner: planner)
+        assert isinstance(planner.forecaster, Trees) and planner.forecaster.fitted
+        assert len(set(planner.issued[:, -1])) > 1
 
 
 # What an object holds, beyond its fields.

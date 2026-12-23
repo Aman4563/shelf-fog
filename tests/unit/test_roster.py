@@ -7,7 +7,7 @@ from support.build import DAY, MONDAY, WEEK, demand, open_log, units
 from support.planners import SETTINGS
 
 from shelffog import roster
-from shelffog.level import LEVELS
+from shelffog.level import STARTS
 from shelffog.planner import LevelPlanner
 from shelffog.roster import YARDSTICK, Entry, check_label, entries, name_of
 from shelffog.rules import VN2, Stock
@@ -18,8 +18,8 @@ ALL = dict(entries(SETTINGS))
 
 
 def test_every_combination_is_an_entry() -> None:
-    # 3 forecasters, 4 views, and 2 visible tuners or 21 fixed levels.
-    assert len(ALL) == 3 * 4 * (2 + len(LEVELS))
+    # 3 forecasters, 4 views, and 2 visible tuners from 3 starting levels, or 37 fixed levels.
+    assert len(ALL) == 3 * 4 * (2 * 3 + 37)
     assert {entry.every for entry in ALL.values()} == {WEEK}
 
 
@@ -28,9 +28,9 @@ def test_a_yardstick_is_named_so_and_nothing_else_is() -> None:
         check_label(name, entry)
         knows_more = "/all-sales/" in name or "/truth@" in name
         assert name.startswith(YARDSTICK) is knows_more is entry.yardstick
-    assert "trees/floor/share" in ALL
+    assert "trees/floor/share/from-1.5" in ALL
     assert "YARDSTICK trees/floor/truth@1.250" in ALL
-    assert "YARDSTICK average/all-sales/replay" in ALL
+    assert "YARDSTICK average/all-sales/replay/from-2.0" in ALL
 
 
 @pytest.mark.parametrize(
@@ -50,21 +50,22 @@ def test_the_shop_refuses_a_wrong_label(
         replay(shop, name, open_log(shop, all_sales_shown=entry.all_sales_shown))
 
 
-def test_only_the_truth_has_a_level_in_its_name() -> None:
-    for tuner, level in (("share", 1.0), ("truth", None)):
-        with pytest.raises(ValueError, match="level"):
-            name_of("tsb", "none", tuner, level)
+def test_each_planner_begins_at_the_level_in_its_name() -> None:
+    for level in (*STARTS, 0.0, 6.0):
+        for tuner in ("share", "truth") if level in STARTS else ("truth",):
+            planner = ALL[name_of("tsb", "none", tuner, level)].make(VN2)
+            assert isinstance(planner, LevelPlanner) and planner.level == level
 
 
 def test_a_planner_runs_at_its_own_pace_only() -> None:
     daily = Demand(units([1, 1]), MONDAY, DAY)
     shop = Shop(daily, VN2, Stock(units([1]), units([0, 0])))
     with pytest.raises(ValueError, match="every 1 days"):
-        replay(shop, "average/none/replay", open_log(shop))
+        replay(shop, "average/none/replay/from-1.0", open_log(shop))
 
 
 def test_each_replay_gets_a_fresh_planner() -> None:
-    make = ALL["trees/floor/share"].make
+    make = ALL["trees/floor/share/from-1.0"].make
     one, two = make(VN2), make(VN2)
     assert isinstance(one, LevelPlanner) and isinstance(two, LevelPlanner)
     assert one is not two and one.forecaster is not two.forecaster
@@ -72,7 +73,7 @@ def test_each_replay_gets_a_fresh_planner() -> None:
 
 def test_the_cost_of_a_lost_sale_picks_the_target() -> None:
 
-    make = ALL["average/none/share"].make
+    make = ALL["average/none/share/from-1.0"].make
     for lost, target in SETTINGS.targets["average"].items():
         planner = make(replace(VN2, lost=lost))
         assert planner.tuner.target == target  # type: ignore[attr-defined]
@@ -84,10 +85,27 @@ def test_a_missing_setting_leaves_the_planner_out() -> None:
     assert dict(entries(Settings())) == {}
     names = set(entries_of(Settings(window=13)))
     assert all("average/" in name for name in names)
-    assert not any(name.endswith("/share") for name in names)
-    # A target for two of the three costs is not enough.
+    assert not any("/share" in name for name in names)
+    # A target belongs to one cost of a lost sale, and the planner runs at no other.
     some = Settings(window=13, targets={"average": {10: 0.1, 4: 0.1}})
-    assert not any(name.endswith("/share") for name in entries_of(some))
+    found = {name: entry.lost for name, entry in entries(some) if "/share" in name}
+    assert len(found) == 4 * 3 and set(found.values()) == {(10, 4)}
+
+
+def test_a_planner_without_a_target_for_this_cost_is_refused(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    some = Settings(window=13, targets={"average": {10: 0.1}})
+    name = "average/none/share/from-1.0"
+    monkeypatch.setitem(roster._roster, name, dict(entries(some))[name])
+    for lost in (10, 2):
+        rules = replace(VN2, lost=lost)
+        shop = Shop(demand(units([1, 1])), rules, Stock(units([1]), units([0, 0])))
+        if lost == 10:
+            replay(shop, name, open_log(shop))
+            continue
+        with pytest.raises(ValueError, match="no settings for a lost sale at 2"):
+            replay(shop, name, open_log(shop))
 
 
 def entries_of(settings: Settings) -> list[str]:

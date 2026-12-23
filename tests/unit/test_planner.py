@@ -64,7 +64,7 @@ def test_it_orders_up_to_the_level_times_the_forecast() -> None:
 
 def test_it_learns_every_13_weeks_and_tunes_at_its_own_pace() -> None:
     forecaster = Counting()
-    planner = LevelPlanner(forecaster, "none", Rising(), VN2, WEEKLY)
+    planner = LevelPlanner(forecaster, "none", Rising(), VN2, WEEKLY, 1.0)
     play(planner, 28)
     assert forecaster.learned == [5, 18, 31]
     assert planner.levels[:9] == [1, 1, 1, 1, 1.125, 1.125, 1.125, 1.125, 1.25]
@@ -91,12 +91,12 @@ def test_a_row_that_is_not_open_gets_nothing() -> None:
         np.array([0, 5]),
     )
     log = open_log(shop, recorded(np.full((2, 5), 2)))
-    planner = LevelPlanner(MovingAverage(13), "none", FixedLevel(), VN2, WEEKLY)
+    planner = LevelPlanner(MovingAverage(13), "none", FixedLevel(), VN2, WEEKLY, 1.0)
     assert planner.order(log, 5).tolist() == [3, 0]
 
 
 def test_it_runs_one_shop_once() -> None:
-    planner = LevelPlanner(Counting(), "none", FixedLevel(), VN2, WEEKLY)
+    planner = LevelPlanner(Counting(), "none", FixedLevel(), VN2, WEEKLY, 1.0)
     play(planner, 3)
     _, log = shop_and_log()
     with pytest.raises(ValueError, match="expected period 8"):
@@ -106,10 +106,10 @@ def test_it_runs_one_shop_once() -> None:
 def test_the_planner_and_the_log_agree_on_the_label() -> None:
     shop, log = shop_and_log()
     shown = LevelPlanner(
-        Counting(), "none", ShareTuner(0.2, 4, 13), VN2, WEEKLY, all_sales_shown=True
+        Counting(), "none", ShareTuner(0.2, 4, 13), VN2, WEEKLY, 1.0, all_sales_shown=True
     )
     with pytest.raises(ValueError, match="all sales"):
         shown.order(log, log.now)
-    real = LevelPlanner(Counting(), "none", FixedLevel(), VN2, WEEKLY)
+    real = LevelPlanner(Counting(), "none", FixedLevel(), VN2, WEEKLY, 1.0)
     with pytest.raises(ValueError, match="all sales"):
         real.order(open_log(shop, recorded(np.full((2, 5), 2)), all_sales_shown=True), log.now)
