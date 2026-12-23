@@ -5,9 +5,11 @@ from datetime import date
 import numpy as np
 
 from shelffog import roster
+from shelffog.forecast import TreeSettings
 from shelffog.log import ShopLog
-from shelffog.roster import Entry
+from shelffog.roster import FORECASTERS, ROSTER, Entry, entries
 from shelffog.rules import Flags, Rules, Units, play, whole_units
+from shelffog.settings import LOST, Settings
 
 
 def up_to(level: np.ndarray, log: ShopLog) -> Units:
@@ -144,5 +146,22 @@ add("test: moving average", Entry(lambda rules: MovingAverage(6, rules.lead + 1)
 add("test: bold after a sell-out", Entry(lambda rules: BoldAfterSellOut()))
 add("test: share tuner", Entry(share_tuner))
 add("test: benchmark", Entry(lambda rules: Benchmark()))
-add("test: moving average, all sales", Entry(lambda rules: MovingAverage(6, rules.lead + 1), True))
-add("test: benchmark, all sales", Entry(lambda rules: Benchmark(), True))
+add(
+    "YARDSTICK test: moving average, all sales",
+    Entry(lambda rules: MovingAverage(6, rules.lead + 1), True),
+)
+add("YARDSTICK test: benchmark, all sales", Entry(lambda rules: Benchmark(), True))
+
+
+# Made-up settings, so that every planner is tested before anything was chosen on real sales. The
+# trees are small, as the made-up shops are.
+SETTINGS = Settings(
+    window=9,
+    alpha=0.2,
+    beta=0.1,
+    trees=TreeSettings(12, 6, 0.2, 5, 1.3, 0.8, 1.0),
+    targets={name: dict(zip(LOST, (0.15, 0.3, 0.45), strict=True)) for name in FORECASTERS},
+)
+for name, entry in entries(SETTINGS):
+    if name not in ROSTER:
+        add(name, entry)

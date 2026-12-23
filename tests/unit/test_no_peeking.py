@@ -1,18 +1,23 @@
 """No order may depend on what the shop can't know. Then the same test with leaks planted in it."""
 
 import gc
+from collections import Counter
 from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
 from datetime import date, timedelta
 
 import numpy as np
 import pytest
 from support import leaks, planners
-from support.build import WEEK, open_log
+from support.build import DAY, WEEK, open_log
 from support.peeking import (
     Case,
+    affordable,
     build_shop,
+    cast,
     differences,
+    families,
     find_peeks,
     new_processes,
     play_worlds,
@@ -22,11 +27,17 @@ from support.peeking import (
 )
 
 from shelffog.data import Row
+from shelffog.forecast import Trees
 from shelffog.log import ShopLog
-from shelffog.roster import ROSTER
+from shelffog.planner import LevelPlanner
+from shelffog.repair import repair
+from shelffog.roster import ROSTER, entries
+from shelffog.settings import LOST
 from shelffog.shop import Demand
 
 HISTORIES = 50
+WEEKLY = 78  # each of the 37 fixed levels plays two of them or three
+TREE_ROWS = 25  # enough sales for trees that want up to 200 examples in a leaf
 
 
 @pytest.fixture(scope="module")
@@ -40,14 +51,52 @@ def pool() -> Iterator[ProcessPoolExecutor]:
         yield started
 
 
-@pytest.mark.parametrize("name", ROSTER)
+@pytest.fixture(scope="module")
+def weekly_cases() -> list[Case]:
+    """For the planners of the package, which are made for weekly sales."""
+    return random_cases(WEEKLY, seed=4, weekly_only=True)
+
+
+@pytest.fixture(scope="module")
+def tree_cases() -> list[Case]:
+    return random_cases(WEEKLY, seed=5, weekly_only=True, rows=TREE_ROWS)
+
+
+def test_every_planner_plays_in_the_test(cases: list[Case], weekly_cases: list[Case]) -> None:
+    """Each one plays two shops or more, and a tuned one meets each cost of a lost sale."""
+    turns = {family: cast(family, weekly_cases) for family in families()}
+    played = Counter(name for names in turns.values() for name in names)
+    assert set(played) == set(ROSTER) and min(played.values()) >= 2
+    for family, names in turns.items():
+        met = affordable(family, weekly_cases)
+        costs = {(name, case.rules.lost) for name, case in zip(names, met, strict=True)}
+        for name in names:
+            entry = ROSTER[name]
+            if entry.lost and not entry.truth_tuned:
+                assert {lost for one, lost in costs if one == name} == set(entry.lost)
+    assert {case.rules.lost for case in weekly_cases} == set(LOST)
+    for every in (WEEK, DAY):
+        assert {case.rules.lost for case in cases if case.every == every} == set(LOST)
+
+
+@pytest.mark.parametrize("family", families())
 def test_no_planner_of_the_roster_peeks(
-    pool: ProcessPoolExecutor, cases: list[Case], name: str
+    pool: ProcessPoolExecutor,
+    cases: list[Case],
+    weekly_cases: list[Case],
+    tree_cases: list[Case],
+    family: str,
 ) -> None:
-    peeks = find_peeks(pool, name, cases)
+    if all(ROSTER[name].every is None for name in families()[family]):
+        shops = cases
+    else:
+        shops = tree_cases if "trees/" in family else weekly_cases
+    peeks = find_peeks(pool, family, shops)
     assert peeks.ahead == set()
+    shown = {ROSTER[name].all_sales_shown for name in families()[family]}
+    assert len(shown) == 1, "a family is shown all sales, or it isn't"
     for extra, changed in peeks.behind.items():
-        if ROSTER[name].all_sales_shown:
+        if shown == {True}:
             # It does see behind the empty shelf. That is what its label says.
             assert changed >= {"sold", "order"}, extra
         else:
@@ -62,8 +111,8 @@ FOUND_BY = {
     "the true cost": (False, {1, 5, 60}),
     "true losses, every 13 periods": (False, {1, 5, 60}),
     "a 13-period share of true shortfalls": (False, {1, 5, 60}),
-    # An extra 5 is enough where a shelf was already far too short.
-    "only losses above 20": (False, {5, 60}),
+    # No shelf here falls short by 16 or more, so an extra 5 doesn't reach it.
+    "only losses above 20": (False, {60}),
     # It also hands what the first shop wanted to all later shops of its process.
     "a cache by row and period": (True, {1, 5, 60}),
     "another planner's log": (False, {1, 5, 60}),
@@ -86,7 +135,7 @@ def test_a_planner_that_peeks_is_caught(
     [
         ("lost units in sold", "sold", {1, 5, 60}),
         ("empty only if units were lost", "ended_empty", {1, 5, 60}),
-        ("no mark above 20 lost units", "ended_empty", {5, 60}),
+        ("no mark above 20 lost units", "ended_empty", {60}),
         ("tomorrow's mark", "not_observed", set()),
     ],
 )
@@ -104,6 +153,13 @@ def test_opening_stock_from_later_sales_is_caught(
 ) -> None:
     peeks = find_peeks(pool, "opening stock from later sales", cases)
     assert {"shelf", "transit", "order"} <= peeks.ahead
+
+
+def test_opening_on_a_period_still_to_come_is_caught(
+    pool: ProcessPoolExecutor, cases: list[Case]
+) -> None:
+    peeks = find_peeks(pool, "opening on a period still to come", cases)
+    assert {"open", "shelf", "transit"} <= peeks.ahead
 
 
 def test_a_cache_hides_its_leak_when_both_worlds_share_a_process(
@@ -137,6 +193,41 @@ def test_the_histories_give_the_test_something_to_find(cases: list[Case]) -> Non
     assert min(exact, short, never_sold) > 100
     assert joined > 50
     assert tuned > 40
+
+
+def test_the_planners_do_their_work_in_these_shops(tree_cases: list[Case]) -> None:
+    """Trees that never learn, levels that never move or repairs that change nothing can't peek."""
+    learned = moved = repaired = 0
+    for tuner in ("share", "replay"):
+        for case in affordable(f"trees/floor/{tuner}", tree_cases[:12]):
+            planner = ROSTER[f"trees/floor/{tuner}/from-1.0"].make(case.rules)
+            assert isinstance(planner, LevelPlanner)
+            _, _, log = record(case, lambda world, planner=planner: planner)
+            assert isinstance(planner.forecaster, Trees)
+            # Trees that can't split say the same about every row.
+            learned += planner.forecaster.fitted and len(set(planner.issued[:, -1])) > 1
+            moved += len(set(planner.levels)) > 1
+            issued = planner.issued / planner.cover
+            repaired += (repair(log, "floor", issued).value != log.sold).any()
+    assert repaired == 24
+    assert learned > 18
+    assert moved > 18
+
+
+@pytest.mark.parametrize("least", [100, 200])
+def test_trees_with_large_leaves_learn_in_the_larger_shops(
+    tree_cases: list[Case], least: int
+) -> None:
+    """In a shop of 5 rows they could never split, and then they say nothing that could peek."""
+    settings = replace(planners.SETTINGS.trees, least_in_leaf=least)
+    some = replace(planners.SETTINGS, trees=settings)
+    make = dict(entries(some))["trees/floor/share/from-1.0"].make
+    for case in tree_cases[:6]:
+        planner = make(replace(case.rules, lost=10))
+        assert isinstance(planner, LevelPlanner)
+        record(case, lambda world, planner=planner: planner)
+        assert isinstance(planner.forecaster, Trees) and planner.forecaster.fitted
+        assert len(set(planner.issued[:, -1])) > 1
 
 
 # What an object holds, beyond its fields.

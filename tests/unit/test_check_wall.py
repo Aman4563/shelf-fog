@@ -131,7 +131,16 @@ def test_a_leak_in_a_folder_is_found(
 @pytest.mark.parametrize(
     ("line", "refused"),
     [
-        ("from shelffog.shop import Demand, Shop, replay", False),
+        ("from shelffog.shop import Ledger, replay", False),
+        ("from shelffog.shop import Demand", True),
+        ("from shelffog.shop import Shop, replay", True),
+        ("from shelffog.shop import *", True),
+        ("from shelffog import shop", True),
+        ("import shelffog.shop", True),
+        ("from shelffog.data import load_vn2", True),
+        ("from shelffog.data import DataError", False),
+        ("from eval.periods import Demand", True),
+        ("wanted = periods.Demand(sales)", True),
         ("replay(shop, 'moving average', log)", False),
         ("size = tuner.step", False),
         ("seen = shop.step(order)", True),
@@ -151,6 +160,14 @@ def test_the_evaluation_only_runs_the_roster(
     monkeypatch.setattr(check, "EVALUATION", tmp_path)
     assert check.main() == int(refused)
     assert ("eval/grid.py:1: " in capsys.readouterr().out) is refused
+
+
+def test_one_module_each_makes_the_demand_and_the_shop() -> None:
+    assert not check.evaluation_problems("periods.py", "from shelffog.shop import Demand, Ledger")
+    assert check.evaluation_problems("periods.py", "from shelffog.shop import Shop")
+    files = "from shelffog.data import load_vn2\nfrom shelffog.shop import Shop"
+    assert not check.evaluation_problems("studies.py", files)
+    assert check.evaluation_problems("studies.py", "from shelffog.shop import Demand")
 
 
 def test_an_empty_folder_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

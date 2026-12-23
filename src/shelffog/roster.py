@@ -3,24 +3,132 @@
 ``shop.replay`` runs nothing else, and the no-peeking tests go through this whole list, so no
 planner can be measured without being tested. A setting is part of the entry: the same class with
 another setting is another entry.
+
+A name reads ``forecaster/view/tuner``, then the level it starts from or keeps. Two kinds of
+entries are yardsticks: one is shown all sales, the other has a level that the evaluation picks
+with the true cost. No real shop could run them. Their names begin with ``YARDSTICK``, and no entry
+can have one without the other.
 """
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
+from datetime import timedelta
+from functools import partial
+from itertools import product
 from types import MappingProxyType
+from typing import Literal, get_args
 
+from shelffog.forecast import Forecaster, MovingAverage, Trees, Tsb
+from shelffog.level import LEVELS, STARTS, WEEKLY, FixedLevel, ReplayTuner, ShareTuner, Tuner
 from shelffog.log import Planner
+from shelffog.planner import LevelPlanner
+from shelffog.repair import How
 from shelffog.rules import Rules
+from shelffog.settings import LOST, Settings, read_settings
+
+YARDSTICK = "YARDSTICK "
+WEEK = timedelta(weeks=1)
+FORECASTERS = ("average", "tsb", "trees")
+View = Literal["none", "drop", "floor", "all-sales"]
+VIEWS: tuple[View, ...] = get_args(View)
+TUNERS = ("share", "replay", "truth")
 
 
 @dataclass(frozen=True)
 class Entry:
-    """How to make a fresh planner. ``all_sales_shown`` marks a yardstick, not a real planner."""
+    """How to make a fresh planner.
+
+    ``all_sales_shown``: its log holds all that was wanted. ``truth_tuned``: its level is picked by
+    the true cost. Either makes it a yardstick, not a real planner.
+    ``every``: the time between two periods it is made for. None: any.
+    ``lost``: the costs of a lost sale that it has settings for. Empty: any.
+    ``family``: entries that differ in the first or fixed level only. The no-peeking tests share
+    their made-up shops among the members of a family.
+    """
 
     make: Callable[[Rules], Planner]
     all_sales_shown: bool = False
+    truth_tuned: bool = False
+    every: timedelta | None = None
+    lost: tuple[int, ...] = ()
+    family: str = ""
+
+    @property
+    def yardstick(self) -> bool:
+        return self.all_sales_shown or self.truth_tuned
 
 
-_roster: dict[str, Entry] = {}
+def check_label(name: str, entry: Entry) -> None:
+    if name.startswith(YARDSTICK) != entry.yardstick:
+        raise ValueError(f"{name!r}: a yardstick, and nothing else, is named {YARDSTICK.strip()}")
+
+
+def name_of(forecaster: str, view: str, tuner: str, level: float) -> str:
+    """The name in the roster. ``level`` is fixed for "truth", and only the first one for others."""
+    label = YARDSTICK if view == "all-sales" or tuner == "truth" else ""
+    ending = f"@{level:.3f}" if tuner == "truth" else f"/from-{level:.1f}"
+    return f"{label}{forecaster}/{view}/{tuner}{ending}"
+
+
+def _forecaster(name: str, settings: Settings, cover: int) -> Forecaster | None:
+    """A fresh forecaster, or None if its settings are missing."""
+    if name == "average" and settings.window is not None:
+        return MovingAverage(settings.window)
+    if name == "tsb" and settings.alpha is not None and settings.beta is not None:
+        return Tsb(settings.alpha, settings.beta)
+    if name == "trees" and settings.trees is not None:
+        return Trees(settings.trees, cover)
+    return None
+
+
+def _planner(
+    settings: Settings, name: str, view: View, tuner: str, level: float, rules: Rules
+) -> Planner:
+    times, cover = WEEKLY, rules.lead + 1
+    how: How = "none" if view == "all-sales" else view
+    tunes: Tuner
+    if tuner == "share":
+        targets = settings.targets[name]
+        if rules.lost not in targets:
+            raise ValueError(f"no target was learned for a lost sale at {rules.lost}")
+        tunes = ShareTuner(targets[rules.lost], times.share_every, times.share_over)
+    elif tuner == "replay":
+        tunes = ReplayTuner(how, cover, times.replay_every, times.replay_over, times.window)
+    else:
+        tunes = FixedLevel()
+    forecaster = _forecaster(name, settings, cover)
+    if forecaster is None:
+        raise ValueError(f"the settings of {name} are missing")
+    shown = view == "all-sales"
+    return LevelPlanner(forecaster, how, tunes, rules, times, level, shown)
+
+
+def entries(settings: Settings) -> Iterator[tuple[str, Entry]]:
+    """An entry for each planner whose settings are known, and for each level it starts from."""
+    for name in FORECASTERS:
+        if _forecaster(name, settings, 1) is None:
+            continue
+        for view, tuner in product(VIEWS, TUNERS):
+            # A target belongs to one cost of a lost sale. The others need none.
+            costs: tuple[int, ...] = LOST
+            if tuner == "share":
+                costs = tuple(lost for lost in LOST if lost in settings.targets.get(name, {}))
+            if not costs:
+                continue
+            for level in LEVELS if tuner == "truth" else STARTS:
+                entry = Entry(
+                    partial(_planner, settings, name, view, tuner, level),
+                    all_sales_shown=view == "all-sales",
+                    truth_tuned=tuner == "truth",
+                    every=WEEK,
+                    lost=costs,
+                    family=f"{name}/{view}/{tuner}",
+                )
+                yield name_of(name, view, tuner, level), entry
+
+
+_roster: dict[str, Entry] = dict(entries(read_settings()))
+for _name, _entry in _roster.items():
+    check_label(_name, _entry)
 
 ROSTER: Mapping[str, Entry] = MappingProxyType(_roster)

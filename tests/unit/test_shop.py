@@ -10,7 +10,7 @@ from support.planners import FixedOrders, PerfectForesight
 
 from shelffog import roster
 from shelffog.log import AllSalesLog, Planner, ShopLog
-from shelffog.roster import ROSTER, Entry
+from shelffog.roster import ROSTER, YARDSTICK, Entry
 from shelffog.rules import VN2, Rules, Stock
 from shelffog.shop import Demand, Ledger, Shop, replay
 
@@ -21,8 +21,9 @@ def run(monkeypatch: pytest.MonkeyPatch) -> Callable[..., ShopLog]:
 
     def replay_with(shop: Shop, planner: Planner, log: ShopLog) -> ShopLog:
         entry = Entry(lambda rules: planner, log.all_sales_shown)
-        monkeypatch.setitem(roster._roster, "only here", entry)
-        return replay(shop, "only here", log)
+        name = f"{YARDSTICK if entry.yardstick else ''}only here"
+        monkeypatch.setitem(roster._roster, name, entry)
+        return replay(shop, name, log)
 
     return replay_with
 
@@ -201,7 +202,10 @@ def test_only_planners_of_the_roster_run() -> None:
 
 
 def test_the_label_of_the_roster_and_the_log_must_agree() -> None:
-    for name, shown in (("test: moving average", True), ("test: moving average, all sales", False)):
+    for name, shown in (
+        ("test: moving average", True),
+        ("YARDSTICK test: moving average, all sales", False),
+    ):
         shop = hand_case()
         with pytest.raises(ValueError, match="disagree"):
             replay(shop, name, open_log(shop, all_sales_shown=shown))

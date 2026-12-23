@@ -49,7 +49,7 @@ jobs:
 
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -60,11 +60,15 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
-      - run: uv run mypy --strict src scripts
+      - run: uv run mypy --strict src scripts eval
       # Not the fresh-food sales: 315 MB is too much for every push. Their code is tested here on small
       # made-up files, and tests/data/test_fresh.py checks the real ones on a machine that has them.
       - run: uv run shelffog fetch vn2
-      - run: uv run pytest
+      - run: uv run pytest --durations=10
+        env:
+          TEST_PROCESSES: "4"
+          # The trees use 2 threads each. Waiting ones must leave the processor to the others.
+          OMP_WAIT_POLICY: passive
 
   browser-check-rules:
     # Only the rules. The check itself needs a quiet machine and a browser, so it is run by hand.
