@@ -19,6 +19,10 @@ The files are read from [SupChains/VN2](https://github.com/SupChains/VN2) at com
 also archived under the DOI [10.5281/zenodo.23265105](https://doi.org/10.5281/zenodo.23265105). None
 of the publisher's code is run or copied here. The publisher does not endorse this project.
 
+The tests hold [six small order files](../tests/fixtures/official/README.md) of the publisher's
+benchmark, unchanged, and a version of that benchmark written for this project. They check that the
+simulated shop charges what the publisher's does.
+
 ### What the files hold
 
 Weekly units sold of 297 products in 67 stores of an anonymous retail chain: 599 pairs of a product

@@ -8,7 +8,9 @@ When a product sells out, the shop records what it sold, not what people wanted.
 
 ## What is here today
 
-The project can download the real sales, check every file and read them. There is no planner yet.
+The project can download the real sales, check every file and read them. It also has a simulated shop
+that replays them, and a shop log that shows a planner only what a shop can know. There is no planner
+of its own yet.
 
 ```sh
 uv sync
@@ -31,6 +33,9 @@ The files have limits that matter for this question: see
 A second set, daily fresh-food sales with a mark for every empty hour, can be downloaded and read too.
 Too few of its rows are complete enough to build results on: see the
 [data profile](docs/data-profile.md).
+
+[How the shop works](docs/method.md) explains the rules, what a planner may see and how that is
+checked.
 
 There is also a [browser check](web/model-check/README.md) of whether a small forecasting model runs
 well enough on a visitor's own device.
