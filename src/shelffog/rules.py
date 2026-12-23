@@ -13,6 +13,10 @@ import numpy.typing as npt
 Units = npt.NDArray[np.int64]
 Flags = npt.NDArray[np.bool_]
 
+# Far above any shop, and far below the point where a sum of costs would no longer fit in 64 bits.
+MOST_UNITS = 1_000_000_000
+MOST_COST = 1_000
+
 
 def fixed[T: np.generic](values: npt.NDArray[T]) -> npt.NDArray[T]:
     """A copy that nobody can edit, and that leads to no other array."""
@@ -21,20 +25,31 @@ def fixed[T: np.generic](values: npt.NDArray[T]) -> npt.NDArray[T]:
 
 def counts(name: str, values: npt.NDArray[Any], shape: tuple[int | None, ...]) -> Units:
     """A fixed copy of whole numbers, 0 or more. ``None`` in the shape accepts any length."""
-    if not np.issubdtype(values.dtype, np.integer):
+    _check_array(name, values)
+    # Not np.issubdtype: for NumPy, a span of time is a kind of integer.
+    if values.dtype.kind not in "iu":
         raise ValueError(f"{name}: expected whole numbers, not {values.dtype}")
     _check_shape(name, values, shape)
     if (values < 0).any():
         raise ValueError(f"{name}: a number is below zero")
+    if (values > MOST_UNITS).any():
+        raise ValueError(f"{name}: {values.max()} is above the limit of {MOST_UNITS}")
     return fixed(values.astype(np.int64))
 
 
 def marks(name: str, values: npt.NDArray[Any], shape: tuple[int | None, ...]) -> Flags:
     """A fixed copy of true and false marks."""
+    _check_array(name, values)
     if values.dtype != np.bool_:
         raise ValueError(f"{name}: expected true or false, not {values.dtype}")
     _check_shape(name, values, shape)
     return fixed(values.astype(np.bool_))
+
+
+def _check_array(name: str, values: object) -> None:
+    # Subclasses too: a masked array would lose its mask without a word.
+    if type(values) is not np.ndarray:
+        raise ValueError(f"{name}: expected a NumPy array, not {type(values).__name__}")
 
 
 def _check_shape(name: str, values: npt.NDArray[Any], shape: tuple[int | None, ...]) -> None:
@@ -47,8 +62,13 @@ def _check_shape(name: str, values: npt.NDArray[Any], shape: tuple[int | None, .
 
 def whole_units(values: npt.NDArray[np.float64]) -> Units:
     """Round half to even, and never below zero: 0.5 gives 0, 2.5 gives 2 and 3.5 gives 4."""
+    _check_array("order", values)
+    if values.dtype.kind not in "iuf":
+        raise ValueError(f"order: expected numbers, not {values.dtype}")
     if not np.isfinite(values).all():
-        raise ValueError("an order must be a finite number")
+        raise ValueError("order: expected finite numbers")
+    if (values > MOST_UNITS).any():
+        raise ValueError(f"order: {values.max():g} is above the limit of {MOST_UNITS}")
     return np.rint(np.maximum(values, 0)).astype(np.int64)
 
 
@@ -75,8 +95,8 @@ class Rules:
             if field.name == "shelf_life" and value is None:
                 continue
             least = 1 if field.name in ("lead", "shelf_life") else 0
-            if type(value) is not int or value < least:
-                raise ValueError(f"{field.name} must be a whole number, {least} or more")
+            if type(value) is not int or not least <= value <= MOST_COST:
+                raise ValueError(f"{field.name} must be a whole number, {least} to {MOST_COST}")
 
     @property
     def shelf_columns(self) -> int:
@@ -119,7 +139,8 @@ class Period:
     """The outcome of one period, one number per row.
 
     ``sold_out`` is about sales only: false when the shelf is bare because old goods were thrown
-    away, since nobody left without what they wanted then.
+    away, since nobody left without what they wanted then. It is true when there was
+    ``nothing_to_sell``: no unit on the shelf after the delivery.
     """
 
     stock: Stock
@@ -127,6 +148,7 @@ class Period:
     lost: Units
     expired: Units
     sold_out: Flags
+    nothing_to_sell: Flags
 
 
 def play(rules: Rules, stock: Stock, wanted: Units, order: Units) -> Period:
@@ -148,4 +170,4 @@ def play(rules: Rules, stock: Stock, wanted: Units, order: Units) -> Period:
         expired = shelf[:, 0].copy()
         shelf = np.hstack([shelf[:, 1:], np.zeros((*size, 1), np.int64)])
     transit = np.hstack([stock.transit[:, 1:], order[:, None]])
-    return Period(Stock(shelf, transit), sold, wanted - sold, expired, sold == start)
+    return Period(Stock(shelf, transit), sold, wanted - sold, expired, sold == start, start == 0)

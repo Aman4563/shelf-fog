@@ -2,7 +2,7 @@ import numpy as np
 import pytest
 from support.build import FRESH, units
 
-from shelffog.rules import VN2, Rules, Stock, play, whole_units
+from shelffog.rules import VN2, Rules, Stock, counts, marks, play, whole_units
 
 
 def test_the_vn2_rules() -> None:
@@ -18,6 +18,7 @@ def test_the_vn2_rules() -> None:
         {"lost": 0.5},
         {"expired": 1.0},
         {"lead": True},
+        {"lost": 1_001},
     ],
 )
 def test_rules_that_make_no_sense_are_refused(bad: dict[str, int]) -> None:
@@ -35,6 +36,55 @@ def test_rounding_is_half_to_even_and_never_below_zero() -> None:
 def test_an_order_that_is_no_number_is_refused(value: float) -> None:
     with pytest.raises(ValueError, match="finite"):
         whole_units(np.array([1.0, value]))
+
+
+@pytest.mark.parametrize("value", [4.7e18, 1e300, 1_000_000_001.0, 4 * 10**18])
+def test_a_forecast_that_blew_up_is_no_order(value: float) -> None:
+    """4.7e18 units used to give a negative cost, which looked cheapest of all."""
+    with pytest.raises(ValueError, match="above the limit of 1000000000"):
+        whole_units(np.array([1, value]))
+
+
+def test_the_limit_itself_is_accepted() -> None:
+    assert whole_units(np.array([1e9])).tolist() == [10**9]
+    assert counts("order", np.array([10**9]), (1,)).tolist() == [10**9]
+
+
+@pytest.mark.parametrize("value", [10**9 + 1, 2**62, np.uint64(2**63 + 1)])
+def test_a_number_that_could_overflow_is_refused(value: int) -> None:
+    with pytest.raises(ValueError, match=r"order: .* above the limit of 1000000000"):
+        counts("order", np.array([value]), (1,))
+
+
+@pytest.mark.parametrize(
+    ("order", "message"),
+    [
+        ([1], "NumPy array, not list"),
+        (1, "NumPy array, not int"),
+        (None, "NumPy array, not NoneType"),
+        (np.array([1], dtype="timedelta64[D]"), "whole numbers, not timedelta64"),
+        (np.ma.array([1], mask=[True]), "NumPy array, not MaskedArray"),
+        (np.array(["1"]), "whole numbers, not <U1"),
+    ],
+)
+def test_what_is_no_order_is_refused_clearly(order: object, message: str) -> None:
+    with pytest.raises(ValueError, match=f"order: expected a? ?{message}"):
+        counts("order", order, (1,))
+
+
+@pytest.mark.parametrize("values", [[1.0], 1.0, np.array([1], dtype="timedelta64[D]")])
+def test_rounding_refuses_what_is_no_number(values: object) -> None:
+    with pytest.raises(ValueError, match="order: expected"):
+        whole_units(values)
+
+
+def test_marks_cannot_be_edited() -> None:
+    mine = np.array([True])
+    done = marks("open", mine, (1,))
+    mine[0] = False
+    assert done.tolist() == [True]
+    with pytest.raises(ValueError, match="WRITEABLE"):
+        done.flags.writeable = True
 
 
 @pytest.mark.parametrize(
@@ -79,3 +129,12 @@ def test_a_shelf_cleared_of_expired_goods_did_not_sell_out() -> None:
     assert (day.sold.tolist(), day.expired.tolist()) == ([1], [1])
     assert day.stock.shelf.sum() == 0
     assert day.sold_out.tolist() == [False]
+    assert day.nothing_to_sell.tolist() == [False]
+
+
+def test_a_shelf_that_was_bare_all_along_is_told_apart() -> None:
+    week = play(
+        VN2, Stock(units([0], [1]), units([0, 0], [0, 0])), np.array([3, 3]), units([0, 0])[0]
+    )
+    assert week.sold_out.tolist() == [True, True]
+    assert week.nothing_to_sell.tolist() == [True, False]
