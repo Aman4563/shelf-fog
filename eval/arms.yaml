@@ -1,0 +1,15 @@
+# What the grid compares. Every planner here is in the roster, src/shelffog/roster.py.
+# The view "all-sales" and the tuner "truth" are yardsticks: no real shop could run them.
+main:
+  studies: [vn2]
+  forecasters: [average, tsb, trees]
+  views: [none, drop, floor, all-sales]
+  tuners: [share, replay, truth]
+  lost: [10, 4, 2]
+# The same weekly sales, with nothing wanted in weeks marked as out of stock.
+flagged_weeks_as_zero:
+  studies: [vn2-zeros]
+  forecasters: [average, trees]
+  views: [none, drop, floor, all-sales]
+  tuners: [share, replay]
+  lost: [10]
