@@ -96,3 +96,17 @@ def test_no_qualifying_row_still_gives_a_profile(
     text = profile_fresh.profile(load_lt(cache), set(), set())
     assert "| Drawn, seed 7 | 0 |" in text
     assert "| Drawn rows | 0 of 0 | none |" in text
+
+
+def test_the_marks_at_night_are_counted(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lines = [
+        line(START, {9: 60, 23: 40}, empty=[23]),
+        line(START, {9: 100}, store=2),
+        line(START, {}, empty=[9, 10], store=3),
+    ]
+    text = profile_fresh.marks(
+        read_hours(install(tmp_path, monkeypatch, "fresh-lt", [lines]), "fresh-lt")
+    )
+    assert "| Known days with an empty hour at night | 1 of 2 (50.0%) |" in text
+    assert "| Sales made at night, 22:00 to 06:00 | 20.0% |" in text
+    assert "| Hours marked empty that still have sales | 1 of 3 (33.3%) |" in text

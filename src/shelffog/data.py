@@ -33,7 +33,7 @@ LAST_BEFORE_COMPETITION = date(2024, 4, 8)
 # FreshRetailNet-LT. Later days are held back for a final test, so nothing here can load them.
 LT_LAST = date(2025, 1, 15)
 LT_CHOICE_LAST = date(2024, 9, 30)
-LT_SCALE = 100
+LT_SCALE = 1000  # Most sales are whole tenths, but a few need three decimals.
 HOURS = 24
 OPEN = slice(6, 22)
 LT_GROUPS = (
@@ -279,7 +279,7 @@ class HourLines:
     groups: npt.NDArray[np.int32]  # [line, group], as in LT_GROUPS
     day: npt.NDArray[np.int32]  # days since 1970-01-01
     sold: npt.NDArray[np.int32]
-    hourly: npt.NDArray[np.int16]  # [line, hour]
+    hourly: npt.NDArray[np.int32]  # [line, hour]
     empty: npt.NDArray[np.bool_]  # [line, hour]
 
 
@@ -290,6 +290,8 @@ def _whole(values: npt.NDArray[np.float64], what: str) -> npt.NDArray[np.int64]:
     # Written so that nan fails too.
     if not (np.abs(scaled - whole) < 1e-6).all() or (whole < 0).any():
         raise DataError(f"{what}: not a whole number of 1/{LT_SCALE}, or below zero")
+    if (whole > np.iinfo(np.int32).max).any():
+        raise DataError(f"{what}: larger than expected")
     return whole.astype(np.int64)
 
 
@@ -314,8 +316,6 @@ def _lines(table: pa.Table, dates: pa.ChunkedArray) -> HourLines:
     except ValueError as error:
         raise DataError("a day is not a date") from error
     hourly = _whole(_by_hour(table["hours_sale"], "hours_sale").astype(np.float64), "hours_sale")
-    if hourly.max() > np.iinfo(np.int16).max:
-        raise DataError("hours_sale: larger than expected")
     status = _by_hour(table["hours_stock_status"], "hours_stock_status")
     if not np.isin(status, (0, 1)).all():
         raise DataError("hours_stock_status: not 0 or 1")
@@ -328,7 +328,7 @@ def _lines(table: pa.Table, dates: pa.ChunkedArray) -> HourLines:
         groups=np.column_stack([table[name].to_numpy() for name in LT_GROUPS]).astype(np.int32),
         day=day,
         sold=_whole(table["sale_amount"].to_numpy(), "sale_amount").astype(np.int32),
-        hourly=hourly.astype(np.int16),
+        hourly=hourly.astype(np.int32),
         empty=empty,
     )
 
@@ -346,7 +346,7 @@ def read_hours(cache: Path, name: str, since: date = date.min, until: date = LT_
     run = f"run 'shelffog fetch {name}'"
     if not path.exists():
         raise DataError(f"{name}/{pin.name} is missing: {run}")
-    parts: list[HourLines] = []
+    joined: dict[str, npt.NDArray[np.generic]] = {}
     # One open file for the check and the reading, so that it can't be swapped in between.
     with path.open("rb") as file:
         if path.stat().st_size != pin.size or (
@@ -356,6 +356,7 @@ def read_hours(cache: Path, name: str, since: date = date.min, until: date = LT_
         file.seek(0)
         try:
             parquet = pq.ParquetFile(file)
+            blocks = {}
             for block in range(parquet.num_row_groups):
                 dates = parquet.read_row_group(block, columns=["dt"])["dt"]
                 wanted = pc.and_(
@@ -364,22 +365,28 @@ def read_hours(cache: Path, name: str, since: date = date.min, until: date = LT_
                 )
                 # A line without a date stays, and is refused below.
                 wanted = pc.fill_null(wanted, True)
-                if not pc.any(wanted).as_py():
-                    continue
+                if pc.any(wanted).as_py():
+                    blocks[block] = (wanted, dates.filter(wanted))
+            # The room for all lines is reserved once: joining parts at the end would need it twice.
+            total, end = sum(len(dates) for _, dates in blocks.values()), 0
+            for block, (wanted, dates) in blocks.items():
                 table = parquet.read_row_group(block, columns=list(LT_COLUMNS)).filter(wanted)
-                parts.append(_lines(table, dates.filter(wanted)))
+                part = _lines(table, dates)
+                for field in fields(HourLines):
+                    values = getattr(part, field.name)
+                    if field.name not in joined:
+                        joined[field.name] = np.empty((total, *values.shape[1:]), values.dtype)
+                    joined[field.name][end : end + len(dates)] = values
+                end += len(dates)
         except (pa.ArrowException, KeyError) as error:
             raise DataError(f"{name}/{pin.name} can't be read as expected") from error
-    if not parts:
+    if not joined:
         raise DataError(f"{name} has no day from {since} to {until}")
-    joined = {}
-    for field in fields(HourLines):
-        joined[field.name] = np.concatenate([getattr(part, field.name) for part in parts])
-    return HourLines(**joined)
+    return HourLines(**joined)  # type: ignore[arg-type]
 
 
 def estimate_demand(
-    sold: npt.NDArray[np.int32], hourly: npt.NDArray[np.int16], empty: npt.NDArray[np.bool_]
+    sold: npt.NDArray[np.int32], hourly: npt.NDArray[np.int32], empty: npt.NDArray[np.bool_]
 ) -> tuple[npt.NDArray[np.int32], npt.NDArray[np.int8]]:
     """Demand of one row on its recorded days, in order, and the ``Basis`` of each figure.
 

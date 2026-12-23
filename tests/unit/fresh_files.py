@@ -33,15 +33,15 @@ def line(
     store: int = 1,
     product: int = 1,
 ) -> Line:
-    """One day of one row. ``sales`` gives hour -> hundredths; ``empty`` lists the empty hours."""
+    """One day of one row. ``sales`` gives hour -> thousandths; ``empty`` lists the empty hours."""
     sales = {9: 100, 18: 100} if sales is None else sales
     return {
         "store_id": store,
         "product_id": product,
         **{name: 1 for name in data.LT_GROUPS},
         "dt": str(day),
-        "sale_amount": sum(sales.values()) / 100,
-        "hours_sale": [sales.get(hour, 0) / 100 for hour in range(24)],
+        "sale_amount": sum(sales.values()) / data.LT_SCALE,
+        "hours_sale": [sales.get(hour, 0) / data.LT_SCALE for hour in range(24)],
         "stock_hour6_22_cnt": sum(6 <= hour < 22 for hour in empty),
         "hours_stock_status": [int(hour in empty) for hour in range(24)],
     }

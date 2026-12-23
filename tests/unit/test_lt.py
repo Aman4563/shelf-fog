@@ -111,7 +111,7 @@ def test_an_earlier_end_can_be_chosen(tmp_path: Path, monkeypatch: pytest.Monkey
 
 def estimate(*days: tuple[dict[int, int], Sequence[int]]) -> tuple[list[int], list[Basis]]:
     """Each day is (hour -> sales, empty hours)."""
-    hourly = np.array([[sales.get(h, 0) for h in range(24)] for sales, _ in days], dtype=np.int16)
+    hourly = np.array([[sales.get(h, 0) for h in range(24)] for sales, _ in days], dtype=np.int32)
     empty = np.array([[h in hours for h in range(24)] for _, hours in days])
     demand, basis = estimate_demand(hourly.sum(axis=1).astype(np.int32), hourly, empty)
     return demand.tolist(), [Basis(value) for value in basis]
@@ -176,7 +176,7 @@ def test_an_empty_hour_at_night_leaves_the_day_known() -> None:
 
 def test_the_estimate_never_uses_a_later_day() -> None:
     rng = np.random.default_rng(3)
-    hourly = rng.integers(0, 50, (120, 24)).astype(np.int16)
+    hourly = rng.integers(0, 50, (120, 24)).astype(np.int32)
     empty = rng.random((120, 24)) < 0.02
     before = estimate_demand(hourly.sum(axis=1).astype(np.int32), hourly, empty)
     for day in range(0, 120, 7):
@@ -221,7 +221,7 @@ def test_a_day_twice_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
 @pytest.mark.parametrize(
     ("change", "message"),
     [
-        ({"sale_amount": 0.123}, "whole number"),
+        ({"sale_amount": 0.1234}, "whole number"),
         ({"sale_amount": -1.0}, "below zero"),
         ({"sale_amount": float("nan")}, "whole number"),
         ({"sale_amount": None}, "empty cell"),
@@ -230,7 +230,7 @@ def test_a_day_twice_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch)
         ({"dt": "2024-02-31"}, "date"),
         ({"hours_sale": [1.0] * 23}, "24 hours"),
         ({"hours_sale": [None] * 24}, "no value"),
-        ({"hours_sale": [400.0] * 24}, "larger"),
+        ({"hours_sale": [3e6] * 24}, "larger"),
         ({"hours_stock_status": [2] + [0] * 23}, "0 or 1"),
         ({"stock_hour6_22_cnt": 1}, "disagree"),
     ],

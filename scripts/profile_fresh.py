@@ -22,6 +22,7 @@ from shelffog.data import (
     LT_CHOICE_LAST,
     LT_LAST,
     LT_SCALE,
+    OPEN,
     USUAL_DAYS,
     Basis,
     Daily,
@@ -136,8 +137,11 @@ def profile(daily: Daily, same: set[Key], compared: set[Key]) -> str:
         f"| Days empty for all 16 hours | {_share(int((empties == 16).sum()), len(empties))} |",
         f"| Recorded days without a sale | "
         f"{_share(int((daily.sold[recorded] == 0).sum()), len(empties))} |",
-        f"| Daily sales above zero that are whole tenths | "
-        f"{_share(int((selling * 10 % LT_SCALE == 0).sum()), len(selling))} |",
+        *(
+            f"| Daily sales above zero that are whole {name} | "
+            f"{_share(int((selling % (LT_SCALE // parts) == 0).sum()), len(selling))} |"
+            for parts, name in ((10, "tenths"), (100, "hundredths"), (1000, "thousandths"))
+        ),
         "",
         f"| Rows left after each rule, on days to {LT_CHOICE_LAST} | Rows |",
         "| --- | --- |",
@@ -178,13 +182,32 @@ def profile(daily: Daily, same: set[Key], compared: set[Key]) -> str:
     return "\n".join(out)
 
 
+def marks(lines: HourLines) -> str:
+    """What the hourly marks look like where the daily figures can't show it."""
+    known = ~lines.empty[:, OPEN].any(axis=1)
+    night = lines.hourly.sum() - lines.hourly[:, OPEN].sum()
+    return "\n".join(
+        [
+            f"| Hourly marks, {SHARED[0]} to {SHARED[1]} | Figure |",
+            "| --- | --- |",
+            f"| Known days with an empty hour at night | "
+            f"{_share(int(lines.empty[known].any(axis=1).sum()), int(known.sum()))} |",
+            f"| Sales made at night, 22:00 to 06:00 | "
+            f"{100 * night / max(int(lines.hourly.sum()), 1):.1f}% |",
+            f"| Hours marked empty that still have sales | "
+            f"{_share(int((lines.hourly[lines.empty] > 0).sum()), int(lines.empty.sum()))} |",
+        ]
+    )
+
+
 def main() -> int:
     cache = Path(".cache")
     daily = load_lt(cache)
-    same, compared = matched_rows(
-        read_hours(cache, "fresh-lt", *SHARED), read_hours(cache, "fresh-50k", *SHARED)
-    )
+    lines = read_hours(cache, "fresh-lt", *SHARED)
+    same, compared = matched_rows(lines, read_hours(cache, "fresh-50k", *SHARED))
     print(profile(daily, same, compared))
+    print()
+    print(marks(lines))
     print(f"\nEstimates use the last {USUAL_DAYS} known days, at most {CAP} times their mean.")
     peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     peak_mb = peak / (1e6 if sys.platform == "darwin" else 1e3)
