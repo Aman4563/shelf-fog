@@ -1,0 +1,58 @@
+{
+  "vn2": {
+    "source": "https://github.com/SupChains/VN2",
+    "revision": "41058c56e6e981f97f2a584a563f51ae8434d6a3",
+    "base": "https://raw.githubusercontent.com/SupChains/VN2/41058c56e6e981f97f2a584a563f51ae8434d6a3/",
+    "licence": "CC-BY-4.0",
+    "files": [
+      {
+        "path": "Data/Week 0 - 2024-04-08 - Initial State.csv",
+        "size": 16775,
+        "sha256": "e8a8367d198dc993e0ba878cc0ed24ab400b14d9e8b3e940d6b0a92a48724e96"
+      },
+      {
+        "path": "Data/Week 0 - 2024-04-08 - Sales.csv",
+        "size": 388149,
+        "sha256": "97093dbe57e93d07a4d29ab274ba243d205d501df90815063e1d09cf053d1055"
+      },
+      {
+        "path": "Data/Week 0 - In Stock.csv",
+        "size": 511077,
+        "sha256": "d936be3cdc3114912c0621941c5af4cf79d3aff40bf7a29e9085d66c15d8d2aa"
+      },
+      {
+        "path": "Data/Week 0 - Master.csv",
+        "size": 18365,
+        "sha256": "10d17db1ba2eab191ea3cef448768ceecdce79cd5cee2107bc8d0cb91f6cfb78"
+      },
+      {
+        "path": "Data/Week 8 - 2024-06-03 - Sales.csv",
+        "size": 407733,
+        "sha256": "d991624e74091de36a594dc00faead9543d50d3652f0248154df09a4def79789"
+      },
+      {
+        "path": "LICENSE-DATA",
+        "size": 18659,
+        "sha256": "5eebefd3682e32d661f307a28539b304e5e52fb1eb33ba214e61d7a57663e4f0"
+      }
+    ]
+  },
+  "browser-model": {
+    "source": "https://huggingface.co/TSFM-ai/chronos-bolt-tiny-onnx-browser",
+    "revision": "0feaee0c7c2919f78e63a843136d1f21aa984eff",
+    "base": "https://huggingface.co/TSFM-ai/chronos-bolt-tiny-onnx-browser/resolve/0feaee0c7c2919f78e63a843136d1f21aa984eff/",
+    "licence": "Apache-2.0",
+    "files": [
+      {
+        "path": "model.onnx",
+        "size": 34801999,
+        "sha256": "5e257134adfec08f7e26fb8771fd91e6a14c184c57b5353d0bfed3400aa23a23"
+      },
+      {
+        "path": "reference-cases.json",
+        "size": 123656,
+        "sha256": "fe93506260ecc24c132ad012026a205ab9b90611b1716b125b255b5d716e5925"
+      }
+    ]
+  }
+}
