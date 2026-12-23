@@ -1,8 +1,6 @@
-from datetime import date, timedelta
-
 import numpy as np
 import pytest
-from support.build import DAY, MONDAY, WEEK, rows
+from support.build import MONDAY, WEEK, rows
 from support.fresh import run_apart
 
 from shelffog.forecast import MovingAverage, Trees, TreeSettings, Tsb, features, season
@@ -14,12 +12,10 @@ SMALL = TreeSettings(rounds=30, leaves=8, rate=0.1, least_in_leaf=5, power=1.3, 
 def history(
     value: np.ndarray,
     weight: np.ndarray | None = None,
-    every: timedelta = WEEK,
-    start: date = MONDAY,
 ) -> History:
     value = np.asarray(value, np.float64)
     weight = np.ones(value.shape) if weight is None else np.asarray(weight, np.float64)
-    return History(rows(len(value)), start, every, value, weight, np.zeros(value.shape, np.bool_))
+    return History(rows(len(value)), MONDAY, WEEK, value, weight, np.zeros(value.shape, np.bool_))
 
 
 def test_the_mean_of_the_last_periods_times_the_periods_ahead() -> None:
@@ -52,14 +48,6 @@ def test_the_week_factor_follows_the_year() -> None:
     # Week 79 is the start of a quiet half-year after a busy one, as it was a year before.
     total = MovingAverage(13).total(past, 78, 3)
     assert total == pytest.approx([30, 60], rel=0.01)
-
-
-def test_the_weekday_factor() -> None:
-    week = np.array([10, 10, 10, 10, 10, 40, 50])
-    past = history(np.tile(week, 4)[None, :], every=DAY)  # MONDAY is a Monday
-    assert MovingAverage(28).total(past, 28, 2) == pytest.approx([20])
-    past = history(np.tile(week, 5)[None, :33], every=DAY)  # so this morning is a Saturday
-    assert MovingAverage(28).total(past, 33, 2) == pytest.approx([90])
 
 
 def test_tsb_by_hand() -> None:
@@ -133,12 +121,11 @@ def test_what_a_dropped_period_held_does_not_matter() -> None:
 def test_the_features_of_a_past_morning_ignore_what_came_later() -> None:
     """The examples that trees learn from must not hold their own answer."""
     past = busy()
-    for every in (WEEK, DAY):
-        value = past.value.copy()
-        value[:, 30:] = 777
-        one, _ = features(history(past.value, every=every), np.array([30]))
-        two, _ = features(history(value, every=every), np.array([30]))
-        assert np.array_equal(one, two, equal_nan=True)
+    value = past.value.copy()
+    value[:, 30:] = 777
+    one, _ = features(history(past.value), np.array([30]))
+    two, _ = features(history(value), np.array([30]))
+    assert np.array_equal(one, two, equal_nan=True)
 
 
 def test_trees_answer_only_for_the_periods_they_learned() -> None:

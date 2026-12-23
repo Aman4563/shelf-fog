@@ -5,7 +5,6 @@ package: the evaluation picks such a level itself, and what it runs then is a ``
 """
 
 from dataclasses import dataclass
-from datetime import timedelta
 from typing import Protocol
 
 import numpy as np
@@ -32,11 +31,6 @@ class Cadence:
 
 
 WEEKLY = Cadence(refit=13, share_every=4, share_over=13, replay_every=13, replay_over=26, window=13)
-DAILY = Cadence(refit=28, share_every=28, share_over=56, replay_every=28, replay_over=56, window=28)
-
-
-def cadence(every: timedelta) -> Cadence:
-    return DAILY if every == timedelta(days=1) else WEEKLY
 
 
 class Tuner(Protocol):

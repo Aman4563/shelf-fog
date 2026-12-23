@@ -11,7 +11,6 @@ give the same answers in the other one, and hide the leak that filled it.
 import hashlib
 import multiprocessing
 import os
-from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import Future, ProcessPoolExecutor
 from contextlib import contextmanager
@@ -21,7 +20,7 @@ from functools import partial
 
 import numpy as np
 
-from eval.opening import Openings, one_by_one, together, wait_for
+from eval.opening import Openings, one_by_one
 from shelffog import roster
 from shelffog.log import Planner, ShopLog
 from shelffog.roster import YARDSTICK, Entry
@@ -93,27 +92,30 @@ class Recorder:
 
 def random_case(rng: np.random.Generator, daily: bool, lost: int = 10) -> Case:
     """Long enough for a tuner that acts every 13 weeks, or every 28 days and looks back 56."""
-    past, periods = (48, 70) if daily else (15, 42)
+    past, periods = (15, 70) if daily else (15, 42)
     shape = (ROWS, past + periods)
     sales = rng.poisson(rng.uniform(0.5, 6, (ROWS, 1)), shape)
-    # Two rows start to sell late, so that some weekly ones open during the replay.
+    # Two rows start to sell late, so that some open during the replay.
     for row in range(2):
-        sales[row, : rng.integers(1, 10 if daily else past + periods // 2)] = 0
+        sales[row, : rng.integers(1, past + periods // 2)] = 0
     hidden = rng.random(shape) < 0.1
     sales[hidden] = 0
     rules = replace(FRESH if daily else VN2, lost=lost)
     return Case(rules, DAY if daily else WEEK, past, sales, hidden)
 
 
-def random_cases(count: int, seed: int) -> list[Case]:
+def random_cases(count: int, seed: int, weekly_only: bool = False) -> list[Case]:
+    """One in three is a daily shop. Each cost of a lost sale comes up in both kinds."""
     rng = np.random.default_rng(seed)
-    return [random_case(rng, i % 2 == 1, LOST[i // 2 % 3]) for i in range(count)]
+    return [
+        random_case(rng, not weekly_only and i % 3 == 2, LOST[(i + i // 3) % 3])
+        for i in range(count)
+    ]
 
 
 def joining(case: Case) -> Openings:
-    """The rule of the evaluation: weekly rows join one by one, daily rows all together."""
-    rule = one_by_one if case.every == WEEK else together
-    return rule(case.sales, case.hidden, case.past, wait_for(case.every), case.rules)
+    """The rule of the evaluation."""
+    return one_by_one(case.sales, case.hidden, case.past, case.rules)
 
 
 Join = Callable[[Case], Openings]
@@ -156,14 +158,9 @@ def families() -> dict[str, list[str]]:
 
 
 def cast(family: str, cases: Sequence[Case]) -> list[str]:
-    """Which member of a family plays each case. They take turns, among those that fit it."""
-    turns: Counter[timedelta] = Counter()
-    chosen = []
-    for case in cases:
-        fits = [n for n in families()[family] if roster.ROSTER[n].every in (None, case.every)]
-        chosen.append(fits[turns[case.every] % len(fits)])
-        turns[case.every] += 1
-    return chosen
+    """Which member of a family plays each case. They take turns."""
+    members = families()[family]
+    return [members[i % len(members)] for i in range(len(cases))]
 
 
 def digest(part: object) -> bytes:

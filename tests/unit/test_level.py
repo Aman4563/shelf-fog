@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from support.build import FRESH, MONDAY, WEEK, no_history, rows, units
 
-from shelffog.level import DAILY, LEVELS, WEEKLY, FixedLevel, ReplayTuner, ShareTuner, cadence
+from shelffog.level import LEVELS, WEEKLY, FixedLevel, ReplayTuner, ShareTuner
 from shelffog.log import AllSalesLog, Observed, ShopLog
 from shelffog.rules import VN2, Rules, Stock, Units, play
 
@@ -41,18 +41,11 @@ def test_the_levels() -> None:
 
 
 def test_the_cadence() -> None:
-    assert cadence(WEEK) is WEEKLY
     assert (WEEKLY.refit, WEEKLY.share_every, WEEKLY.share_over, WEEKLY.replay_every) == (
         13,
         4,
         13,
         13,
-    )
-    assert (DAILY.refit, DAILY.share_every, DAILY.share_over, DAILY.replay_every) == (
-        28,
-        28,
-        56,
-        28,
     )
 
 

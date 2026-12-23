@@ -18,40 +18,40 @@ from shelffog.rules import VN2
 from shelffog.shop import Shop, replay
 
 NAMES = [
-    f"{'YARDSTICK ' if view == 'all-sales' else ''}vn2/{name}/{view}/{tuner}"
+    f"{'YARDSTICK ' if view == 'all-sales' else ''}{name}/{view}/{tuner}"
     for name in roster.FORECASTERS
     for view in roster.VIEWS
     for tuner in ("share", "replay")
 ]
 COSTS = {
-    "vn2/average/none/share": 19562,
-    "vn2/average/none/replay": 17872,
-    "vn2/average/drop/share": 20988,
-    "vn2/average/drop/replay": 23676,
-    "vn2/average/floor/share": 18338,
-    "vn2/average/floor/replay": 15756,
-    "YARDSTICK vn2/average/all-sales/share": 18320,
-    "YARDSTICK vn2/average/all-sales/replay": 15458,
-    "vn2/tsb/none/share": 23314,
-    "vn2/tsb/none/replay": 23422,
-    "vn2/tsb/drop/share": 22124,
-    "vn2/tsb/drop/replay": 27560,
-    "vn2/tsb/floor/share": 21186,
-    "vn2/tsb/floor/replay": 18460,
-    "YARDSTICK vn2/tsb/all-sales/share": 21752,
-    "YARDSTICK vn2/tsb/all-sales/replay": 17458,
+    "average/none/share": 19562,
+    "average/none/replay": 17872,
+    "average/drop/share": 20988,
+    "average/drop/replay": 23676,
+    "average/floor/share": 18338,
+    "average/floor/replay": 15756,
+    "YARDSTICK average/all-sales/share": 18320,
+    "YARDSTICK average/all-sales/replay": 15458,
+    "tsb/none/share": 23314,
+    "tsb/none/replay": 23422,
+    "tsb/drop/share": 22124,
+    "tsb/drop/replay": 27560,
+    "tsb/floor/share": 21186,
+    "tsb/floor/replay": 18460,
+    "YARDSTICK tsb/all-sales/share": 21752,
+    "YARDSTICK tsb/all-sales/replay": 17458,
 }
 # The sums inside the trees may be rounded differently elsewhere.
 TREES = {
     "Darwin arm64": {
-        "vn2/trees/none/share": 26328,
-        "vn2/trees/none/replay": 29792,
-        "vn2/trees/drop/share": 23086,
-        "vn2/trees/drop/replay": 31704,
-        "vn2/trees/floor/share": 21738,
-        "vn2/trees/floor/replay": 22942,
-        "YARDSTICK vn2/trees/all-sales/share": 20144,
-        "YARDSTICK vn2/trees/all-sales/replay": 18334,
+        "trees/none/share": 26328,
+        "trees/none/replay": 29792,
+        "trees/drop/share": 23086,
+        "trees/drop/replay": 31704,
+        "trees/floor/share": 21738,
+        "trees/floor/replay": 22942,
+        "YARDSTICK trees/all-sales/share": 20144,
+        "YARDSTICK trees/all-sales/replay": 18334,
     }
 }
 
@@ -66,9 +66,9 @@ def fixed_cost(name: str) -> int:
         wanted[row, : 7 * row] = 0
     hidden = rng.random(wanted.shape) < 0.03
     wanted[hidden] = 0
-    joined = one_by_one(wanted, hidden, 0, 13, VN2)
+    joined = one_by_one(wanted, hidden, 0, VN2)
     shop = Shop(demand(wanted, hidden, MONDAY), VN2, joined.stock, joined.opens)
-    entry = dict(entries({"vn2": SETTINGS}))[name]
+    entry = dict(entries(SETTINGS))[name]
     # Settings chosen later on real sales must not change this test.
     with pytest.MonkeyPatch.context() as patch:
         patch.setitem(roster._roster, name, entry)
@@ -77,12 +77,12 @@ def fixed_cost(name: str) -> int:
 
 
 def test_the_costs_are_the_same_on_every_system() -> None:
-    names = [name for name in NAMES if "/trees/" not in name]
+    names = [name for name in NAMES if "trees/" not in name]
     assert {name: fixed_cost(name) for name in names} == COSTS
 
 
 def tree_costs() -> dict[str, int]:
-    return {name: fixed_cost(name) for name in NAMES if "/trees/" in name}
+    return {name: fixed_cost(name) for name in NAMES if "trees/" in name}
 
 
 def test_the_costs_with_trees_are_the_same_on_each_kind_of_machine() -> None:

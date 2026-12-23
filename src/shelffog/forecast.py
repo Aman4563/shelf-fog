@@ -31,24 +31,20 @@ def _check(history: History, t: int) -> None:
 
 
 def _numbers(history: History, periods: range) -> Units:
-    """The weekday of each day, or the ISO week number of each week."""
-    days = (history.date_of(i) for i in periods)
-    if history.daily:
-        return np.array([day.weekday() for day in days], np.int64)
-    return np.array([day.isocalendar().week for day in days], np.int64)
+    """The ISO week number of each week."""
+    return np.array([history.date_of(i).isocalendar().week for i in periods], np.int64)
 
 
 def season(history: History) -> Floats:
-    """A factor for each weekday or week number, averaging 1, shared by all rows.
+    """A factor for each week number, averaging 1, shared by all rows.
 
-    It is the mean of the average sales per row in the periods with that number. All factors are 1
-    until every number was seen: a year of weeks, or a week of days. So is the factor of a number
-    without sales, such as a rare week 53.
+    It is the mean of the average sales per row in the weeks with that number. All factors are 1
+    until a full year was seen. So is the factor of a number without sales, such as a rare week 53.
     """
     factors = np.ones(54)
     count = history.weight.sum(axis=0)
     seen = count > 0
-    if seen.sum() < (7 if history.daily else YEAR):
+    if seen.sum() < YEAR:
         return factors
     mean = (history.value * history.weight).sum(axis=0)[seen] / count[seen]
     numbers = _numbers(history, range(history.now))[seen]
@@ -175,8 +171,7 @@ class Trees:
     def fit(self, history: History, t: int) -> None:
         _check(history, t)
         self._model = None
-        # Two years of weeks or half a year of days.
-        first = max(t - (182 if history.daily else 2 * YEAR), 1)
+        first = max(t - 2 * YEAR, 1)
         mornings = np.arange(first, t - self.cover + 1)
         if not len(mornings):
             return
@@ -198,7 +193,7 @@ class Trees:
         _check(history, t)
         if periods != self.cover:
             raise ValueError(f"these trees forecast {self.cover} periods together, not {periods}")
-        usual = MovingAverage(28 if history.daily else 13).total(history, t, periods)
+        usual = MovingAverage(13).total(history, t, periods)
         if self._model is None:
             return usual
         columns, _ = features(history, np.array([t]))
@@ -213,8 +208,8 @@ def features(history: History, mornings: Units) -> tuple[Floats, list[int]]:
     NaN stands for a period or a stretch without a usable record. Whether a shelf emptied is not
     among the columns: a view that ignores it must not learn it by the back door.
     """
-    now, size = history.now, len(history.rows)
-    lags, stretches = (7, (7, 14, 28, 56)) if history.daily else (4, (4, 13, 26, 52))
+    size = len(history.rows)
+    lags, stretches = 4, (4, 13, 26, 52)
     known = np.cumsum(np.pad(history.weight, ((0, 0), (1, 0))), axis=1)
     value = history.value * history.weight
     sums = np.cumsum(np.pad(value, ((0, 0), (1, 0))), axis=1)
@@ -233,19 +228,16 @@ def features(history: History, mornings: Units) -> tuple[Floats, list[int]]:
         found.append(mean(sums, np.maximum(mornings - stretch, 0), mornings))
     found.append(mean(sales, np.maximum(mornings - stretches[2], 0), mornings))
     found.append(known[:, mornings])
-    if not history.daily:
-        # The same three weeks a year earlier.
-        since = np.clip(mornings - YEAR, 0, now)
-        found.append(mean(sums, since, np.minimum(np.maximum(mornings - YEAR + 3, 0), now)))
+    # The same three weeks a year earlier.
+    since = np.maximum(mornings - YEAR, 0)
+    found.append(mean(sums, since, np.maximum(mornings - YEAR + 3, 0)))
     number = [_numbers(history, range(int(t), int(t) + 1))[0] for t in mornings]
     found.append(np.broadcast_to(np.array(number, np.float64), (size, len(mornings))))
-    calendar = len(found) - 1
+    coded = len(found)
     names = sorted({name for row in history.rows for name in row.groups})
     for name in names:
         codes = np.array([row.groups.get(name, -1) for row in history.rows])
         order = np.unique(codes, return_inverse=True)[1].astype(np.float64)
         found.append(np.broadcast_to(order[:, None], (size, len(mornings))))
-    groups = list(range(calendar + 1, len(found)))
-    if history.daily:
-        groups = [calendar, *groups]
+    groups = list(range(coded, len(found)))
     return np.stack([column.ravel() for column in found], axis=1), groups

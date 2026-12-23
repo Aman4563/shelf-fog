@@ -16,13 +16,12 @@ from typing import Any
 from shelffog.forecast import TreeSettings
 
 FILE = Path(__file__).with_name("settings.json")
-DATASETS = ("vn2", "lt")
 LOST = (10, 4, 2)  # costs of a lost sale
 
 
 @dataclass(frozen=True)
 class Settings:
-    """The settings for one dataset. None where nothing was chosen yet.
+    """None where nothing was chosen yet.
 
     ``targets[forecaster][lost]`` is the share of empty shelves that the share tuner aims at.
     """
@@ -51,8 +50,5 @@ class Settings:
         )
 
 
-def read_settings(path: Path = FILE) -> dict[str, Settings]:
-    found = json.loads(path.read_text(encoding="utf-8"))
-    if set(found) != set(DATASETS):
-        raise ValueError(f"{path.name}: expected the settings of {' and '.join(DATASETS)}")
-    return {name: Settings.parse(part) for name, part in found.items()}
+def read_settings(path: Path = FILE) -> Settings:
+    return Settings.parse(json.loads(path.read_text(encoding="utf-8")))

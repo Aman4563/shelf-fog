@@ -9,7 +9,7 @@ from shelffog.forecast import TreeSettings
 from shelffog.log import ShopLog
 from shelffog.roster import FORECASTERS, ROSTER, Entry, entries
 from shelffog.rules import Flags, Rules, Units, play, whole_units
-from shelffog.settings import DATASETS, LOST, Settings
+from shelffog.settings import LOST, Settings
 
 
 def up_to(level: np.ndarray, log: ShopLog) -> Units:
@@ -162,6 +162,6 @@ SETTINGS = Settings(
     trees=TreeSettings(12, 6, 0.2, 5, 1.3, 0.8, 1.0),
     targets={name: dict(zip(LOST, (0.15, 0.3, 0.45), strict=True)) for name in FORECASTERS},
 )
-for name, entry in entries({dataset: SETTINGS for dataset in DATASETS}):
+for name, entry in entries(SETTINGS):
     if name not in ROSTER:
         add(name, entry)

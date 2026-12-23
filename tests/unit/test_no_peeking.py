@@ -46,19 +46,27 @@ def pool() -> Iterator[ProcessPoolExecutor]:
         yield started
 
 
-def test_every_planner_plays_in_the_test(cases: list[Case]) -> None:
+@pytest.fixture(scope="module")
+def weekly_cases() -> list[Case]:
+    """For the planners of the package, which are made for weekly sales."""
+    return random_cases(HISTORIES, seed=4, weekly_only=True)
+
+
+def test_every_planner_plays_in_the_test(cases: list[Case], weekly_cases: list[Case]) -> None:
     """Each entry of the roster plays at least one shop, and each cost of a lost sale is met."""
-    played = {name for family in families() for name in cast(family, cases)}
+    played = {name for family in families() for name in cast(family, weekly_cases)}
     assert played == set(ROSTER)
+    assert {case.rules.lost for case in weekly_cases} == set(LOST)
     for every in (WEEK, DAY):
         assert {case.rules.lost for case in cases if case.every == every} == set(LOST)
 
 
 @pytest.mark.parametrize("family", families())
 def test_no_planner_of_the_roster_peeks(
-    pool: ProcessPoolExecutor, cases: list[Case], family: str
+    pool: ProcessPoolExecutor, cases: list[Case], weekly_cases: list[Case], family: str
 ) -> None:
-    peeks = find_peeks(pool, family, cases)
+    any_pace = all(ROSTER[name].every is None for name in families()[family])
+    peeks = find_peeks(pool, family, cases if any_pace else weekly_cases)
     assert peeks.ahead == set()
     shown = {ROSTER[name].all_sales_shown for name in families()[family]}
     assert len(shown) == 1, "a family is shown all sales, or it isn't"
@@ -162,13 +170,12 @@ def test_the_histories_give_the_test_something_to_find(cases: list[Case]) -> Non
     assert tuned > 40
 
 
-def test_the_planners_do_their_work_in_these_shops(cases: list[Case]) -> None:
+def test_the_planners_do_their_work_in_these_shops(weekly_cases: list[Case]) -> None:
     """Trees that never learn, levels that never move or repairs that change nothing can't peek."""
     learned = moved = repaired = 0
-    for case in cases[:12]:
-        dataset = "vn2" if case.every == WEEK else "lt"
+    for case in weekly_cases[:12]:
         for tuner in ("share", "replay"):
-            planner = ROSTER[f"{dataset}/trees/floor/{tuner}"].make(case.rules)
+            planner = ROSTER[f"trees/floor/{tuner}"].make(case.rules)
             assert isinstance(planner, LevelPlanner)
             _, _, log = record(case, lambda world, planner=planner: planner)
             assert isinstance(planner.forecaster, Trees)

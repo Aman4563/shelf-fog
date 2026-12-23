@@ -39,10 +39,6 @@ class History:
     def now(self) -> int:
         return int(self.value.shape[1])
 
-    @property
-    def daily(self) -> bool:
-        return self.every == timedelta(days=1)
-
     def date_of(self, period: int) -> date:
         return self.start + period * self.every
 

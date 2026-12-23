@@ -5,7 +5,7 @@ from dataclasses import replace
 
 import numpy as np
 
-from eval.opening import Openings, opening_stock, wait_for
+from eval.opening import Openings, opening_stock
 from shelffog import roster
 from shelffog.log import Observed, Planner, ShopLog
 from shelffog.roster import Entry
@@ -156,8 +156,7 @@ def stock_from_later_sales(case: Case) -> Openings:
     """The stock counts the 3 periods after the opening morning as well."""
     joined = joining(case)
     mornings = joined.opens + case.past + 3
-    wait = wait_for(case.every)
-    return replace(joined, stock=opening_stock(case.sales, case.hidden, mornings, wait, case.rules))
+    return replace(joined, stock=opening_stock(case.sales, case.hidden, mornings, case.rules))
 
 
 def one_period_early(case: Case) -> Openings:
