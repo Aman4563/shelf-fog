@@ -26,7 +26,8 @@ if __name__ == "__main__":  # so that this file can be run by its path
 
 from eval.arms import Cell
 from eval.grid import RESULTS
-from eval.measure import read_result
+from eval.measure import Run, code_digest, read_result, settings_of
+from eval.periods import VALIDATE
 
 STUDY = "vn2"
 SCOPE = (
@@ -106,13 +107,16 @@ def read(folder: Path) -> dict[Cell, dict[str, Any]]:
         result = read_result(folder / f"{cell.key}.json")
         if result is None:
             raise CantJudge(f"no result for {cell.key}")
+        run = Run(STUDY, VALIDATE, cell.planner({}), LOST)
+        if (result["code"], result["settings"]) != (code_digest(), settings_of(run)):
+            raise CantJudge(f"{cell.key} is out of date: run the grid again")
         found[cell] = result
     return found
 
 
 def check(results: Results) -> None:
     """All cells there, all about the same rows and weeks, and each one labelled as what it is."""
-    same = ("commit", "span", "scored_from", "scored_to", "rows", "products", "stores")
+    same = ("code", "sales", "span", "scored_from", "scored_to", "rows", "products", "stores")
     one = None
     for cell in cells():
         if cell not in results:

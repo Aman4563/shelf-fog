@@ -11,7 +11,8 @@ import pytest
 from eval import gate_loop
 from eval.arms import Cell
 from eval.gate_loop import CantJudge, cells, interval, read, report
-from eval.measure import save_result
+from eval.measure import Run, code_digest, save_result, settings_of
+from eval.periods import VALIDATE
 
 ROOT = Path(__file__).resolve().parents[2]
 ROWS = 60
@@ -34,6 +35,9 @@ def case(own_cost: float, errors: dict[str, float], costs: dict[str, float]) -> 
             "planner": cell.planner({}),
             "lost_sale": 10,
             "commit": "made-up",
+            "code": code_digest(),
+            "sales": "made-up",
+            "settings": settings_of(Run("vn2", VALIDATE, cell.planner({}), 10)),
             "stamp": "made-up",
             "rows": [f"row {i}" for i in range(ROWS)],
             "products": [i % 20 for i in range(ROWS)],
@@ -153,7 +157,7 @@ def test_an_interval_against_a_plain_loop() -> None:
         ("planner", "average/floor/share"),
         ("span", "tune"),
         ("lost_sale", 4),
-        ("commit", "another"),
+        ("sales", "another"),
         ("rows", ["other"] * ROWS),
     ],
 )
@@ -176,6 +180,14 @@ def test_it_reads_the_files_of_the_grid(tmp_path: Path) -> None:
     next(tmp_path.glob("*average.floor*")).unlink()
     done = subprocess.run(command, capture_output=True, text=True, timeout=60)
     assert done.returncode == 2 and "CAN'T JUDGE" in done.stderr and not done.stdout
+
+
+@pytest.mark.parametrize(("field", "value"), [("code", "old"), ("settings", {"window": 99})])
+def test_an_outdated_file_is_refused(tmp_path: Path, field: str, value: object) -> None:
+    for cell, result in small_and_noticed().items():
+        save_result(tmp_path / f"{cell.key}.json", result | {field: value})
+    with pytest.raises(CantJudge, match="run the grid again"):
+        read(tmp_path)
 
 
 def test_what_the_judgement_rests_on() -> None:

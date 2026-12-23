@@ -151,6 +151,9 @@ def measure(run: Run, study: Study, registry: Registry | None = None) -> dict[st
         "planner": run.planner,
         "lost_sale": run.lost,
         "commit": commit(),
+        "code": code_digest(),
+        "sales": study.digest,
+        "settings": settings_of(run),
         "stamp": stamp(run, study),
         "rows": [row.id for row in study.rows],
         "products": [row.product for row in study.rows],
@@ -168,9 +171,7 @@ def measure(run: Run, study: Study, registry: Registry | None = None) -> dict[st
         "periods_at_highest_level": levels.count(LEVELS[-1]),
     }
     if registry is not None:
-        made = Version(
-            run.planner, study.digest, fingerprint(log), settings_of(run), str(result["commit"])
-        )
+        made = Version(run.planner, study.digest, fingerprint(log), settings_of(run), commit())
         result["version"] = registry.save(made)
     return result
 
