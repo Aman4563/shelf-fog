@@ -1,0 +1,167 @@
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from support.studies import SHORT, made_up, use_test_settings
+
+from eval import tune
+from eval.arms import read_truth
+from eval.periods import TUNE
+from eval.tune import Cheapest, candidates, cheapest, cost_at, learn, sweep, tree_trials
+from shelffog.forecast import MovingAverage
+from shelffog.level import LEVELS
+from shelffog.roster import VIEWS
+from shelffog.settings import LOST, read_settings
+
+
+def test_the_cheapest_level() -> None:
+    costs = {0.5: 9, 0.625: 4, 0.75: 4, 0.875: 7}
+    assert cheapest(costs) == Cheapest(0.625, at_edge=False)
+
+
+@pytest.mark.parametrize("costs", [{0.5: 3, 0.625: 4, 0.75: 9}, {0.5: 9, 0.625: 4, 0.75: 3}])
+def test_the_cheapest_level_at_the_edge_is_marked(costs: dict[float, int]) -> None:
+    assert cheapest(costs).at_edge
+
+
+def test_the_same_orders_at_another_cost_of_a_lost_sale() -> None:
+    run = {"cost": [30, 12], "lost_units": [2, 1], "lost_sale": 10}
+    assert [cost_at(run, lost) for lost in (10, 4, 2)] == [42, 24, 18]
+
+
+def results_with_the_best_at(best: dict[str, float]) -> Any:
+    """Made-up results: the cost grows with the distance from the best level of each view."""
+
+    def results(name: str) -> dict[str, Any]:
+        view, level = name.split("/")[1], float(name.partition("@")[2])
+        return {
+            "cost": [100 + int(80 * abs(level - best[view]))],
+            "lost_units": [0],
+            "lost_sale": 10,
+            "emptied": [int(100 * (3 - level)), 0],
+            "judged": [500, 500],
+        }
+
+    return results
+
+
+def test_the_target_is_the_share_at_the_cheapest_level_with_all_sales_shown() -> None:
+    best = {"none": 1.5, "drop": 1.0, "floor": 0.75, "all-sales": 2.0}
+    targets, levels, edges = learn(results_with_the_best_at(best))
+    assert not edges
+    assert targets["trees"] == {"10": 0.1, "4": 0.1, "2": 0.1}
+    assert levels["tsb"] == {view: {str(lost): best[view] for lost in LOST} for view in VIEWS}
+
+
+def test_a_level_at_the_edge_teaches_nothing() -> None:
+    best = {"none": 0.5, "drop": 1.0, "floor": 1.0, "all-sales": 3.0}
+    targets, levels, edges = learn(results_with_the_best_at(best))
+    assert targets == {}
+    assert (
+        levels["average"]["none"]
+        == levels["average"]["all-sales"]
+        == dict.fromkeys(("10", "4", "2"))
+    )
+    assert len(edges) == 3 * 2 * 3
+    assert "average/none, lost sale at 10" in edges
+
+
+def test_the_sweep_runs_every_level_on_the_tuning_period() -> None:
+    runs = sweep()
+    assert len(runs) == 3 * 4 * len(LEVELS)
+    assert {run.span for _, run in runs} == {TUNE}
+    assert all(run.planner.startswith("YARDSTICK ") for _, run in runs)
+    assert all(key.startswith("YARDSTICK.") for key, _ in runs)
+    assert len(sweep("tsb/drop")) == len(LEVELS)
+
+
+def test_what_is_tried() -> None:
+    tried = candidates()
+    assert [found["window"] for found in tried if "window" in found] == [13, 26]
+    assert sum("trees" in found for found in tried) == 50
+    assert tree_trials() == tree_trials()
+    assert len(set(tree_trials())) == 50
+
+
+def test_the_deviance() -> None:
+    """Against the textbook formula, and lowest where the forecast is right."""
+    after = np.array([[3, 0, 6]])
+    found = tune.Mornings([], after, np.array([[True, True, True]]))
+    one = 4 * (np.sqrt(3) - np.sqrt(2)) ** 2 / np.sqrt(2)
+    zero = 4 * np.sqrt(2.0)
+    six = 4 * (np.sqrt(6) - np.sqrt(2)) ** 2 / np.sqrt(2)
+    flat = np.full((1, 3), 2.0)
+    assert tune.deviance(found, flat) == pytest.approx((one + zero + six) / 3)
+    right = tune.Mornings([], after, np.array([[True, False, True]]))
+    assert tune.deviance(right, after.astype(float)) == pytest.approx(0)
+
+
+def test_mornings_hold_the_past_and_look_no_further_than_the_span() -> None:
+    study = made_up(weeks=60)
+    sold = study.sold.copy()
+    sold[:, SHORT.periods :] = 999
+    for changed in (study, replace(study, sold=sold)):
+        found = tune.mornings(changed, SHORT, 3)
+        assert [history.now for history in found.histories] == list(range(16, 24))
+        assert found.after.max() < 100
+        assert np.array_equal(found.after[:, 0], study.sold[:, 16:19].sum(axis=1))
+        hidden = study.not_observed[:, 16:19].any(axis=1)
+        assert not found.counts[hidden, 0].any()
+
+
+def test_a_better_forecast_has_a_lower_error() -> None:
+    found = tune.mornings(made_up(size=40), SHORT, 3)
+
+    class Wrong(MovingAverage):
+        def total(self, history, t, periods):  # type: ignore[no-untyped-def]
+            return 3 * super().total(history, t, periods)
+
+    errors = [
+        tune.error_of(lambda kind=kind: kind(13), found, 13, 3) for kind in (MovingAverage, Wrong)
+    ]
+    assert errors[0] < errors[1]
+
+
+def test_the_choice_can_stop_and_go_on(tmp_path: Path) -> None:
+    study = made_up()
+    tried = [{"window": 13}, {"window": 2}, {"alpha": 0.1, "beta": 0.2}, *candidates()[-2:]]
+    assert tune.choose_forecasts(study, SHORT, tmp_path, tried, minutes=0) is None
+    chosen = tune.choose_forecasts(study, SHORT, tmp_path, tried, minutes=None)
+    assert chosen is not None and set(chosen) == {"window", "alpha", "beta", "trees"}
+    # All is on file now, so no time is needed.
+    assert tune.choose_forecasts(study, SHORT, tmp_path, tried, minutes=0) == chosen
+
+
+def test_the_levels_are_learned_and_written_down(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    use_test_settings(monkeypatch)
+    monkeypatch.setattr("eval.measure.commit", lambda: "made-up")
+    settings, truth = tmp_path / "settings.json", tmp_path / "truth.json"
+    settings.write_text('{"window": 9}')
+
+    def few(only: str = "") -> Any:
+        return [(key, replace(run, span=SHORT)) for key, run in sweep("average") if only in key]
+
+    monkeypatch.setattr(tune, "sweep", few)
+    monkeypatch.setattr(tune, "FORECASTERS", ("average",))
+    study = made_up(size=9)
+    assert tune.levels_step(lambda name: study, tmp_path, settings=settings, truth=truth) == 0
+    levels = read_truth(truth)
+    assert set(levels["average"]) == set(VIEWS)
+    found = read_settings(settings)
+    assert found.window == 9
+    assert set(found.targets["average"]) == set(LOST)
+    shares = [found.targets["average"][lost] for lost in LOST]
+    # The cheaper a lost sale, the more often the shelf may empty.
+    assert shares == sorted(shares) and 0 < shares[0] < shares[-1] < 1
+
+
+def test_levels_need_the_forecasts_first(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    monkeypatch.setattr(tune, "ROSTER", {})
+    assert tune.levels_step(lambda name: made_up(), tmp_path) == 1
+    assert "'forecasts'" in capsys.readouterr().out
