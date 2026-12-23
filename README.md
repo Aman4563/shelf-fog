@@ -4,7 +4,7 @@ What does an empty shelf hide from a shop?
 
 When a product sells out, the shop records what it sold, not what people wanted. A stock planner that learns from those records orders less, sells out again and learns less again. This project measures what that costs and which fix is worth paying for, on real sales.
 
-> **Status:** in development. Nothing has been measured yet, so there are no results here.
+> **Status:** in development. No planner has been measured yet, so there are no results here.
 
 ## What is here today
 
