@@ -8,7 +8,9 @@ When a product sells out, the shop records what it sold, not what people wanted.
 
 ## What is here today
 
-The project can download the real sales, check every file and read them. There is no planner yet.
+The project can download the real sales, check every file and read them. It also has a simulated shop
+that replays them, and a shop log that shows a planner only what a shop can know. There is no planner
+of its own yet.
 
 ```sh
 uv sync
@@ -27,6 +29,9 @@ shop.in_stock  # False when the shelf was empty at the end of the week
 
 The files have limits that matter for this question: see
 [what they can't show](docs/DATA_TERMS.md#what-the-files-cant-show).
+
+[How the shop works](docs/method.md) explains the rules, what a planner may see and how that is
+checked.
 
 There is also a [browser check](web/model-check/README.md) of whether a small forecasting model runs
 well enough on a visitor's own device.

@@ -1,0 +1,180 @@
+"""No order may depend on what the shop can't know. Then the same test with leaks planted in it."""
+
+import gc
+from collections.abc import Iterator
+from concurrent.futures import ProcessPoolExecutor
+from datetime import date, timedelta
+
+import numpy as np
+import pytest
+from support import leaks, planners
+from support.build import WEEK, open_log
+from support.peeking import (
+    Case,
+    build_shop,
+    differences,
+    find_peeks,
+    new_processes,
+    play_worlds,
+    random_cases,
+    record,
+    with_more_wanted,
+)
+
+from shelffog.data import Row
+from shelffog.log import ShopLog
+from shelffog.roster import ROSTER
+from shelffog.shop import Demand
+
+HISTORIES = 50
+
+
+@pytest.fixture(scope="module")
+def cases() -> list[Case]:
+    return random_cases(HISTORIES, seed=2)
+
+
+@pytest.fixture(scope="module")
+def pool() -> Iterator[ProcessPoolExecutor]:
+    with new_processes() as started:
+        yield started
+
+
+@pytest.mark.parametrize("name", ROSTER)
+def test_no_planner_of_the_roster_peeks(
+    pool: ProcessPoolExecutor, cases: list[Case], name: str
+) -> None:
+    peeks = find_peeks(pool, name, cases)
+    assert peeks.ahead == set()
+    for extra, changed in peeks.behind.items():
+        if ROSTER[name].all_sales_shown:
+            # It does see behind the empty shelf. That is what its label says.
+            assert changed >= {"sold", "order"}, extra
+        else:
+            assert changed == set(), extra
+
+
+# For each leak: whether another future changes the orders, and which extra demand does.
+FOUND_BY = {
+    "today's demand": (True, {1, 5, 60}),
+    "yesterday's demand": (False, {1, 5, 60}),
+    "a later stock mark": (True, set()),
+    "the true cost": (False, {1, 5, 60}),
+    "true losses, every 13 periods": (False, {1, 5, 60}),
+    "a 13-period share of true shortfalls": (False, {1, 5, 60}),
+    # An extra 5 is enough where a shelf was already far too short.
+    "only losses above 20": (False, {5, 60}),
+    # It also hands what the first shop wanted to all later shops of its process.
+    "a cache by row and period": (True, {1, 5, 60}),
+    "another planner's log": (False, {1, 5, 60}),
+    "perfect foresight": (True, {1, 5, 60}),
+}
+
+
+@pytest.mark.parametrize("name", leaks.PLANNERS)
+def test_a_planner_that_peeks_is_caught(
+    pool: ProcessPoolExecutor, cases: list[Case], name: str
+) -> None:
+    peeks = find_peeks(pool, name, cases)
+    ahead, behind = FOUND_BY[name]
+    assert ("order" in peeks.ahead) is ahead
+    assert {extra for extra, changed in peeks.behind.items() if "order" in changed} == behind
+
+
+@pytest.mark.parametrize(
+    ("name", "part", "behind"),
+    [
+        ("lost units in sold", "sold", {1, 5, 60}),
+        ("empty only if units were lost", "ended_empty", {1, 5, 60}),
+        ("no mark above 20 lost units", "ended_empty", {5, 60}),
+        ("tomorrow's mark", "not_observed", set()),
+    ],
+)
+def test_a_log_that_holds_too_much_is_caught(
+    pool: ProcessPoolExecutor, cases: list[Case], name: str, part: str, behind: set[int]
+) -> None:
+    peeks = find_peeks(pool, name, cases)
+    caught = {extra for extra, changed in peeks.behind.items() if changed >= {part, "order"}}
+    assert caught == behind
+    assert (part in peeks.ahead) is (not behind)
+
+
+def test_opening_stock_from_later_sales_is_caught(
+    pool: ProcessPoolExecutor, cases: list[Case]
+) -> None:
+    peeks = find_peeks(pool, "opening stock from later sales", cases)
+    assert {"shelf", "transit", "order"} <= peeks.ahead
+
+
+def test_a_cache_hides_its_leak_when_both_worlds_share_a_process(
+    pool: ProcessPoolExecutor, cases: list[Case]
+) -> None:
+    """Why each world gets a process of its own."""
+    name = "a cache by row and period"
+    base = pool.submit(play_worlds, name, cases[:1]).result()[0]
+    other = with_more_wanted(cases[0], base.sold_out, 5)
+    one, two = pool.submit(play_worlds, name, [cases[0], other]).result()
+    assert differences(one, two, cases[0].periods) == set()
+    apart = pool.submit(play_worlds, name, [other]).result()[0]
+    assert "order" in differences(base, apart, cases[0].periods)
+
+
+def test_the_histories_give_the_test_something_to_find(cases: list[Case]) -> None:
+    exact = short = joined = never_sold = tuned = 0
+    for case in cases:
+        assert case.periods == (42 if case.every == WEEK else 70)
+        _, shop, log = record(case, lambda world: planners.MovingAverage(6, 3))
+        ledger = shop.ledger()
+        replayed = log.ended_empty[:, case.past :] & ~log.nothing_to_sell[:, case.past :]
+        short += int((replayed & (ledger.lost > 0)).sum())
+        exact += int((replayed & (ledger.lost == 0)).sum())
+        joined += int((ledger.open[:, -1] & ~ledger.open[:, 0]).sum())
+        never_sold += int(log.nothing_to_sell.sum())
+        tuner = ROSTER["test: share tuner"].make(case.rules)
+        assert isinstance(tuner, planners.ShareTuner)
+        record(case, lambda world, tuner=tuner: tuner)
+        tuned += tuner.level != 1
+    assert min(exact, short, never_sold) > 100
+    assert joined > 50
+    assert tuned > 40
+
+
+# What an object holds, beyond its fields.
+
+HARMLESS = (ShopLog, Row, np.ndarray, bytes, dict, tuple, str, int, bool, date, timedelta)
+
+
+def reachable(start: object) -> list[object]:
+    """Everything that can be reached from an object by following references, classes aside."""
+    seen: dict[int, object] = {}
+    waiting = [start]
+    while waiting:
+        thing = waiting.pop()
+        if id(thing) in seen or isinstance(thing, type) or thing is None:
+            continue
+        seen[id(thing)] = thing
+        waiting += gc.get_referents(thing)
+        if isinstance(thing, np.ndarray):
+            waiting.append(thing.base)
+    return list(seen.values())
+
+
+def test_a_log_leads_to_nothing_else(cases: list[Case]) -> None:
+    recorder, _, _ = record(cases[0], lambda world: planners.MovingAverage(6, 3))
+    names = [name for name in ShopLog.__slots__ if name not in ("rows", "start", "every")]
+    for t, log in enumerate(recorder.logs):
+        assert log.now == cases[0].past + t
+        things = reachable(log)
+        assert not [thing for thing in things if not isinstance(thing, HARMLESS)]
+        parts = [getattr(log, name) for name in names]
+        assert sum(isinstance(thing, np.ndarray) for thing in things) == len(parts)
+        assert sum(len(thing) for thing in things if isinstance(thing, bytes)) <= sum(
+            part.nbytes for part in parts
+        )
+
+
+def test_a_shop_hidden_inside_a_log_is_found(cases: list[Case]) -> None:
+    shop = build_shop(cases[0])
+    log = open_log(shop)
+    log.rows[0].groups["note"] = shop  # type: ignore[assignment]
+    assert any(isinstance(thing, Demand) for thing in reachable(log))
