@@ -3,8 +3,6 @@
 If a change is intended, copy the new numbers from the failure and say why in the commit.
 """
 
-import platform
-
 import numpy as np
 import pytest
 from support.build import MONDAY, demand, open_log
@@ -41,18 +39,17 @@ COSTS = {
     "YARDSTICK tsb/all-sales/share": 21752,
     "YARDSTICK tsb/all-sales/replay": 17458,
 }
-# The sums inside the trees may be rounded differently elsewhere.
+# The sums inside the trees may be rounded differently on other machines. Here, a Mac with Apple's
+# processor and Linux on x86-64 agree.
 TREES = {
-    "Darwin arm64": {
-        "trees/none/share": 26328,
-        "trees/none/replay": 29792,
-        "trees/drop/share": 23086,
-        "trees/drop/replay": 31704,
-        "trees/floor/share": 21738,
-        "trees/floor/replay": 22942,
-        "YARDSTICK trees/all-sales/share": 20144,
-        "YARDSTICK trees/all-sales/replay": 18334,
-    }
+    "trees/none/share": 26328,
+    "trees/none/replay": 29792,
+    "trees/drop/share": 23086,
+    "trees/drop/replay": 31704,
+    "trees/floor/share": 21738,
+    "trees/floor/replay": 22942,
+    "YARDSTICK trees/all-sales/share": 20144,
+    "YARDSTICK trees/all-sales/replay": 18334,
 }
 
 
@@ -85,9 +82,5 @@ def tree_costs() -> dict[str, int]:
     return {name: fixed_cost(name) for name in NAMES if "trees/" in name}
 
 
-def test_the_costs_with_trees_are_the_same_on_each_kind_of_machine() -> None:
-    found = run_apart(tree_costs)
-    assert found == tree_costs()
-    kind = f"{platform.system()} {platform.machine()}"
-    assert kind in TREES, f"no costs are written down for {kind}: {found}"
-    assert found == TREES[kind]
+def test_the_costs_with_trees_are_the_same_in_every_process() -> None:
+    assert run_apart(tree_costs) == tree_costs() == TREES

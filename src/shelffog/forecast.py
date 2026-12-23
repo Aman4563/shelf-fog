@@ -137,11 +137,12 @@ class Trees:
     its total is usable. With fewer than ``LEAST`` examples, or without a sale in them, the forecast
     is the moving average.
 
-    Fixed seeds, 2 threads and LightGBM's deterministic mode give the same trees on every run on one
+    Fixed seeds and LightGBM's deterministic mode give the same trees on every run on one
     machine. Another processor or system may round differently and grow slightly different ones.
+    Learning takes 2 threads, or 1 with fewer than ``FEW`` examples, where a second one only waits.
     """
 
-    LEAST = 50
+    LEAST, FEW = 50, 10_000
 
     def __init__(self, settings: TreeSettings, cover: int) -> None:
         self.settings, self.cover = settings, cover
@@ -151,7 +152,7 @@ class Trees:
     def fitted(self) -> bool:
         return self._model is not None
 
-    def _parameters(self) -> dict[str, Any]:
+    def _parameters(self, examples: int) -> dict[str, Any]:
         found = asdict(self.settings)
         return {
             "objective": "tweedie",
@@ -164,7 +165,7 @@ class Trees:
             "seed": 1,
             "deterministic": True,
             "force_row_wise": True,
-            "num_threads": 2,
+            "num_threads": 1 if examples < self.FEW else 2,
             "verbosity": -1,
         }
 
@@ -187,7 +188,7 @@ class Trees:
 
         columns, groups = features(history, mornings)
         examples = lightgbm.Dataset(columns[use], target, categorical_feature=groups)
-        self._model = lightgbm.train(self._parameters(), examples, self.settings.rounds)
+        self._model = lightgbm.train(self._parameters(len(target)), examples, self.settings.rounds)
 
     def total(self, history: History, t: int, periods: int) -> Floats:
         _check(history, t)
@@ -197,7 +198,7 @@ class Trees:
         if self._model is None:
             return usual
         columns, _ = features(history, np.array([t]))
-        forecast = np.asarray(self._model.predict(columns, num_threads=2), np.float64)
+        forecast = np.asarray(self._model.predict(columns, num_threads=1), np.float64)
         # A row without a single usable period has nothing to learn from.
         return np.where((history.weight > 0).any(axis=1), forecast, usual)
 
