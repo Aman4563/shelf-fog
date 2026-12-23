@@ -24,6 +24,10 @@ end of the third day. It then costs what an expired unit costs, and nothing for 
 **Periods without a usable record.** The delivery arrives and goods age, but nothing is sold and
 nothing is charged. The log marks the period as `not_observed`.
 
+**Rows that open later.** Each product in a store has its own opening morning. Until then, the log
+shows what the real shop recorded, and the row has no stock, no orders and no cost. On that morning
+its opening stock appears. It may be worked out only from sales before that morning.
+
 **Real sales stand in for demand.** The simulator needs to know what people wanted, and the files
 only hold what was sold. So "demand" here means recorded sales, which are too low wherever the real
 shelf was empty. The [data terms](DATA_TERMS.md#what-the-files-cant-show) say what is missing.
@@ -35,35 +39,52 @@ A planner gets a `ShopLog` and nothing else:
 | In the log | Not in the log |
 |---|---|
 | Units sold | Units wanted |
-| `ended_empty`: the last unit was sold | Lost sales, or whether there were any |
-| `not_observed`: no usable record | Anything about a later period |
+| `ended_empty`: everything available was sold | Lost sales, or whether there were any |
+| `nothing_to_sell`: the shelf was bare all along | Anything about a later period |
+| `not_observed`: no usable record | When other rows will open |
+| `open`: the rows that this shop runs, up to this morning | |
 | Its own orders, shelf and goods on their way | Another planner's log |
 | Dates, and the codes of products and stores | The true cost |
 | Real history before the replay | |
 
 `ended_empty` means that **at least** this many units were wanted. A shelf that met demand exactly
 looks the same as one that fell short. A shelf that is bare because old goods were thrown away does
-not count, because nobody was turned away.
+not count, because not everything was sold.
 
-A log can be opened with `all_sales_shown`. Its `sold` then holds everything that was wanted. That is
-a yardstick, not something a shop could do, and the mark stays on the log.
+A shelf with `nothing_to_sell` also ended empty, but "at least 0" says nothing. So a share of empty
+shelves leaves such periods out and counts them separately (`ShopLog.shelf_counts`). It uses open
+periods only: the real history has no mark for "unknown", so an unmarked week there may still have
+ended with an empty shelf.
+
+An `AllSalesLog` holds in `sold` everything that was wanted. That is a yardstick, not something a
+shop could do, and no copy of the log loses the mark. There, `sold` is the demand itself and **not**
+"at least" that much, even where `ended_empty` is true: that mark is about the planner's own shelf.
 
 ## How the wall is checked
 
-- **The future.** Each planner replays 50 random shops. Demand and marks are then changed from every
-  period *t* onwards. Every order up to and including *t*, and every log handed over by then, must
-  stay the same.
-- **Behind an empty shelf.** In the same shops, more is wanted wherever the shelf sold out anyway. No
-  order and no log may change at all. Planners that are shown all sales can't pass this, so they are
-  left out and labelled.
+- **The roster.** An evaluation runs planners by name, from the list in `roster.py`, and a setting is
+  part of the entry. The two tests below go through that whole list.
+- **The future.** Each planner replays 50 random shops of 5 rows, two of which begin to sell late: 34
+  shops of 42 weeks, and 16 with goods that expire, of 70 days. That is long enough for a planner that
+  adjusts itself every 13 weeks, or every 28 days from the last 56. Sales and marks are then changed
+  from a period *t* onwards, for four values of *t* in each shop. Every order up to and including *t*,
+  and every log handed over by then, must stay the same.
+- **Behind an empty shelf.** In the same shops, 1, 5 or 60 more units are wanted wherever the shelf
+  sold out anyway. No order and no log may change at all. Planners that are shown all sales can't
+  pass this, so they are labelled.
+- **Separate processes.** The worlds that are compared are played in different processes. In a shared
+  one, a cache of true demand would give both worlds the same answers and hide itself. A cache must
+  be keyed by the content of the log, never by row and period.
 - **Imports.** `scripts/check_wall.py` refuses a module of this package that imports the shop, the
   evaluation or the recorded sales, or that uses common ways around an import.
 - **The log itself.** Its fields are a fixed list, and the tests follow every reference from it to
   make sure that it leads to no other data.
 
 Leaks are planted on purpose to see that these checks can fail: planners that read today's demand,
-yesterday's demand, a later mark, the true cost or another planner's sales, and logs that hold lost
-units, mark only the shelves that fell short, or carry a mark one period early.
+yesterday's demand, a later mark, the true cost, true losses every 13 periods, a share of true
+shortfalls, only large losses, a cache of demand or another planner's sales. Logs that hold lost
+units, mark only the shelves that fell short, drop the mark after large losses, or carry a mark one
+period early. An opening stock worked out from later sales.
 
 ## What the seal does, and what it doesn't
 
@@ -75,11 +96,15 @@ This stops mistakes. It doesn't stop somebody who wants to cheat:
 
 - Python can't truly hide an object. Code in the same process can walk through the interpreter's
   memory or call stack and find the demand. The import check knows the common ways, not all of them.
-- The evaluation builds the planners. If it hands one the demand, only the two replay tests can
-  notice, and only for planners that are in their list. A test fails if a class with an `order`
-  method in this package is missing from it. It can't see planners defined elsewhere.
-- The random shops are small and made up. A planner that reads the real sales from the disk would
-  pass, because nothing it reads would change with the shop.
+- Only planners in the roster are tested. `replay` runs no other, and the import check refuses the
+  plain ways to go around it in the evaluation, not all of them.
+- The random shops are small and made up. A planner that peeks more rarely than every 42 weeks or 70
+  days, or only at losses that never occur there, would pass.
+- A cache in memory is found, because each world has its own process. A cache on the disk is not: both
+  worlds would read the same file. A planner that reads the real sales from the disk would pass for
+  the same reason, because nothing it reads would change with the shop.
+- The opening stock and mornings are worked out by the evaluation. The tests cover the way that they
+  use themselves; an evaluation with its own way needs the same test.
 - A setting tuned with knowledge of lost sales carries that knowledge into the planner. No test of
   the planner can see that, so such settings must be labelled where they are chosen.
 
