@@ -81,6 +81,10 @@ levels.
 | They beat `floor` | They stay | They stay |
 | They don't | **Dropped** | Not dropped by this rule, and nothing is claimed for them |
 
+*Added on 25 December to explain two words. The rule is as it was.* An interval is the middle 95% of the
+difference when the products, or the stores, are drawn again 4,000 times.
+[How the shop works](method.md) describes the three tuners.
+
 The printout also takes the difference apart, because three things change at once: the loss, what an
 empty shelf is taken for, and the share of empty shelves that `share` aims at, which each kind of trees
 learned for itself. It shows the same pair under the other tuners as well. `replay` has no such target.
@@ -171,9 +175,10 @@ This was found after the result. It may explain the result and doesn't change it
 [The second run](#result-of-the-second-run) tests it.
 
 The 100 rounds were chosen for the Tweedie loss, and the new loss climbs more slowly towards rows that
-sell much. By formula, a row that sells 66 units a week gets to 78% of its mean in 100 rounds, and to 94%
-with the Tweedie loss. That is for a leaf of its own and a start at the mean of all rows, and
-`tests/unit/test_loss.py` works it out. The forecasts show the same gap. Here all sales are shown, as only a yardstick can see them:
+sell much. By formula, a row that sells 66 units a week gets to 76% of its mean in 100 rounds, and to 94%
+with the Tweedie loss. That is for a leaf of its own and a start at the mean of the rows that the trees
+learn from, about 3.4 units a week. `tests/unit/test_loss.py` works it out. The forecasts show the same
+gap. Here all sales are shown, as only a yardstick can see them:
 
 | Forecast error | New trees | Older trees |
 |---|---|---|
