@@ -1,0 +1,27 @@
+{
+ "step": "tune",
+ "data": {
+  "source": "https://github.com/SupChains/VN2",
+  "licence": "CC-BY-4.0"
+ },
+ "commit": "cc9ca8a012e56b04d464f1cc019a394aa436fce5-changed",
+ "machine": "Linux aarch64 0x41 0xd49",
+ "system": "Linux-7.0.0-1020-azure-aarch64-with-glibc2.39",
+ "image": "ubuntu24-arm64 20261213.212.1",
+ "run": "51638827367",
+ "python": "3.12.3",
+ "libraries": {
+  "numpy": "2.5.5",
+  "lightgbm": "4.7.0"
+ },
+ "locks": {
+  "uv.lock": "1f52e7b7d710515adc53441fb053548fc65c243341426b2537f5543d7a28d6f1",
+  "data.lock": "c9555681aed3a47cfa44b824e9709705a279b8f2d14d95f6639486ec6e0928ad"
+ },
+ "files": {
+  "settings.json": "5b87b5b8c21b87a9a8ca8b0c6cd51a3489a949c8c628de9b9d38478315cfa109",
+  "truth.json": "d1c73311f422cc9b70cb02cc50fb5840dd8739dbdca992b5c7b8cdfdc9283cbd",
+  "spreads.json": "fa0cb458de2f28f609b975f1d054138317575e8d5351b3f3a07fc8bd252d2a55",
+  "levels.json": "77e8d3a4153e58692d887777ffda7a0accf0b38ff039bbff8ea79560b1e1d679"
+ }
+}
