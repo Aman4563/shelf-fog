@@ -1,11 +1,11 @@
 # A training loss that knows what an empty shelf means
 
 Written on 24 December 2026, before the new trees had run on the real sales. The rule and its numbers
-haven't changed since. The [result](#result) was added below it on the same day: **the new loss is not
-shown to help.**
+haven't changed since. The [result of the first run](#result-of-the-first-run) was added below it on the
+same day: **with the settings of the older trees, the new loss is not shown to help.**
 
-Two descriptions were corrected in between. What the two kinds of trees see of an emptied week was put
-right after the step on the tuning year. That the judged pair differs in three things, and not in two,
+Two descriptions were corrected before that result was opened. What the two kinds of trees see of an emptied week was
+corrected after the step on the tuning year. That the judged pair differs in three things, and not in two,
 was added when the cells of the validation year were there and nobody had opened them.
 
 ## The question
@@ -26,7 +26,8 @@ the mark itself instead. Is that worth having beside `floor`?
 
 The negative binomial has mean *m* and variance *m* + spread × *m*². The three weeks of a total share
 one mean. The code is in `src/shelffog/loss.py`, and the tests check the loss and its gradient against
-plain sums.
+plain sums. For an emptied week the trees don't step by the true second derivative, but by the one that
+the full demand would have on average. It is larger, so these steps are shorter.
 
 **Each week is judged by itself.** The simpler rule would call the whole total "at least" as soon as
 one of its weeks ended empty. It overshoots, because it forgets which week was cut off. On made-up
@@ -109,14 +110,15 @@ It is reported and not judged: the share it aimed at, the share that was measure
 `share`. It promises nothing about later shares, because an order arrives two weeks later, and what a
 shelf couldn't sell changes the forecasts.
 
-## Result
+## Result of the first run
 
 The judge ran once, when all 376 cells of the validation year were there. They come from one machine
-and one commit, `b1001b3`. The numbers of this section are from
-[its printout](results/censored-loss/judge.txt), or counted and rounded from it. The files beside it
-name the machines and the hash of every cell.
+and one commit, `b1001b3`. Where nothing else is said, the numbers of this section are from
+[its printout](results/censored-loss/first-run/judge.txt), or counted and rounded from it. The files
+beside it name the machines and the hash of every cell.
 
-**The new loss is not shown to help. The rule doesn't drop it either, and nothing is claimed for it.**
+**The new loss, with the 100 rounds that were chosen for the older trees, is not shown to help. The rule
+doesn't drop it either, and nothing is claimed for it.**
 
 | Start | `trees` with `floor` | `count-trees` with `censored` | Difference | By product | By store |
 |---|---|---|---|---|---|
@@ -125,7 +127,8 @@ name the machines and the hash of every cell.
 | 2 | €48,175.8 | €43,415.0 | −9.9% | −13.6% to −5.8% | −13.1% to −6.6% |
 
 - **They don't beat `floor`.** They cost at least 3% less from every start, but from start 1 the interval
-  by product reaches above zero. The rule asks for both intervals from every start.
+  by product reaches above zero. The rule asks for both intervals from every start. **By the plain 3%,
+  without intervals, they would have passed.**
 - **`floor` is not enough.** It recovered 79.7%, 70.3% and 31.6% of the damage to `trees`, and the rule
   asks for 90%. That damage was mostly holding cost, because the trees ordered too much. So these shares
   don't say how much hidden demand `floor` finds.
@@ -149,10 +152,33 @@ more (€2,293.4 and €1,749.2 more).
 **Among the count trees, which share one target, `censored` cost 5.8% to 7.8% less than `floor`** under
 `share`. Most of that was less holding. Lost sales rose by €3,133.0 and €2,949.0 from the starts 1 and 2,
 and fell by €768.0 from 1.5. So this, too, is mostly about ordering too much, and not about hidden
-demand.
+demand. **With the other tuners that saving is gone:** `censored` cost 0.6% less, 2.4% more and 4.1% more
+with `replay`, 0.5%, 0.1% and 0.2% more with `adaptive`, and 2.7% more at fixed levels. For 2.4%, 4.1%
+and 2.7%, both intervals lie above zero.
 
-**The older planners had run before, on another kind of machine.** Measured again here, they cost the
-same, to the last printed digit.
+**The older planners had run before, on another kind of machine.** Of their 300 results, 299 cost the
+same here, to the last digit. One differs: `trees` with `floor` at its cheapest fixed level, with a lost
+sale at €0.20, cost €14,879.2 here and €14,875.4 there.
+
+### The new trees may have stopped learning too early
+
+This was found after the result. It may explain the result and doesn't change it.
+
+The 100 rounds were chosen for the Tweedie loss, and the new loss climbs more slowly towards rows that
+sell much. By formula, a row that sells 66 units a week gets to 78% of its mean in 100 rounds, and to 94%
+with the Tweedie loss. That is for a leaf of its own and a start at the mean of all rows, and
+`tests/unit/test_loss.py` works it out. The forecasts show the same gap. Here all sales are shown, as only a yardstick can see them:
+
+| Forecast error | New trees | Older trees |
+|---|---|---|
+| The six rows that sell most, 22.6% of these units | 36.6% | 29.6% |
+| The smaller 90% of the rows | 55.0% | 55.1% |
+
+- With `replay` and `adaptive`, the six rows alone add €1,145.0 to €3,153.0 to what the new trees cost
+  more. The other 593 rows add between −€556.2 and €524.4.
+- At fixed levels it is different: there the six rows add €460.8 of €2,775.2.
+- Under `share`, the interval that failed would have been −12.8% to −3.0% without the six rows. That cut
+  was made after the fact, so it doesn't make the trees pass.
 
 ### What the adjusting level reached
 
@@ -181,10 +207,12 @@ measurement and not a claim.
 
 ### Where the numbers come from
 
+- The printout was made again from the same cells after a review, with clearer words and with two more
+  parts, 7 and 8, which judge nothing. The numbers of its judged parts are the same.
 - The tuning year chose a spread of 0.65, inside the list, by
-  [these scores](results/censored-loss/spreads.json). That step ran on
-  [another processor](results/censored-loss/tuning-year.json) of the same machine type than the
-  [validation year](results/censored-loss/validation-year.json).
+  [these scores](results/censored-loss/first-run/spreads.json). That step ran on
+  [another processor](results/censored-loss/first-run/tuning-year.json) of the same machine type than
+  the [validation year](results/censored-loss/first-run/validation-year.json).
 - The commit of the tuning step ends in "-changed", because the step writes what it learned into the
   settings before it packs its files.
 - The cells take up 19 MB and aren't in this repository. To make them again, push commit `b1001b3` to a

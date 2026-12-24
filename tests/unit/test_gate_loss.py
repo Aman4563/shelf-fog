@@ -11,8 +11,8 @@ from support.studies import use_test_settings
 
 from eval import gate_loss
 from eval.arms import Cell
-from eval.gate_loop import CantJudge
-from eval.gate_loss import cells, read, report
+from eval.gate_loop import CantJudge, Gap, Interval
+from eval.gate_loss import beats, cells, read, report
 from eval.measure import save_result
 from shelffog.level import STARTS
 from shelffog.roster import FORECASTERS, VIEWS
@@ -37,6 +37,10 @@ def case(new: int, none: int = NONE, floor: int = FLOOR, shown: int = SHOWN) -> 
         | {
             "cost": [costs[cell.view]] * ROWS,
             "lost_units": [costs[cell.view] // 25] * ROWS,
+            # Six rows sell most: 600 of 1,140 units.
+            "own_sales": [100] * 6 + [10] * (ROWS - 6),
+            "forecast_error": [50 if cell.forecaster == "count-trees" else 30] * 6
+            + [5] * (ROWS - 6),
             "emptied": [13 if cell.tuner == "adaptive" else 26] * ROWS,
             "judged": [52] * ROWS,
             "levels": [1.0, 1.25, 1.5],
@@ -68,6 +72,16 @@ def test_the_numbers_of_the_rule() -> None:
     assert (gate_loss.NEW, gate_loss.OLD) == (("count-trees", "censored"), ("trees", "floor"))
 
 
+def test_both_intervals_must_lie_below_zero() -> None:
+    """Also the narrower one. A cut of 5% is enough, one of 2.9% is not."""
+    wide, sure = Interval("product", 20, -0.20, -0.01), Interval("store", 6, -0.05, -0.01)
+    unsure = Interval("store", 6, -0.05, 0.01)
+    for two, held in (((wide, sure), True), ((wide, unsure), False)):
+        assert beats(Gap(-0.05, two, 0, 0, (0, 0))) is held
+        assert beats(Gap(-0.05, (two[1], two[0]), 0, 0, (0, 0))) is held
+    assert not beats(Gap(-0.029, (wide, sure), 0, 0, (0, 0)))
+
+
 def test_three_percent_cheaper_from_every_start_earns_a_place() -> None:
     assert decision(case(new=970)) == "IT EARNS ITS PLACE"
     # Also if "floor" is enough.
@@ -84,7 +98,11 @@ def test_not_cheaper_while_floor_is_not_enough_is_neither() -> None:
     found = case(new=971)
     assert decision(found) == "NOT SHOWN TO HELP"
     text = report(found)
-    assert 'it doesn\'t beat "floor" by 3% from every start' in text
+    assert (
+        'it isn\'t both at least 3% cheaper than "floor" and surely cheaper from every start'
+        in text
+    )
+    assert "lost sale at €1.0. " in text  # not at 10, which would be tenths of a euro
     assert 'The rule orders no drop, because "floor" recovers less than 90%' in text
     assert "Nothing is claimed for it" in text
     # One unit of cost less than exactly 90%.
@@ -115,7 +133,11 @@ def test_a_gain_that_a_few_carry_is_not_sure(by: str) -> None:
     size = member.count(0)
     cost = [1000 - 50 * ROWS // size if one == 0 else 1000 for one in member]
     assert sum(cost) == 950 * ROWS
-    assert decision(set_cost(found, cost, **NEW)) == "NOT SHOWN TO HELP"
+    found = set_cost(found, cost, **NEW)
+    assert decision(found) == "NOT SHOWN TO HELP"
+    # The printout says that the plain 3% was met, so that the reason is plain too.
+    assert "   at least 3% cheaper: from 1, 1.5, 2\n" in report(found)
+    assert "   at least 3% cheaper, and surely cheaper: from none\n" in report(found)
 
 
 def test_without_damage_there_is_nothing_to_recover() -> None:
@@ -158,14 +180,42 @@ def test_only_the_judged_tuner_decides() -> None:
 def test_the_order_and_the_labels_of_the_printout() -> None:
     lines = report(case(new=960)).splitlines()
     heads = [line for line in lines if line[:1].isdigit()]
-    assert [head[:2] for head in heads] == ["1.", "2.", "3.", "4.", "5.", "6."]
+    assert [head[:2] for head in heads] == ["1.", "2.", "3.", "4.", "5.", "6.", "7.", "8."]
     assert all("NOT JUDGED" in head for head in heads[3:])
+    assert all("added after the first run" in head for head in heads[6:])
     assert not any("NOT JUDGED" in head for head in heads[:3])
     assert "VN2 alone" in lines[0]
     for line in lines:
         if "all sales shown" in line or "all-sales" in line or "fixed level" in line:
             assert "YARDSTICK" in line, line
     assert any("moving average" in line and "says nothing" in line for line in lines)
+
+
+def test_the_marks_are_compared_under_the_other_tuners_too() -> None:
+    """Under one tuner alone, reading the marks may look better than it is."""
+    found = case(new=950)
+    for tuner in ("replay", "adaptive", "truth"):
+        found = set_cost(found, [1100] * ROWS, **(NEW | {"tuner": tuner}))
+        # The older trees are not what this part compares with.
+        found = set_cost(found, [5000] * ROWS, forecaster="trees", view="floor", tuner=tuner)
+    last = report(found).partition("\n7. ")[2].partition("\n8. ")[0].splitlines()[1:]
+    assert len([line for line in last if "+10.0%" in line]) == 7
+    for tuner in ("replay", "adaptive"):
+        for start in STARTS:
+            assert any(line.startswith(f"   {tuner}, start {start:g}: €6,600.0") for line in last)
+
+
+def test_the_largest_rows_by_themselves() -> None:
+    """The six that sell most carry all of the extra cost here."""
+    found = set_cost(case(new=1000), [1500] * 6 + [990] * (ROWS - 6), **NEW)
+    text = report(found).partition("\n8. ")[2]
+    assert "52.6% of the units that the forecasts were to hit" in text
+    assert "these rows: 50.0% against 30.0%" in text
+    assert "the smaller 90%: 50.0% against 50.0%" in text
+    # 6 rows cost 50 euros more each, and 54 cost one euro less.
+    assert "share, start 1.5: €246.0 in all, €300.0 on these rows and -€54.0 on the others" in text
+    assert "replay, start 1: €0.0 in all" in text
+    assert "share, start 2, without these rows: €5,346.0 against €5,400.0: -1.0%" in text
 
 
 def test_what_floor_recovers_and_where_the_damage_lies() -> None:

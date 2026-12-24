@@ -1,6 +1,7 @@
 """The loss against sums over the chances themselves, one number of units at a time."""
 
 import math
+from collections.abc import Callable
 from itertools import product
 
 import numpy as np
@@ -246,6 +247,35 @@ def test_both_hold_in_a_shop_that_carries_its_stock_over(spread: float, up_to: i
 def test_a_wrong_spread_moves_the_mean(times: float, low: float, high: float) -> None:
     """How much weight an empty shelf gets depends on it. Here the right one is 0.5."""
     assert low * 18 < best_mean(*three_weeks(0.5), 0.5 * times) < high * 18
+
+
+def test_it_climbs_more_slowly_to_a_big_seller_than_the_loss_of_the_older_trees() -> None:
+    """A row that sells 66 a week, in a leaf of its own, with the older trees' rounds and rate.
+
+    Each round goes a small part of the way that the gradient and the curvature ask for. All start
+    at the mean of all rows, 4 a week. docs/censored-loss.md gives the first two numbers.
+    """
+    rate, power, total = 0.0367, 1.33, 3 * 66.0
+
+    def count(score: float) -> tuple[float, float]:
+        mean = np.full(3, math.exp(score) / 3)
+        gradient, curvature = slopes(np.full(3, 66.0), np.zeros(3, np.bool_), mean, 0.65)
+        return float(gradient.sum()), float(curvature.sum())
+
+    def tweedie(score: float) -> tuple[float, float]:
+        sold, all_ = total * math.exp((1 - power) * score), math.exp((2 - power) * score)
+        return all_ - sold, (2 - power) * all_ - (1 - power) * sold
+
+    def reached(slope: Callable[[float], tuple[float, float]], rounds: int) -> float:
+        score = math.log(3 * 4.0)
+        for _ in range(rounds):
+            gradient, curvature = slope(score)
+            score -= rate * gradient / curvature
+        return math.exp(score) / total
+
+    assert reached(count, 100) == pytest.approx(0.78, abs=0.005)
+    assert reached(tweedie, 100) == pytest.approx(0.94, abs=0.005)
+    assert reached(count, 200) > 0.98
 
 
 def test_marks_and_records_may_be_mixed() -> None:

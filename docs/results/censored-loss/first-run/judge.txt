@@ -1,5 +1,5 @@
 Dataset: the weekly sales of VN2 alone, for boosted trees. It says nothing about the moving average.
-Scored: 2022-04-18 to 2023-04-10, 599 rows, lost sale at 10. The year is one draw: no interval shows how another would differ.
+Scored: 2022-04-18 to 2023-04-10, 599 rows, lost sale at €1.0. The year is one draw: no interval shows how another would differ.
 
 1. count-trees with censored against trees with floor, tuner "share"
    start 1: €44,520.6 against €46,469.0: -4.2%, by product -10.1% to +1.2%, by store -8.0% to -1.0%
@@ -8,6 +8,7 @@ Scored: 2022-04-18 to 2023-04-10, 599 rows, lost sale at 10. The year is one dra
    start 1.5: extra holding €2,293.4, lost sales -€5,253.0; lost units 21,518 against 26,771
    start 2: €43,415.0 against €48,175.8: -9.9%, by product -13.6% to -5.8%, by store -13.1% to -6.6%
    start 2: extra holding €1,749.2, lost sales -€6,510.0; lost units 23,233 against 29,743
+   at least 3% cheaper: from 1, 1.5, 2
    at least 3% cheaper, and surely cheaper: from 1.5, 2
    surely dearer: from none
 
@@ -20,7 +21,7 @@ Scored: 2022-04-18 to 2023-04-10, 599 rows, lost sale at 10. The year is one dra
    start 2: the damage is holding €5,373.2, lost sales €1,801.0; lost units 31,071 against 29,270: mostly ordering too much
    at least 90% recovered: from none
 
-3. NOT SHOWN TO HELP: it doesn't beat "floor" by 3% from every start. The rule orders no drop, because "floor" recovers less than 90% of the damage from 1, 1.5, 2. Nothing is claimed for it.
+3. NOT SHOWN TO HELP: it isn't both at least 3% cheaper than "floor" and surely cheaper from every start. The rule orders no drop, because "floor" recovers less than 90% of the damage from 1, 1.5, 2. Nothing is claimed for it.
 
 4. NOT JUDGED: where a difference comes from, tuner "share"
    reading the marks, against believing every record, start 1: €44,520.6 against €56,651.8: -21.4%, by product -28.3% to -14.9%, by store -30.0% to -17.9%
@@ -119,3 +120,40 @@ Scored: 2022-04-18 to 2023-04-10, 599 rows, lost sale at 10. The year is one dra
    count-trees, YARDSTICK all-sales, start 1: aimed at 22.5% empty shelves, measured 23.2%, levels 0.995 to 1.350; costs -0.2% against share, by product -2.3% to +1.7%, by store -3.0% to +0.6%
    count-trees, YARDSTICK all-sales, start 1.5: aimed at 22.5% empty shelves, measured 22.9%, levels 1.042 to 1.350; costs -0.3% against share, by product -2.2% to +1.5%, by store -2.5% to +0.5%
    count-trees, YARDSTICK all-sales, start 2: aimed at 22.5% empty shelves, measured 22.5%, levels 1.092 to 1.351; costs -2.0% against share, by product -4.8% to +0.7%, by store -3.1% to -0.0%
+
+7. NOT JUDGED, added after the first run: reading the marks against "floor" with the same loss, with the other tuners
+   replay, start 1: €44,335.8 against €44,597.8: -0.6%, by product -4.1% to +2.7%, by store -3.0% to +6.0%
+   replay, start 1: extra holding €5,232.0, lost sales -€5,494.0; lost units 26,807 against 32,301
+   replay, start 1.5: €43,452.2 against €42,437.8: +2.4%, by product +0.6% to +3.5%, by store +0.9% to +5.5%
+   replay, start 1.5: extra holding €2,473.4, lost sales -€1,459.0; lost units 24,273 against 25,732
+   replay, start 2: €44,158.0 against €42,411.8: +4.1%, by product +1.5% to +6.0%, by store +2.6% to +6.7%
+   replay, start 2: extra holding €2,225.2, lost sales -€479.0; lost units 26,337 against 26,816
+   adaptive, start 1: €44,165.8 against €43,945.2: +0.5%, by product -3.3% to +3.7%, by store -3.7% to +3.1%
+   adaptive, start 1: extra holding -€2,802.4, lost sales €3,023.0; lost units 24,177 against 21,154
+   adaptive, start 1.5: €43,445.4 against €43,405.6: +0.1%, by product -2.2% to +2.9%, by store -3.9% to +2.9%
+   adaptive, start 1.5: extra holding -€2,921.2, lost sales €2,961.0; lost units 23,987 against 21,026
+   adaptive, start 2: €42,845.8 against €42,754.6: +0.2%, by product -1.8% to +2.3%, by store -2.7% to +2.0%
+   adaptive, start 2: extra holding -€2,073.8, lost sales €2,165.0; lost units 22,994 against 20,829
+   YARDSTICK, each at its cheapest fixed level of the tuning period: €43,451.4 against €42,302.4: +2.7%, by product +0.6% to +5.3%, by store +1.3% to +6.3%
+   YARDSTICK, each at its cheapest fixed level of the tuning period: extra holding €4,702.0, lost sales -€3,553.0; lost units 17,921 against 21,474
+
+8. NOT JUDGED, added after the first run: the 6 rows that sell most
+   these rows make up 22.6% of the units that the forecasts were to hit
+   forecast error with YARDSTICK all-sales, count-trees against trees:
+   these rows: 36.6% against 29.6%
+   the smaller 90%: 55.0% against 55.1%
+   all rows: 42.5% against 41.3%
+   what the pair of part 1 costs more, and where:
+   share, start 1: -€1,948.4 in all, €1,233.0 on these rows and -€3,181.4 on the others
+   share, start 1.5: -€2,959.6 in all, -€98.2 on these rows and -€2,861.4 on the others
+   share, start 2: -€4,760.8 in all, -€773.6 on these rows and -€3,987.2 on the others
+   replay, start 1: €3,137.2 in all, €3,153.0 on these rows and -€15.8 on the others
+   replay, start 1.5: €2,961.0 in all, €2,436.6 on these rows and €524.4 on the others
+   replay, start 2: €1,626.2 in all, €2,182.4 on these rows and -€556.2 on the others
+   adaptive, start 1: €1,675.6 in all, €1,915.8 on these rows and -€240.2 on the others
+   adaptive, start 1.5: €1,200.0 in all, €1,513.2 on these rows and -€313.2 on the others
+   adaptive, start 2: €1,208.2 in all, €1,145.0 on these rows and €63.2 on the others
+   YARDSTICK, each at its cheapest fixed level of the tuning period: €2,775.2 in all, €460.8 on these rows and €2,314.4 on the others
+   share, start 1, without these rows: €35,403.8 against €38,585.2: -8.2%, by product -12.8% to -3.0%, by store -9.8% to -4.2%
+   share, start 1.5, without these rows: €34,992.6 against €37,854.0: -7.6%, by product -12.5% to -1.6%, by store -9.3% to -2.3%
+   share, start 2, without these rows: €34,869.0 against €38,856.2: -10.3%, by product -14.4% to -5.5%, by store -11.4% to -7.5%

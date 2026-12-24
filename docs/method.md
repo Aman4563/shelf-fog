@@ -149,8 +149,9 @@ to learn from it:
 The trees have fixed seeds and use at most 2 threads. They give the same result on every run on one machine.
 **They can differ between kinds of machines**, because sums may be rounded in another way there. In
 the small made-up shop of the tests, a Mac with Apple's processor and Linux on x86-64 agree. That
-doesn't show that they agree on the real sales. There, the costs of the older trees came out the same on
-such a Mac and on Linux on ARM, to the last printed digit. The count trees ran on ARM only.
+doesn't show that they agree on the real sales. There, 299 of 300 costs of the older planners came out
+the same on such a Mac and on Linux on ARM, and one of the older trees' differed by €3.80. The count
+trees ran on ARM only.
 
 **Tuners.** All three see only the shop's own log:
 
