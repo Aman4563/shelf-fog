@@ -7,7 +7,8 @@ from support.build import DAY, MONDAY, WEEK, demand, open_log, units
 from support.planners import SETTINGS
 
 from shelffog import roster
-from shelffog.level import STARTS
+from shelffog.forecast import CensoredTrees, CountTrees
+from shelffog.level import STARTS, STEP
 from shelffog.planner import LevelPlanner
 from shelffog.roster import YARDSTICK, Entry, check_label, entries, name_of
 from shelffog.rules import VN2, Stock
@@ -18,9 +19,28 @@ ALL = dict(entries(SETTINGS))
 
 
 def test_every_combination_is_an_entry() -> None:
-    # 3 forecasters, 4 views, and 2 visible tuners from 3 starting levels, or 37 fixed levels.
-    assert len(ALL) == 3 * 4 * (2 * 3 + 37)
+    # 4 forecasters, 4 views each, and 3 visible tuners from 3 starting levels, or 37 fixed levels.
+    assert len(ALL) == 4 * 4 * (3 * 3 + 37)
     assert {entry.every for entry in ALL.values()} == {WEEK}
+
+
+def test_only_the_count_trees_can_read_the_marks() -> None:
+    """To the others, "censored" would be "none" under another name."""
+    able = {name.removeprefix(YARDSTICK).split("/")[0] for name in ALL if "/censored/" in name}
+    assert able == {"count-trees"}
+    for view, kind in (("censored", CensoredTrees), ("floor", CountTrees), ("none", CountTrees)):
+        planner = ALL[f"count-trees/{view}/share/from-1.0"].make(VN2)
+        assert isinstance(planner, LevelPlanner)
+        assert type(planner.forecaster) is kind and planner.view == view
+        assert planner.forecaster.spread == SETTINGS.spread
+        assert planner.forecaster.settings == SETTINGS.trees
+
+
+def test_the_replay_tuner_needs_a_number_where_a_shelf_emptied() -> None:
+    """An "at least" is none. There the forecast then in force stands in, as it does in "floor"."""
+    for view, replayed in (("none", "none"), ("floor", "floor"), ("censored", "floor")):
+        planner = ALL[f"count-trees/{view}/replay/from-1.0"].make(VN2)
+        assert planner.tuner.how == replayed  # type: ignore[attr-defined]
 
 
 def test_a_yardstick_is_named_so_and_nothing_else_is() -> None:
@@ -73,23 +93,34 @@ def test_each_replay_gets_a_fresh_planner() -> None:
 
 def test_the_cost_of_a_lost_sale_picks_the_target() -> None:
 
-    make = ALL["average/none/share/from-1.0"].make
-    for lost, target in SETTINGS.targets["average"].items():
-        planner = make(replace(VN2, lost=lost))
-        assert planner.tuner.target == target  # type: ignore[attr-defined]
-    with pytest.raises(ValueError, match="lost sale at 7"):
-        make(replace(VN2, lost=7))
+    for tuner in ("share", "adaptive"):
+        make = ALL[f"average/none/{tuner}/from-1.0"].make
+        for lost, target in SETTINGS.targets["average"].items():
+            planner = make(replace(VN2, lost=lost))
+            assert planner.tuner.target == target  # type: ignore[attr-defined]
+        with pytest.raises(ValueError, match="lost sale at 7"):
+            make(replace(VN2, lost=7))
+    assert planner.tuner.step == STEP  # type: ignore[attr-defined]
 
 
 def test_a_missing_setting_leaves_the_planner_out() -> None:
     assert dict(entries(Settings())) == {}
     names = set(entries_of(Settings(window=13)))
     assert all("average/" in name for name in names)
-    assert not any("/share" in name for name in names)
+    assert not any("/share" in name or "/adaptive" in name for name in names)
     # A target belongs to one cost of a lost sale, and the planner runs at no other.
     some = Settings(window=13, targets={"average": {10: 0.1, 4: 0.1}})
-    found = {name: entry.lost for name, entry in entries(some) if "/share" in name}
-    assert len(found) == 4 * 3 and set(found.values()) == {(10, 4)}
+    for tuner in ("share", "adaptive"):
+        found = {name: entry.lost for name, entry in entries(some) if f"/{tuner}" in name}
+        assert len(found) == 4 * 3 and set(found.values()) == {(10, 4)}
+
+
+def test_the_count_trees_need_the_settings_of_the_trees_and_a_spread() -> None:
+    assert not entries_of(Settings(spread=0.5))
+    both = Settings(trees=SETTINGS.trees, spread=0.5)
+    for some in (Settings(trees=SETTINGS.trees), both):
+        found = {name.removeprefix(YARDSTICK).split("/")[0] for name in entries_of(some)}
+        assert found == ({"trees", "count-trees"} if some is both else {"trees"})
 
 
 def test_a_planner_without_a_target_for_this_cost_is_refused(
@@ -123,10 +154,10 @@ def test_settings_are_read_from_the_file(tmp_path: Path) -> None:
         "l2": 0.0,
     }
     path = tmp_path / "settings.json"
-    chosen = {"window": 26, "trees": trees, "targets": {"average": {"10": 0.05}}}
+    chosen = {"window": 26, "trees": trees, "spread": 0.8, "targets": {"average": {"10": 0.05}}}
     path.write_text(json.dumps(chosen))
     found = read_settings(path)
-    assert found.window == 26 and found.alpha is None
+    assert found.window == 26 and found.alpha is None and found.spread == 0.8
     assert found.trees is not None and found.trees.leaves == 7
     assert found.targets == {"average": {10: 0.05}}
     path.write_text(json.dumps({"windows": 3}))

@@ -1,4 +1,6 @@
-from dataclasses import replace
+import json
+import math
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 
@@ -9,10 +11,20 @@ from support.studies import SHORT, made_up, use_test_settings
 from eval import tune
 from eval.arms import read_truth
 from eval.periods import TUNE
-from eval.tune import Cheapest, candidates, cheapest, cost_at, learn, sweep, tree_trials
-from shelffog.forecast import MovingAverage
+from eval.tune import (
+    SPREADS,
+    Cheapest,
+    candidates,
+    cheapest,
+    choose_spread,
+    cost_at,
+    learn,
+    sweep,
+    tree_trials,
+)
+from shelffog.forecast import CountTrees, MovingAverage
 from shelffog.level import LEVELS
-from shelffog.roster import VIEWS
+from shelffog.roster import FORECASTERS, VIEWS, views_of
 from shelffog.settings import LOST, read_settings
 
 
@@ -34,6 +46,7 @@ def test_the_same_orders_at_another_cost_of_a_lost_sale() -> None:
 
 def results_with_the_best_at(best: dict[str, float]) -> Any:
     """Made-up results: the cost grows with the distance from the best level of each view."""
+    best = {"censored": 1.0} | best
 
     def results(name: str) -> dict[str, Any]:
         view, level = name.split("/")[1], float(name.partition("@")[2])
@@ -53,7 +66,9 @@ def test_the_target_is_the_share_at_the_cheapest_level_with_all_sales_shown() ->
     targets, levels, edges = learn(results_with_the_best_at(best))
     assert not edges
     assert targets["trees"] == {"10": 0.4, "4": 0.4, "2": 0.4}
-    assert levels["tsb"] == {view: {str(lost): best[view] for lost in LOST} for view in VIEWS}
+    assert levels["tsb"] == {view: {str(lost): best[view] for lost in LOST} for view in best}
+    assert set(targets) == set(levels) == set(FORECASTERS)
+    assert set(levels["count-trees"]) == {"none", "floor", "censored", "all-sales"}
 
 
 def test_a_level_at_the_edge_teaches_nothing() -> None:
@@ -65,7 +80,7 @@ def test_a_level_at_the_edge_teaches_nothing() -> None:
         == levels["average"]["all-sales"]
         == dict.fromkeys(("10", "4", "2"))
     )
-    assert len(edges) == 3 * 2 * 3
+    assert len(edges) == 4 * 2 * 3
     assert "average/none, lost sale at 10" in edges
 
 
@@ -87,7 +102,7 @@ def test_an_edge_at_one_cost_leaves_the_targets_of_the_others() -> None:
         }
 
     targets, levels, edges = learn(results)
-    assert targets == {name: {"4": 0.2, "2": 0.4} for name in ("average", "trees")}
+    assert targets == {name: {"4": 0.2, "2": 0.4} for name in ("average", "trees", "count-trees")}
     assert levels["average"]["none"] == {"10": None, "4": 4.0, "2": 2.0}
     assert "average/all-sales, lost sale at 10" in edges
 
@@ -106,7 +121,7 @@ def test_nothing_to_judge_gives_no_target() -> None:
 
 def test_the_sweep_runs_every_level_on_the_tuning_period() -> None:
     runs = sweep()
-    assert len(runs) == 3 * 4 * len(LEVELS)
+    assert len(runs) == 4 * 4 * len(LEVELS)
     assert {run.span for _, run in runs} == {TUNE}
     assert all(run.planner.startswith("YARDSTICK ") for _, run in runs)
     assert all(key.startswith("YARDSTICK.") for key, _ in runs)
@@ -210,7 +225,7 @@ def test_the_levels_are_learned_and_written_down(
     study = made_up(size=9)
     assert tune.levels_step(lambda name: study, tmp_path, settings=settings, truth=truth) == 0
     levels = read_truth(truth)
-    assert set(levels["average"]) == set(VIEWS)
+    assert set(levels["average"]) == set(views_of("average"))
     found = read_settings(settings)
     assert found.window == 9
     assert set(found.targets["average"]) == set(LOST)
@@ -225,3 +240,107 @@ def test_levels_need_the_forecasts_first(
     monkeypatch.setattr(tune, "ROSTER", {})
     assert tune.levels_step(lambda name: made_up(), tmp_path) == 1
     assert "'forecasts'" in capsys.readouterr().out
+
+
+# The spread of the count trees.
+
+
+def wide(spread: float, size: int = 60) -> Any:
+    """Made-up sales with a known spread around steady means."""
+    study = made_up(size=size)
+    rng = np.random.default_rng(9)
+    mean = np.linspace(2, 9, size)[:, None]
+    sold = rng.negative_binomial(1 / spread, 1 / (1 + spread * mean), study.sold.shape)
+    return replace(study, sold=np.where(study.not_observed, 0, sold))
+
+
+@pytest.mark.parametrize("spread", [0.3, 1.0])
+def test_the_spread_that_fits_best_is_found(tmp_path: Path, spread: float) -> None:
+    """The one that gives the coming weeks the best chance, each week by itself."""
+    trees = tree_trials()[0]
+    found = choose_spread(wide(spread), SHORT, tmp_path, trees, minutes=None)
+    assert found is not None and SPREADS.index(found) - SPREADS.index(spread) in (-1, 0, 1)
+
+
+def test_the_loss_of_a_spread_counts_only_weeks_with_a_record(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """By a plain loop over the weeks that follow each morning."""
+    study, seen = wide(0.5, size=20), []
+
+    class Flat(CountTrees):
+        def fit(self, history, t):  # type: ignore[no-untyped-def]
+            seen.append(t)
+
+        def total(self, history, t, periods):  # type: ignore[no-untyped-def]
+            return np.full(20, 12.0)
+
+    monkeypatch.setattr(tune, "CountTrees", Flat)
+    found = tune.loss_of_spread(study, SHORT, tree_trials()[0], 0.5)
+    losses = []
+    for t in range(16, 24):
+        for row in range(20):
+            weeks = range(t, t + 3)
+            sold_before = study.sold[row, :t].any()
+            if sold_before and not study.not_observed[row, weeks].any():
+                for week in weeks:
+                    size, units = 2.0, int(study.sold[row, week])
+                    chance = math.comb(units + 1, units) * (1 / 3) ** size * (2 / 3) ** units
+                    losses.append(-math.log(chance))
+    assert found == pytest.approx(np.mean(losses))
+    assert seen == [16]
+
+
+def test_a_best_spread_at_the_end_of_the_list_is_refused(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """A still better one may lie beyond."""
+    monkeypatch.setattr(tune, "loss_of_spread", lambda study, span, trees, spread: spread)
+    with pytest.raises(tune.StudyError, match="end of the list"):
+        choose_spread(made_up(), SHORT, tmp_path, tree_trials()[0], minutes=None)
+
+
+def test_the_search_for_a_spread_can_stop_and_go_on(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    tried: list[float] = []
+
+    def loss(study: Any, span: Any, trees: Any, spread: float) -> float:
+        tried.append(spread)
+        return abs(spread - 0.4)
+
+    monkeypatch.setattr(tune, "loss_of_spread", loss)
+    study, trees = made_up(), tree_trials()[0]
+    assert choose_spread(study, SHORT, tmp_path, trees, minutes=0) is None
+    assert choose_spread(study, SHORT, tmp_path, trees, minutes=None) == 0.4
+    assert tried == list(SPREADS)
+    assert choose_spread(study, SHORT, tmp_path, trees, minutes=0) == 0.4
+    # Other trees need another search.
+    choose_spread(study, SHORT, tmp_path, tree_trials()[1], minutes=None)
+    assert len(tried) == 2 * len(SPREADS)
+
+
+def test_the_spread_is_chosen_without_a_look_past_the_tuning_period() -> None:
+    study, trees = wide(0.5, size=30), tree_trials()[0]
+    later = replace(study, sold=study.sold.copy())
+    later.sold[:, SHORT.periods :] = 999
+    assert study.sold.shape[1] > SHORT.periods
+    one, two = (tune.loss_of_spread(some, SHORT, trees, 0.5) for some in (study, later))
+    assert one == two
+
+
+def test_the_spread_joins_the_other_settings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "settings.json"
+    path.write_text('{"window": 9}')
+    assert tune.spread_step(made_up(), tmp_path, settings=path) == 1
+    assert "'forecasts'" in capsys.readouterr().out
+    chosen = {"window": 9, "trees": asdict(tree_trials()[0])}
+    path.write_text(json.dumps(chosen))
+    monkeypatch.setattr(tune, "loss_of_spread", lambda study, span, trees, spread: -spread % 1.6)
+    assert tune.spread_step(made_up(), tmp_path, minutes=0, settings=path) == 1
+    assert json.loads(path.read_text()) == chosen
+    assert tune.spread_step(made_up(), tmp_path, settings=path) == 0
+    assert json.loads(path.read_text()) == chosen | {"spread": 1.6}
+    assert read_settings(path).spread == 1.6

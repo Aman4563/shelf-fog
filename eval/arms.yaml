@@ -8,6 +8,23 @@ main:
   tuners: [share, replay, truth]
   lost: [10, 4, 2]
   starts: [1, 1.5, 2]
+# A level that adjusts itself every week, beside the other tuners.
+adjusts_itself:
+  studies: [vn2]
+  forecasters: [average, tsb, trees]
+  views: [none, drop, floor, all-sales]
+  tuners: [adaptive]
+  lost: [10]
+  starts: [1, 1.5, 2]
+# Trees that count single weeks. With "censored" their loss knows what an empty shelf means. With the
+# other views it doesn't, so that a change of the loss alone can be told apart from reading the marks.
+count_trees:
+  studies: [vn2]
+  forecasters: [count-trees]
+  views: [none, floor, censored, all-sales]
+  tuners: [share, replay, adaptive, truth]
+  lost: [10]
+  starts: [1, 1.5, 2]
 # The same weekly sales, with nothing wanted in weeks marked as out of stock. Not judged.
 flagged_weeks_as_zero:
   studies: [vn2-zeros]

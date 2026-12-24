@@ -176,17 +176,33 @@ def test_a_stamp_depends_on_the_settings_that_the_planner_uses(
     study = made_up()
     names = (
         "average/none/share/from-1.0",
+        "average/none/adaptive/from-1.0",
         "average/none/replay/from-1.0",
-        "tsb/none/replay/from-1.0",
+        "trees/none/replay/from-1.0",
+        "count-trees/none/replay/from-1.0",
     )
     before = [stamp(short_run(name), study) for name in names]
     targets = {"average": {10: 0.9, 4: 0.9, 2: 0.9}}
-    monkeypatch.setattr("eval.measure.read_settings", lambda: replace(SETTINGS, targets=targets))
-    after = [stamp(short_run(name), study) for name in names]
-    assert [one == two for one, two in zip(before, after, strict=True)] == [False, True, True]
-    monkeypatch.setattr("eval.measure.read_settings", lambda: replace(SETTINGS, window=20))
-    after = [stamp(short_run(name), study) for name in names]
-    assert [one == two for one, two in zip(before, after, strict=True)] == [False, False, True]
+    others = replace(SETTINGS.trees, rounds=13)
+    for changed, same in (
+        (replace(SETTINGS, targets=targets), [False, False, True, True, True]),
+        (replace(SETTINGS, window=20), [False, False, False, True, True]),
+        (replace(SETTINGS, spread=0.6), [True, True, True, True, False]),
+        (replace(SETTINGS, trees=others), [True, True, True, False, False]),
+    ):
+        monkeypatch.setattr("eval.measure.read_settings", lambda changed=changed: changed)
+        after = [stamp(short_run(name), study) for name in names]
+        assert [one == two for one, two in zip(before, after, strict=True)] == same
+
+
+def test_a_result_holds_the_level_of_each_scored_week() -> None:
+    study = made_up()
+    result = measure(short_run("average/none/adaptive/from-1.5"), study)
+    shop, log = study.open(SHORT, 10, all_sales_shown=False)
+    planner = replay_with_notes(shop, "average/none/adaptive/from-1.5", log).planner
+    assert isinstance(planner, LevelPlanner)
+    assert result["levels"] == planner.levels[16:] and len(result["levels"]) == 10
+    assert len(set(result["levels"])) > 5
 
 
 def test_the_fixed_level_is_what_a_truth_tuned_yardstick_runs() -> None:

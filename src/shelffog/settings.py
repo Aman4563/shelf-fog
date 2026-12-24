@@ -23,18 +23,20 @@ LOST = (10, 4, 2)  # costs of a lost sale
 class Settings:
     """None where nothing was chosen yet.
 
-    ``targets[forecaster][lost]`` is the share of empty shelves that the share tuner aims at.
+    ``spread`` is that of one week's demand, for the count trees. They take all else from ``trees``.
+    ``targets[forecaster][lost]`` is the share of empty shelves that two of the tuners aim at.
     """
 
     window: int | None = None
     alpha: float | None = None
     beta: float | None = None
     trees: TreeSettings | None = None
+    spread: float | None = None
     targets: Mapping[str, Mapping[int, float]] = field(default_factory=dict)
 
     @classmethod
     def parse(cls, found: Mapping[str, Any]) -> "Settings":
-        unknown = set(found) - {"window", "alpha", "beta", "trees", "targets"}
+        unknown = set(found) - {"window", "alpha", "beta", "trees", "spread", "targets"}
         if unknown:
             raise ValueError(f"unknown settings: {', '.join(sorted(unknown))}")
         trees = found.get("trees")
@@ -43,6 +45,7 @@ class Settings:
             alpha=found.get("alpha"),
             beta=found.get("beta"),
             trees=None if trees is None else TreeSettings(**trees),
+            spread=found.get("spread"),
             targets={
                 name: {int(lost): float(share) for lost, share in shares.items()}
                 for name, shares in found.get("targets", {}).items()

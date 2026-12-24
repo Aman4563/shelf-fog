@@ -21,7 +21,7 @@ from shelffog.level import LEVELS, WEEKLY
 from shelffog.log import ShopLog
 from shelffog.planner import LevelPlanner
 from shelffog.registry import Registry, Version, fingerprint, write_whole
-from shelffog.roster import ROSTER
+from shelffog.roster import AIMING, ROSTER
 from shelffog.settings import read_settings
 from shelffog.shop import Ledger, replay_with_notes
 
@@ -81,9 +81,14 @@ def settings_of(run: Run) -> dict[str, Any]:
     """The settings that this planner uses, so that choosing others leaves its results valid."""
     found = asdict(read_settings())
     forecaster, _, tuner = run.planner.rpartition(" ")[2].split("/")[:3]
-    used = {"average": ["window"], "tsb": ["alpha", "beta"], "trees": ["trees"]}[forecaster]
+    used = {
+        "average": ["window"],
+        "tsb": ["alpha", "beta"],
+        "trees": ["trees"],
+        "count-trees": ["trees", "spread"],
+    }[forecaster]
     settings = {name: found[name] for name in used}
-    if tuner == "share":
+    if tuner in AIMING:
         settings["target"] = found["targets"].get(forecaster, {}).get(run.lost)
     return settings
 
@@ -196,6 +201,7 @@ def measure(run: Run, study: Study, registry: Registry | None = None) -> dict[st
         "emptied": counts.emptied.tolist(),
         "judged": counts.judged.tolist(),
         "periods": len(levels),
+        "levels": levels,
         "periods_at_lowest_level": levels.count(LEVELS[0]),
         "periods_at_highest_level": levels.count(LEVELS[-1]),
     }

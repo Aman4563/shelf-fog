@@ -133,8 +133,13 @@ def test_the_grid_refuses_code_that_is_in_no_commit(
 
 def test_the_cells() -> None:
     cells = read_cells()
-    main = [cell for cell in cells if cell.study == "vn2"]
-    assert len(main) == 3 * 4 * 3 * (2 * 3 + 1)
+    weekly = [cell for cell in cells if cell.study == "vn2"]
+    counting = [cell for cell in weekly if cell.forecaster == "count-trees"]
+    adaptive = [cell for cell in weekly if cell.tuner == "adaptive"]
+    # What came later runs at one cost of a lost sale, the rest at three.
+    assert len(counting) == 4 * (3 * 3 + 1) and len(adaptive) == (3 + 1) * 4 * 3
+    assert {cell.lost for cell in (*counting, *adaptive)} == {10}
+    assert len(set(weekly) - {*counting, *adaptive}) == 3 * 4 * 3 * (2 * 3 + 1)
     zeros = [cell for cell in cells if cell.study == "vn2-zeros"]
     assert len(zeros) == 2 * 4 * 2 * 3
     # What the verdict reads is all there.
@@ -191,6 +196,7 @@ def test_a_cell_without_settings_is_refused_and_named(monkeypatch: pytest.Monkey
         ("tuners: [share]", "tuner: [share]"),
         ("[vn2]", "[lt]"),
         ("starts: [2]", "starts: [2.1]"),
+        ("views: [none]", "views: [censored]"),
     ],
 )
 def test_a_typo_in_the_list_is_refused(tmp_path: Path, change: tuple[str, str]) -> None:
@@ -200,5 +206,5 @@ def test_a_typo_in_the_list_is_refused(tmp_path: Path, change: tuple[str, str]) 
     path.write_text(text)
     assert read_cells(path) == [Cell("vn2", "tsb", "none", "share", 10, 2)]
     path.write_text(text.replace(*change))
-    with pytest.raises(ValueError, match=r"choice|expected"):
+    with pytest.raises(ValueError, match=r"choice|expected|can't take"):
         read_cells(path)
