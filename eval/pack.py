@@ -1,7 +1,7 @@
 """Let the results of a heavy run out, or refuse.
 
-Usage: uv run python eval/pack.py tune|grid FOLDER    copy what may be published into FOLDER
-       uv run python eval/pack.py check FOLDER        after a download: all there and unchanged?
+Usage: uv run python eval/pack.py rounds|tune|grid FOLDER    copy what may be published into it
+       uv run python eval/pack.py check FOLDER    after a download: all there and unchanged?
 
 Heavy runs use machines that GitHub lends for free. Anyone can read their logs and download what
 they keep, and they keep only what this script lets out. It is a second lock beside the one in
@@ -42,10 +42,11 @@ OPEN = {
 # The span and the scored weeks that belong to each step. Written out here as well, so that a slip
 # in periods.py opens nothing.
 SCORED = {
+    "rounds": ("tune", "2021-10-18", "2022-04-11"),
     "tune": ("tune", "2021-10-18", "2022-04-11"),
     "grid": ("validate", "2022-04-18", "2023-04-10"),
 }
-RESULTS = {"tune": CACHE / "tune", "grid": CACHE / "grid"}
+RESULTS = {"rounds": CACHE / "tune", "tune": CACHE / "tune", "grid": CACHE / "grid"}
 TOTALS = ("cost", "lost_units", "emptied", "judged")
 LOCKS = ("uv.lock", "data.lock")
 MANIFEST = "manifest.json"
@@ -90,12 +91,29 @@ def grid_files(folder: Path) -> dict[str, str]:
     return files
 
 
+def trials(folder: Path, step: str) -> list[tuple[dict[str, Any], float]]:
+    """Each setting that was tried, with its error."""
+    found = [let_out(path, step)[1] for path in sorted((folder / "forecasts").glob("*.json"))]
+    return [(one["tried"], one["error"]) for one in found]
+
+
+def rounds_files(folder: Path, settings: Path = FILE) -> dict[str, str]:
+    """The number of rounds that was chosen, and the errors that it was chosen by."""
+    found = {what["rounds"]: error for what, error in trials(folder, "rounds") if "rounds" in what}
+    return {
+        "settings.json": settings.read_text(encoding="utf-8"),
+        "rounds.json": json.dumps(dict(sorted(found.items())), indent=1) + "\n",
+    }
+
+
 def tune_files(folder: Path, settings: Path = FILE, truth: Path = TRUTH) -> dict[str, str]:
     """What was chosen, and the totals that it was chosen by."""
-    trials = [let_out(path, "tune")[1] for path in sorted((folder / "forecasts").glob("*.json"))]
     runs = [let_out(path, "tune")[1] for path in sorted((folder / "levels").glob("*.json"))]
-    tried = [(one["tried"], one["error"]) for one in trials]
-    spreads = {str(what["spread"]): error for what, error in tried if "spread" in what}
+    spreads = {
+        str(what["spread"]): error
+        for what, error in trials(folder, "tune")
+        if "spread" in what and "rounds" not in what
+    }
     levels = {run["planner"]: {name: sum(run[name]) for name in TOTALS} for run in runs}
     return {
         "settings.json": settings.read_text(encoding="utf-8"),
@@ -147,12 +165,12 @@ def check(folder: Path) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Let results out of a heavy run, or check them.")
-    parser.add_argument("what", choices=["tune", "grid", "check"])
+    parser.add_argument("what", choices=["rounds", "tune", "grid", "check"])
     parser.add_argument("folder", type=Path)
     asked = parser.parse_args()
     try:
         if asked.what != "check":
-            files = tune_files if asked.what == "tune" else grid_files
+            files = {"rounds": rounds_files, "tune": tune_files, "grid": grid_files}[asked.what]
             put(asked.folder, asked.what, files(RESULTS[asked.what]))
         manifest = check(asked.folder)
     except (Refused, OSError, ValueError) as error:

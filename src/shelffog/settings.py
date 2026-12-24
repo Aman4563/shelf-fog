@@ -9,7 +9,7 @@ only. A real shop couldn't learn it that way, because it doesn't know its lost s
 
 import json
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -23,20 +23,30 @@ LOST = (10, 4, 2)  # costs of a lost sale
 class Settings:
     """None where nothing was chosen yet.
 
-    ``spread`` is that of one week's demand, for the count trees. They take all else from ``trees``.
-    ``targets[forecaster][lost]`` is the share of empty shelves that two of the tuners aim at.
+    ``count_rounds`` and ``spread``, that of one week's demand, belong to the count trees. They take
+    all else from ``trees``. ``targets[forecaster][lost]`` is the share of empty shelves that two of
+    the tuners aim at.
     """
 
     window: int | None = None
     alpha: float | None = None
     beta: float | None = None
     trees: TreeSettings | None = None
+    count_rounds: int | None = None
     spread: float | None = None
     targets: Mapping[str, Mapping[int, float]] = field(default_factory=dict)
 
+    @property
+    def count_trees(self) -> TreeSettings | None:
+        """How the count trees grow: as the trees do, but with their own number of rounds."""
+        if self.trees is None or self.count_rounds is None:
+            return None
+        return replace(self.trees, rounds=self.count_rounds)
+
     @classmethod
     def parse(cls, found: Mapping[str, Any]) -> "Settings":
-        unknown = set(found) - {"window", "alpha", "beta", "trees", "spread", "targets"}
+        known = {"window", "alpha", "beta", "trees", "count_rounds", "spread", "targets"}
+        unknown = set(found) - known
         if unknown:
             raise ValueError(f"unknown settings: {', '.join(sorted(unknown))}")
         trees = found.get("trees")
@@ -45,6 +55,7 @@ class Settings:
             alpha=found.get("alpha"),
             beta=found.get("beta"),
             trees=None if trees is None else TreeSettings(**trees),
+            count_rounds=found.get("count_rounds"),
             spread=found.get("spread"),
             targets={
                 name: {int(lost): float(share) for lost, share in shares.items()}

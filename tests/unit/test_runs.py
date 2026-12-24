@@ -87,6 +87,7 @@ def test_a_run_on_the_closed_days_of_the_fresh_food_sales_is_refused(tmp_path: P
 
 WORKFLOW: dict[Any, Any] = yaml.safe_load((ROOT / ".github/workflows/runs.yml").read_text())
 (JOB,) = WORKFLOW["jobs"].values()
+STARTS = "startsWith(github.ref_name, 'runs/{}-')"
 COMMANDS = [
     line.strip()
     for step in JOB["steps"]
@@ -95,9 +96,16 @@ COMMANDS = [
 ]
 
 
-def test_it_starts_from_two_kinds_of_branches_only() -> None:
+def test_it_starts_from_three_kinds_of_branches_only() -> None:
     # YAML reads the word "on" as true.
-    assert WORKFLOW[True] == {"push": {"branches": ["runs/tune-*", "runs/grid-*"]}}
+    kinds = ["runs/rounds-*", "runs/tune-*", "runs/grid-*"]
+    assert WORKFLOW[True] == {"push": {"branches": kinds}}
+    # Each kind has its own step, and packs what belongs to it.
+    for kind in ("rounds", "tune", "grid"):
+        (step,) = [one for one in JOB["steps"] if one.get("if") == STARTS.format(kind)]
+        assert (
+            step["run"].splitlines()[-1] == f'uv run python eval/pack.py {kind} "$RUNNER_TEMP/out"'
+        )
     assert WORKFLOW["permissions"] == {"contents": "read"}
     assert WORKFLOW["concurrency"] == {"group": "runs", "cancel-in-progress": False}
 
@@ -113,10 +121,10 @@ def test_it_runs_these_commands_and_no_others() -> None:
         r"uv run shelffog fetch vn2",
         r"uv run python scripts/check_wall\.py",
         r"uv run pytest -q( tests/\S+\.py)+",
-        r"uv run python eval/tune\.py (time|spread|levels)",
+        r"uv run python eval/tune\.py (time|rounds|spread|levels)",
         r"uv run python eval/grid\.py",
         r"echo \$PARTS \| xargs -n 1 -P 3 uv run python eval/(tune\.py levels|grid\.py) --only",
-        r'uv run python eval/pack\.py (tune|grid) "\$RUNNER_TEMP/out"',
+        r'uv run python eval/pack\.py (rounds|tune|grid) "\$RUNNER_TEMP/out"',
     ]
     strange = [line for line in COMMANDS if not any(re.fullmatch(one, line) for one in known)]
     assert strange == []

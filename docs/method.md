@@ -142,9 +142,9 @@ to learn from it:
 - Boosted trees (LightGBM with a Tweedie loss): one model for all rows, learned anew every 13 weeks,
   each time from the planner's own log. With fewer than 50 examples it falls back on the moving
   average. Whether a shelf emptied is not among its inputs.
-- Count trees: the same trees with a loss for whole units. With the view `censored`, that loss knows
-  that an empty shelf means "at least". [The page about this loss](censored-loss.md) says how they are
-  judged.
+- Count trees: the same trees with a loss for whole units and their own number of rounds. With the view
+  `censored`, that loss knows that an empty shelf means "at least".
+  [The page about this loss](censored-loss.md) says how they are judged.
 
 The trees have fixed seeds and use at most 2 threads. They give the same result on every run on one machine.
 **They can differ between kinds of machines**, because sums may be rounded in another way there. In
@@ -191,10 +191,10 @@ involved, so every view gets the same ones. The target of `share` is learned wit
 too. **Both favour the yardstick that is shown all sales**, so part of the damage may come from there.
 
 **Heavy runs** use the free machines that GitHub lends to public projects, one machine for all that is
-compared. A push to a branch `runs/tune-*` or `runs/grid-*` starts one. Anyone can read its log and
-download its files, so there is a second lock. A result is kept only if it was made from the sales up
-to the week of 10 April 2023, which `eval/pack.py` knows by their hash. The tests ask for the closed
-year, and for the closed days of the fresh-food sales, and check that both are refused.
+compared. A push to a branch `runs/rounds-*`, `runs/tune-*` or `runs/grid-*` starts one. Anyone can read
+its log and download its files, so there is a second lock. A result is kept only if it was made from the
+sales up to the week of 10 April 2023, which `eval/pack.py` knows by their hash. The tests ask for the
+closed year, and for the closed days of the fresh-food sales, and check that both are refused.
 
 The grid in `eval/arms.yaml` is run cell by cell. A
 finished cell is reused only if the sales, the code, its settings, the libraries, the kind of machine

@@ -12,17 +12,19 @@ from eval import tune
 from eval.arms import read_cells, read_truth
 from eval.periods import TUNE
 from eval.tune import (
+    ROUNDS,
     SPREADS,
     Cheapest,
     candidates,
     cheapest,
+    choose_rounds,
     choose_spread,
     cost_at,
     learn,
     sweep,
     tree_trials,
 )
-from shelffog.forecast import CountTrees, MovingAverage
+from shelffog.forecast import CountTrees, MovingAverage, Trees
 from shelffog.level import LEVELS
 from shelffog.roster import FORECASTERS, VIEWS, views_of
 from shelffog.settings import LOST, read_settings
@@ -363,10 +365,136 @@ def test_the_spread_joins_the_other_settings(
     assert read_settings(path).spread == 1.6
 
 
+def test_the_spread_is_chosen_with_the_rounds_of_the_count_trees(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """With those of the older trees only as long as they have none of their own."""
+    path, seen, trees = tmp_path / "settings.json", [], tree_trials()[0]
+
+    def loss(study: Any, span: Any, used: Any, spread: float) -> float:
+        seen.append(used)
+        return abs(spread - 0.4)
+
+    monkeypatch.setattr(tune, "loss_of_spread", loss)
+    for part, rounds in (({}, trees.rounds), ({"count_rounds": 7}, 7)):
+        path.write_text(json.dumps({"trees": asdict(trees)} | part))
+        assert tune.spread_step(made_up(), tmp_path, settings=path) == 0
+        assert set(seen) == {replace(trees, rounds=rounds)}
+        seen.clear()
+
+
+# The rounds of the count trees.
+
+
+def rounds_with(errors: dict[int, float], monkeypatch: pytest.MonkeyPatch) -> list[int]:
+    """Give each number of rounds an error, and note which ones are tried."""
+    tried: list[int] = []
+
+    def score_of(study: Any, span: Any) -> Any:
+        return lambda candidate: tried.append(candidate["rounds"]) or errors[candidate["rounds"]]
+
+    monkeypatch.setattr(tune, "score_of", score_of)
+    return tried
+
+
+def test_the_numbers_of_rounds_that_are_tried() -> None:
+    assert ROUNDS == (100, 150, 200, 300, 450, 700)
+
+
+def kept(folder: Path) -> list[dict[str, Any]]:
+    return [json.loads(path.read_text()) for path in (folder / "forecasts").iterdir()]
+
+
+def test_the_rounds_are_scored_as_the_settings_of_the_older_trees_were(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """By the error of the forecasts. The count trees that are tried differ in their rounds only."""
+    study, trees = made_up(size=30), tree_trials()[0]
+    mornings = tune.mornings(study, SHORT, 3)
+
+    def by_hand(make: Any) -> float:
+        return tune.error_of(make, mornings, 13, 3)
+
+    older = by_hand(lambda: Trees(trees, 3))
+    assert tune.score_of(study, SHORT)({"trees": asdict(trees)}) == older
+    few, many = (
+        by_hand(lambda rounds=rounds: CountTrees(replace(trees, rounds=rounds), 0.5, 3))
+        for rounds in (3, 40)
+    )
+    assert many < few
+    # The last one is refused if it is the best, so it is one that can't be.
+    monkeypatch.setattr(tune, "ROUNDS", (3, 40, 1))
+    assert choose_rounds(study, SHORT, tmp_path, trees, 0.5, minutes=None) == 40
+    errors = {one["tried"]["rounds"]: one["error"] for one in kept(tmp_path)}
+    assert (errors[3], errors[40]) == (few, many)
+
+
+def test_one_function_scores_them_all(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    study, trees = made_up(), tree_trials()[0]
+    monkeypatch.setattr(tune, "score_of", lambda study, span: lambda candidate: 42.0)
+    # Between equals, the lowest number of rounds.
+    assert choose_rounds(study, SHORT, tmp_path / "a", trees, 0.5, minutes=None) == ROUNDS[0]
+    tune.choose_forecasts(study, SHORT, tmp_path / "b", [{"trees": asdict(trees)}], minutes=None)
+    for folder, count in (("a", len(ROUNDS)), ("b", 1)):
+        assert [one["error"] for one in kept(tmp_path / folder)] == [42.0] * count
+
+
+@pytest.mark.parametrize("best", ROUNDS[:-1])
+def test_the_rounds_with_the_lowest_error_are_taken(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, best: int
+) -> None:
+    """100 may win: that is what the first run had."""
+    errors = {rounds: 1.0 + abs(rounds - best) for rounds in ROUNDS}
+    tried = rounds_with(errors, monkeypatch)
+    study, trees = made_up(), tree_trials()[0]
+    assert choose_rounds(study, SHORT, tmp_path, trees, 0.5, minutes=0) is None
+    assert choose_rounds(study, SHORT, tmp_path, trees, 0.5, minutes=None) == best
+    assert tried == list(ROUNDS)
+    # All is on file now. Another spread needs another search.
+    assert choose_rounds(study, SHORT, tmp_path, trees, 0.5, minutes=0) == best
+    assert choose_rounds(study, SHORT, tmp_path, trees, 0.6, minutes=0) is None
+
+
+def test_the_highest_number_of_rounds_stops_the_run(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """More might be better still. Then nothing is chosen, and the settings stay as they were."""
+    rounds_with({rounds: 1 / rounds for rounds in ROUNDS}, monkeypatch)
+    path = tmp_path / "settings.json"
+    chosen = {"trees": asdict(tree_trials()[0]), "count_rounds": 100, "spread": 0.65}
+    path.write_text(json.dumps(chosen))
+    with pytest.raises(tune.StudyError, match="700, is the highest"):
+        tune.rounds_step(made_up(), tmp_path, settings=path)
+    assert json.loads(path.read_text()) == chosen
+
+
+def test_the_rounds_join_the_other_settings(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = tmp_path / "settings.json"
+    trees = {"trees": asdict(tree_trials()[0])}
+    for some in ({"spread": 0.5}, trees):
+        path.write_text(json.dumps(some))
+        assert tune.rounds_step(made_up(), tmp_path, settings=path) == 1
+        assert "'spread'" in capsys.readouterr().out
+        assert json.loads(path.read_text()) == some
+    chosen = trees | {"spread": 0.5, "targets": {"average": {"10": 0.1}}}
+    path.write_text(json.dumps(chosen))
+    rounds_with({rounds: abs(rounds - 300) for rounds in ROUNDS}, monkeypatch)
+    assert tune.rounds_step(made_up(), tmp_path, minutes=0, settings=path) == 1
+    assert json.loads(path.read_text()) == chosen
+    capsys.readouterr()
+    assert tune.rounds_step(made_up(), tmp_path, settings=path) == 0
+    assert json.loads(path.read_text()) == chosen | {"count_rounds": 300}
+    # The log of a heavy run is open to everyone, and shows no choice.
+    assert "300" not in capsys.readouterr().out
+
+
 def test_the_time_is_estimated_for_both_kinds_of_trees(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(tune, "LARGEST", replace(tree_trials()[0], rounds=5))
+    monkeypatch.setattr(tune, "ROUNDS", (2, 4, 6, 8, 10, 12))
     parts = tune.estimate(made_up())
-    for name, tried, levels, cells in (("trees", 50, 148, 120), ("count-trees", 14, 148, 40)):
+    for name, tried, levels, cells in (("trees", 50, 148, 120), ("count-trees", 20, 148, 40)):
         for part in ("one fit", "one forecast", f"{tried} trials", f"{levels} fixed levels"):
             assert parts[f"{name}, {part}"] > 0
         assert parts[f"{name}, {cells} cells"] > 0

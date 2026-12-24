@@ -210,6 +210,7 @@ def test_a_stamp_depends_on_the_settings_that_the_planner_uses(
         (replace(SETTINGS, targets=targets), [False, False, True, True, True]),
         (replace(SETTINGS, window=20), [False, False, False, True, True]),
         (replace(SETTINGS, spread=0.6), [True, True, True, True, False]),
+        (replace(SETTINGS, count_rounds=13), [True, True, True, True, False]),
         (replace(SETTINGS, trees=others), [True, True, True, False, False]),
     ):
         monkeypatch.setattr("eval.measure.read_settings", lambda changed=changed: changed)

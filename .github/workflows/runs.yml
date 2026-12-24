@@ -1,12 +1,13 @@
 name: Runs
 
 # The heavy runs of the evaluation. Each one uses a single free machine, so everything that is
-# compared comes from the same one. A push to runs/tune-* chooses settings on the tuning year. A push
-# to runs/grid-* plays the validation year. Logs and files are open to everyone: the logs show what is
-# done and never what it costs, and only eval/pack.py fills the folder that is kept.
+# compared comes from the same one. A push to runs/rounds-* chooses on the tuning year how long the
+# count trees learn, and one to runs/tune-* the other settings. A push to runs/grid-* plays the
+# validation year. Logs and files are open to everyone: the logs show what is done and never what it
+# costs, and only eval/pack.py fills the folder that is kept.
 on:
   push:
-    branches: ["runs/tune-*", "runs/grid-*"]
+    branches: ["runs/rounds-*", "runs/tune-*", "runs/grid-*"]
 
 permissions:
   contents: read
@@ -40,6 +41,12 @@ jobs:
           uv run python scripts/check_wall.py
           uv run pytest -q tests/unit/test_periods.py tests/unit/test_studies.py tests/unit/test_lt.py
           uv run pytest -q tests/unit/test_pack.py tests/unit/test_runs.py tests/data/test_open_sales.py
+      - name: Choose the rounds of the count trees on the tuning year
+        if: startsWith(github.ref_name, 'runs/rounds-')
+        run: |
+          uv run python eval/tune.py time
+          uv run python eval/tune.py rounds
+          uv run python eval/pack.py rounds "$RUNNER_TEMP/out"
       - name: Choose the spread, then play every fixed level on the tuning year
         if: startsWith(github.ref_name, 'runs/tune-')
         run: |

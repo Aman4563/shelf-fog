@@ -7,7 +7,7 @@ from typing import Any
 import pytest
 
 from eval import pack
-from eval.pack import OPEN, SCORED, Refused, check, grid_files, put, tune_files
+from eval.pack import OPEN, SCORED, Refused, check, grid_files, put, rounds_files, tune_files
 
 CELL = {
     "stamp": "made-up",
@@ -41,7 +41,8 @@ def test_the_open_dates_are_written_out_here_too() -> None:
     """Not taken from periods.py: a slip there must not open this lock as well."""
     from eval.periods import TUNE, VALIDATE
 
-    for step, span in (("tune", TUNE), ("grid", VALIDATE)):
+    assert set(SCORED) == {"rounds", "tune", "grid"}
+    for step, span in (("rounds", TUNE), ("tune", TUNE), ("grid", VALIDATE)):
         assert SCORED[step] == (span.name, str(span.score_from), str(span.end))
     assert max(end for _, _, end in SCORED.values()) == "2023-04-10"
 
@@ -100,12 +101,32 @@ def test_nothing_to_publish_is_refused_too(tmp_path: Path) -> None:
         put(tmp_path / "out", "grid", grid_files(tmp_path))
 
 
-def chosen(folder: Path, run: dict[str, Any] = RUN) -> dict[str, str]:
-    trial = {name: RUN[name] for name in ("stamp", "study", "sales", "span")}
-    trial |= {"scored_from": RUN["scored_from"], "scored_to": RUN["scored_to"]}
+def trials(folder: Path, run: dict[str, Any] = RUN) -> None:
+    """Of the spread and of the rounds, which are tried at one spread."""
+    trial = {name: run[name] for name in ("stamp", "study", "sales", "span")}
+    trial |= {"scored_from": run["scored_from"], "scored_to": run["scored_to"]}
     for spread, error in ((0.5, 1.2), (1.0, 1.1)):
         found = trial | {"tried": {"spread": spread, "trees": {}}, "error": error}
         save(folder / "forecasts" / f"{spread}.json", found)
+    for rounds, error in ((300, 2.1), (150, 2.2)):
+        tried = {"rounds": rounds, "spread": 0.5, "trees": {}}
+        save(folder / "forecasts" / f"{rounds}.json", trial | {"tried": tried, "error": error})
+
+
+def test_the_step_for_the_rounds_publishes_them_and_the_scores_behind_them(tmp_path: Path) -> None:
+    trials(tmp_path)
+    settings = save(tmp_path / "settings.json", {"count_rounds": 300})
+    files = rounds_files(tmp_path, settings)
+    assert list(json.loads(files["rounds.json"]).items()) == [("150", 2.2), ("300", 2.1)]
+    assert json.loads(files["settings.json"]) == {"count_rounds": 300}
+    assert set(files) == {"rounds.json", "settings.json"}
+    trials(tmp_path, CELL)
+    with pytest.raises(Refused, match="2023-04-10"):
+        rounds_files(tmp_path, settings)
+
+
+def chosen(folder: Path, run: dict[str, Any] = RUN) -> dict[str, str]:
+    trials(folder)
     save(folder / "levels" / "a.json", run)
     settings = save(folder / "settings.json", {"window": 13, "spread": 1.0})
     truth = save(folder / "truth.json", {"average": {"none": {"10": 1.5}}})

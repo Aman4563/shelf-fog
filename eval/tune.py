@@ -2,6 +2,7 @@
 
 Usage: uv run python eval/tune.py time
        uv run python eval/tune.py forecasts [--minutes N]
+       uv run python eval/tune.py rounds [--minutes N]
        uv run python eval/tune.py spread [--minutes N]
        uv run python eval/tune.py levels [--minutes N] [--only TEXT]
 
@@ -11,8 +12,13 @@ Usage: uv run python eval/tune.py time
 judged by the error of their forecasts of recorded sales, with all sales shown and no shop involved.
 So every view of the empty shelf gets the same settings. They go into the package's settings.
 
-``spread`` chooses the one number that the count trees need beside the settings of the trees: how
-widely one week's demand spreads around its mean. It is the one that gives the weeks after each
+``rounds`` chooses how many rounds the count trees learn for, by the same error as ``forecasts``.
+Their loss climbs more slowly than that of the trees, whose other settings they share. It needs a
+spread, and takes the one in the settings, so the first time ``spread`` comes before it and after
+it. If the highest number of rounds is the best one, it is refused.
+
+``spread`` chooses the other number that belongs to the count trees: how widely one week's demand
+spreads around its mean. It is the one that gives the weeks after each
 morning the best chance, again with all sales shown. A shop couldn't learn it that way, because it
 doesn't see all sales. If the best one is at the end of the list, it is refused.
 
@@ -70,6 +76,7 @@ TRIALS = 50
 SEED = 1
 POWER = 1.5  # of the Tweedie deviance that judges all forecasts, whatever the trees' own loss
 SMOOTHING = (0.05, 0.1, 0.2, 0.3)
+ROUNDS = (100, 150, 200, 300, 450, 700)  # of the count trees
 SPREADS = (0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 1.0, 1.25, 1.6, 2.0, 2.5, 3.2)
 LARGEST = TreeSettings(
     rounds=200, leaves=31, rate=0.05, least_in_leaf=20, power=1.3, columns=1.0, l2=0.0
@@ -150,6 +157,9 @@ def candidates() -> list[dict[str, Any]]:
 
 
 def forecaster_of(candidate: dict[str, Any], cover: int) -> Forecaster:
+    if "rounds" in candidate:
+        trees = replace(TreeSettings(**candidate["trees"]), rounds=candidate["rounds"])
+        return CountTrees(trees, candidate["spread"], cover)
     if "window" in candidate:
         return MovingAverage(candidate["window"])
     if "trees" in candidate:
@@ -197,10 +207,8 @@ def errors_of(
     return errors
 
 
-def choose_forecasts(
-    study: Study, span: Span, folder: Path, tried: Sequence[dict[str, Any]], minutes: float | None
-) -> dict[str, Any] | None:
-    """The best candidate of each kind, or None if the time was up before all were tried."""
+def score_of(study: Study, span: Span) -> Callable[[dict[str, Any]], float]:
+    """The error that every forecast setting is chosen by, whatever the loss of the forecaster."""
     cover = study.rules(LOST[0]).lead + 1
     found: list[Mornings] = []
 
@@ -209,7 +217,14 @@ def choose_forecasts(
             found.append(mornings(study, span, cover))
         return error_of(lambda: forecaster_of(candidate, cover), found[0], WEEKLY.refit, cover)
 
-    errors = errors_of(tried, error, study, span, folder, minutes)
+    return error
+
+
+def choose_forecasts(
+    study: Study, span: Span, folder: Path, tried: Sequence[dict[str, Any]], minutes: float | None
+) -> dict[str, Any] | None:
+    """The best candidate of each kind, or None if the time was up before all were tried."""
+    errors = errors_of(tried, score_of(study, span), study, span, folder, minutes)
     if errors is None:
         return None
     chosen: dict[str, Any] = {}
@@ -217,6 +232,25 @@ def choose_forecasts(
         tries = [(e, i) for i, e in enumerate(errors) if kind in tried[i]]
         chosen |= tried[min(tries)[1]] if tries else {}
     return chosen
+
+
+def choose_rounds(
+    study: Study,
+    span: Span,
+    folder: Path,
+    trees: TreeSettings,
+    spread: float,
+    minutes: float | None,
+) -> int | None:
+    """The best of ``ROUNDS``, or None if the time was up before all were tried."""
+    tried = [{"rounds": rounds, "spread": spread, "trees": asdict(trees)} for rounds in ROUNDS]
+    errors = errors_of(tried, score_of(study, span), study, span, folder, minutes)
+    if errors is None:
+        return None
+    best = ROUNDS[errors.index(min(errors))]
+    if best == ROUNDS[-1]:
+        raise StudyError(f"the best number of rounds, {best}, is the highest of those tried")
+    return best
 
 
 def loss_of_spread(study: Study, span: Span, trees: TreeSettings, spread: float) -> float:
@@ -343,9 +377,10 @@ def estimate(study: Study) -> dict[str, float]:
     third = np.broadcast_to(np.arange(plain.now) % 3 == 0, plain.value.shape)
     marked = replace(plain, at_least=third)
     parts: dict[str, float] = {}
+    longest = replace(LARGEST, rounds=ROUNDS[-2])  # with one more step, the run stops
     for name, trees, history in (
         ("trees", Trees(LARGEST, cover), plain),
-        ("count-trees", CensoredTrees(LARGEST, 1.0, cover), marked),
+        ("count-trees", CensoredTrees(longest, 1.0, cover), marked),
     ):
         began = time.monotonic()
         trees.fit(history, history.now)
@@ -359,7 +394,7 @@ def estimate(study: Study) -> dict[str, float]:
 
         cells = [cell for cell in read_cells() if cell.forecaster == name]
         levels = len(views_of(name)) * len(LEVELS)
-        tried = TRIALS if name == "trees" else len(SPREADS)
+        tried = TRIALS if name == "trees" else len(ROUNDS) + len(SPREADS)
         parts |= {
             f"{name}, one fit": fit,
             f"{name}, one forecast": order,
@@ -372,7 +407,7 @@ def estimate(study: Study) -> dict[str, float]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Choose settings on the tuning period.")
-    parser.add_argument("what", choices=["time", "forecasts", "spread", "levels"])
+    parser.add_argument("what", choices=["time", "forecasts", "rounds", "spread", "levels"])
     parser.add_argument("--minutes", type=float, help="start nothing new after this time")
     parser.add_argument("--only", default="", help="levels: only runs with this in their file name")
     parser.add_argument("--results", type=Path, default=RESULTS)
@@ -394,6 +429,8 @@ def main() -> int:
             update(FILE, chosen)
             print(f"the chosen settings are in {FILE.name}")
             return 0
+        if asked.what == "rounds":
+            return rounds_step(study, asked.results, asked.minutes)
         if asked.what == "spread":
             return spread_step(study, asked.results, asked.minutes)
         return levels_step(study_of, asked.results, asked.only, asked.minutes)
@@ -402,10 +439,27 @@ def main() -> int:
         return 2
 
 
+def rounds_step(
+    study: Study, folder: Path, minutes: float | None = None, settings: Path = FILE
+) -> int:
+    known = read_settings(settings)
+    if known.trees is None or known.spread is None:
+        print("settings of the trees or a spread are missing: run 'forecasts' and 'spread'")
+        return 1
+    rounds = choose_rounds(study, TUNE, folder, known.trees, known.spread, minutes)
+    if rounds is None:
+        print("the time is up: run this again to go on")
+        return 1
+    update(settings, {"count_rounds": rounds})
+    print(f"the rounds of the count trees are in {settings.name}")
+    return 0
+
+
 def spread_step(
     study: Study, folder: Path, minutes: float | None = None, settings: Path = FILE
 ) -> int:
-    trees = read_settings(settings).trees
+    known = read_settings(settings)
+    trees = known.count_trees or known.trees
     if trees is None:
         print("the trees have no settings yet: run the step 'forecasts'")
         return 1

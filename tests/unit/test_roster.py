@@ -115,12 +115,26 @@ def test_a_missing_setting_leaves_the_planner_out() -> None:
         assert len(found) == 4 * 3 and set(found.values()) == {(10, 4)}
 
 
-def test_the_count_trees_need_the_settings_of_the_trees_and_a_spread() -> None:
-    assert not entries_of(Settings(spread=0.5))
-    both = Settings(trees=SETTINGS.trees, spread=0.5)
-    for some in (Settings(trees=SETTINGS.trees), both):
+def test_the_count_trees_need_the_settings_of_the_trees_their_rounds_and_a_spread() -> None:
+    assert not entries_of(Settings(count_rounds=9, spread=0.5))
+    every = Settings(trees=SETTINGS.trees, count_rounds=9, spread=0.5)
+    for some in (replace(every, spread=None), replace(every, count_rounds=None), every):
         found = {name.removeprefix(YARDSTICK).split("/")[0] for name in entries_of(some)}
-        assert found == ({"trees", "count-trees"} if some is both else {"trees"})
+        assert found == ({"trees", "count-trees"} if some is every else {"trees"})
+
+
+def test_the_count_trees_have_their_own_number_of_rounds() -> None:
+    """Nothing else differs from the settings of the trees, and those stay as they are."""
+    assert SETTINGS.trees is not None
+    some = replace(SETTINGS, count_rounds=77)
+    made = {name: entry.make(VN2) for name, entry in entries(some) if "/share/from-1.0" in name}
+    for name, planner in made.items():
+        assert isinstance(planner, LevelPlanner)
+        if "trees" in name:
+            rounds = 77 if "count-trees" in name else SETTINGS.trees.rounds
+            found = planner.forecaster.settings  # type: ignore[attr-defined]
+            assert found == replace(SETTINGS.trees, rounds=rounds), name
+    assert sum("count-trees" in name for name in made) == 4
 
 
 def test_a_planner_without_a_target_for_this_cost_is_refused(
@@ -154,11 +168,13 @@ def test_settings_are_read_from_the_file(tmp_path: Path) -> None:
         "l2": 0.0,
     }
     path = tmp_path / "settings.json"
-    chosen = {"window": 26, "trees": trees, "spread": 0.8, "targets": {"average": {"10": 0.05}}}
+    chosen = {"window": 26, "trees": trees, "count_rounds": 12, "spread": 0.8}
+    chosen |= {"targets": {"average": {"10": 0.05}}}
     path.write_text(json.dumps(chosen))
     found = read_settings(path)
     assert found.window == 26 and found.alpha is None and found.spread == 0.8
-    assert found.trees is not None and found.trees.leaves == 7
+    assert found.trees is not None and found.trees.leaves == 7 and found.trees.rounds == 9
+    assert found.count_trees == replace(found.trees, rounds=12)
     assert found.targets == {"average": {10: 0.05}}
     path.write_text(json.dumps({"windows": 3}))
     with pytest.raises(ValueError, match="unknown settings: windows"):

@@ -86,7 +86,7 @@ def settings_of(run: Run) -> dict[str, Any]:
         "average": ["window"],
         "tsb": ["alpha", "beta"],
         "trees": ["trees"],
-        "count-trees": ["trees", "spread"],
+        "count-trees": ["trees", "count_rounds", "spread"],
     }[forecaster]
     settings = {name: found[name] for name in used}
     if tuner in AIMING:

@@ -99,9 +99,10 @@ def _forecaster(name: str, view: View, settings: Settings, cover: int) -> Foreca
         return Tsb(settings.alpha, settings.beta)
     if name == "trees" and settings.trees is not None:
         return Trees(settings.trees, cover)
-    if name == "count-trees" and settings.trees is not None and settings.spread is not None:
+    trees = settings.count_trees
+    if name == "count-trees" and trees is not None and settings.spread is not None:
         kind = CensoredTrees if view == "censored" else CountTrees
-        return kind(settings.trees, settings.spread, cover)
+        return kind(trees, settings.spread, cover)
     return None
 
 

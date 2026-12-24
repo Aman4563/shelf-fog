@@ -11,6 +11,7 @@
     "columns": 0.86,
     "l2": 1.0
   },
+  "count_rounds": 100,
   "spread": 0.65,
   "targets": {
     "average": {
