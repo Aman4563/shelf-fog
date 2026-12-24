@@ -91,6 +91,23 @@ def test_the_gradient_of_an_empty_shelf(units: int, mean: float, spread: float) 
     assert one(units, True, mean, spread)[1] == pytest.approx(wanted, rel=1e-6, abs=1e-9)
 
 
+@pytest.mark.parametrize(("units", "mean", "spread"), CASES[len(CASES) // 4 :])
+def test_tiny_losses_and_gradients_are_as_exact_as_large_ones(
+    units: int, mean: float, spread: float
+) -> None:
+    """In relative terms alone: a shelf that emptied far below the mean has very small ones."""
+    behind = tail(units, mean, spread)
+    total = math.fsum(p for _, p in behind)
+    if units > mean:
+        wanted, gap = -math.log(total), -math.fsum(p * (k - mean) for k, p in behind)
+    else:  # All chances add up to 1 and their gaps to 0, so the counts below tell the same.
+        below = [(k, chance(k, mean, spread)) for k in range(units)]
+        wanted = -math.log1p(-math.fsum(p for _, p in below))
+        gap = math.fsum(p * (k - mean) for k, p in below)
+    found = one(units, True, mean, spread)[:2]
+    assert found == pytest.approx((wanted, gap / total / (1 + spread * mean)), rel=1e-6, abs=0)
+
+
 @pytest.mark.parametrize(("units", "mean", "spread"), CASES)
 def test_the_curvature_of_an_exact_record_is_the_hessian(
     units: int, mean: float, spread: float

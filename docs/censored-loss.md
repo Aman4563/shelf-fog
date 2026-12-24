@@ -4,6 +4,10 @@ Written on 24 December 2026, before the new trees had run on the real sales. The
 haven't changed since. The [result](#result) was added below it on the same day: **the new loss is not
 shown to help.**
 
+Two descriptions were corrected in between. What the two kinds of trees see of an emptied week was put
+right after the step on the tuning year. That the judged pair differs in three things, and not in two,
+was added when the cells of the validation year were there and nobody had opened them.
+
 ## The question
 
 A shelf that emptied says "at least this many were wanted". The view `floor` replaces such a week by
@@ -108,8 +112,9 @@ shelf couldn't sell changes the forecasts.
 ## Result
 
 The judge ran once, when all 376 cells of the validation year were there. They come from one machine
-and one commit, `b1001b3`. [Its printout](results/censored-loss/judge.txt) has every number of this
-section, and the files beside it name the machines and the hash of every cell.
+and one commit, `b1001b3`. The numbers of this section are from
+[its printout](results/censored-loss/judge.txt), or counted and rounded from it. The files beside it
+name the machines and the hash of every cell.
 
 **The new loss is not shown to help. The rule doesn't drop it either, and nothing is claimed for it.**
 
