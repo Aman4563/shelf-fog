@@ -18,8 +18,18 @@ from itertools import product
 from types import MappingProxyType
 from typing import Literal, get_args
 
-from shelffog.forecast import Forecaster, MovingAverage, Trees, Tsb
-from shelffog.level import LEVELS, STARTS, WEEKLY, FixedLevel, ReplayTuner, ShareTuner, Tuner
+from shelffog.forecast import CensoredTrees, CountTrees, Forecaster, MovingAverage, Trees, Tsb
+from shelffog.level import (
+    LEVELS,
+    STARTS,
+    STEP,
+    WEEKLY,
+    AdaptiveLevel,
+    FixedLevel,
+    ReplayTuner,
+    ShareTuner,
+    Tuner,
+)
 from shelffog.log import Planner
 from shelffog.planner import LevelPlanner
 from shelffog.repair import How
@@ -28,10 +38,21 @@ from shelffog.settings import LOST, Settings, read_settings
 
 YARDSTICK = "YARDSTICK "
 WEEK = timedelta(weeks=1)
-FORECASTERS = ("average", "tsb", "trees")
-View = Literal["none", "drop", "floor", "all-sales"]
+FORECASTERS = ("average", "tsb", "trees", "count-trees")
+View = Literal["none", "drop", "floor", "censored", "all-sales"]
 VIEWS: tuple[View, ...] = get_args(View)
-TUNERS = ("share", "replay", "truth")
+AIMING = ("share", "adaptive")  # the tuners that aim at a share of empty shelves
+TUNERS = (*AIMING, "replay", "truth")
+
+
+def views_of(forecaster: str) -> tuple[View, ...]:
+    """The views that a forecaster can take.
+
+    Only the count trees read the marks of a "censored" record. They are here for that one question,
+    so they don't run "drop".
+    """
+    skipped = "drop" if forecaster == "count-trees" else "censored"
+    return tuple(view for view in VIEWS if view != skipped)
 
 
 @dataclass(frozen=True)
@@ -70,7 +91,7 @@ def name_of(forecaster: str, view: str, tuner: str, level: float) -> str:
     return f"{label}{forecaster}/{view}/{tuner}{ending}"
 
 
-def _forecaster(name: str, settings: Settings, cover: int) -> Forecaster | None:
+def _forecaster(name: str, view: View, settings: Settings, cover: int) -> Forecaster | None:
     """A fresh forecaster, or None if its settings are missing."""
     if name == "average" and settings.window is not None:
         return MovingAverage(settings.window)
@@ -78,6 +99,10 @@ def _forecaster(name: str, settings: Settings, cover: int) -> Forecaster | None:
         return Tsb(settings.alpha, settings.beta)
     if name == "trees" and settings.trees is not None:
         return Trees(settings.trees, cover)
+    trees = settings.count_trees
+    if name == "count-trees" and trees is not None and settings.spread is not None:
+        kind = CensoredTrees if view == "censored" else CountTrees
+        return kind(trees, settings.spread, cover)
     return None
 
 
@@ -87,16 +112,22 @@ def _planner(
     times, cover = WEEKLY, rules.lead + 1
     how: How = "none" if view == "all-sales" else view
     tunes: Tuner
-    if tuner == "share":
-        targets = settings.targets[name]
-        if rules.lost not in targets:
+    if tuner in AIMING:
+        target = settings.targets[name].get(rules.lost)
+        if target is None:
             raise ValueError(f"no target was learned for a lost sale at {rules.lost}")
-        tunes = ShareTuner(targets[rules.lost], times.share_every, times.share_over)
+        if tuner == "share":
+            tunes = ShareTuner(target, times.share_every, times.share_over)
+        else:
+            tunes = AdaptiveLevel(target, STEP)
     elif tuner == "replay":
-        tunes = ReplayTuner(how, cover, times.replay_every, times.replay_over, times.window)
+        # A replay needs a number for each week, and "at least" is none. So the forecast then in
+        # force stands in for an empty shelf, as it does with "floor".
+        replayed: How = "floor" if how == "censored" else how
+        tunes = ReplayTuner(replayed, cover, times.replay_every, times.replay_over, times.window)
     else:
         tunes = FixedLevel()
-    forecaster = _forecaster(name, settings, cover)
+    forecaster = _forecaster(name, view, settings, cover)
     if forecaster is None:
         raise ValueError(f"the settings of {name} are missing")
     shown = view == "all-sales"
@@ -106,12 +137,12 @@ def _planner(
 def entries(settings: Settings) -> Iterator[tuple[str, Entry]]:
     """An entry for each planner whose settings are known, and for each level it starts from."""
     for name in FORECASTERS:
-        if _forecaster(name, settings, 1) is None:
+        if _forecaster(name, "none", settings, 1) is None:
             continue
-        for view, tuner in product(VIEWS, TUNERS):
+        for view, tuner in product(views_of(name), TUNERS):
             # A target belongs to one cost of a lost sale. The others need none.
             costs: tuple[int, ...] = LOST
-            if tuner == "share":
+            if tuner in AIMING:
                 costs = tuple(lost for lost in LOST if lost in settings.targets.get(name, {}))
             if not costs:
                 continue

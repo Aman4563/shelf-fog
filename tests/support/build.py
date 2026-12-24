@@ -54,3 +54,39 @@ def open_log(shop: Shop, history: Observed | None = None, all_sales_shown: bool 
         shop.stock,
         shop.open_now,
     )
+
+
+def cut_off_sales(spread: float, size: int = 160, weeks: int = 60) -> tuple[Units, Flags]:
+    """Made-up sales of a shop where 6 units a week are wanted, and the marks of empty shelves.
+
+    The stock is drawn apart from demand, and gets smaller until 40% of the weeks end empty. A shelf
+    that met demand exactly is marked too, as in the shop.
+    """
+    wanted = np.random.default_rng(3).negative_binomial(
+        1 / spread, 1 / (1 + spread * 6), (size, weeks)
+    )
+    for level in np.arange(8, 0, -0.02):
+        stock = np.random.default_rng(4).poisson(6 * level, wanted.shape)
+        if (wanted >= stock).mean() >= 0.4:
+            break
+    return np.minimum(wanted, stock), wanted >= stock
+
+
+def carried_sales(spread: float, up_to: int, size: int = 1500) -> tuple[Units, Flags]:
+    """The same demand in a shop that keeps what it doesn't sell, over 60 weeks.
+
+    It orders up to so many units, on the shelf and on their way, and an order takes two weeks. So
+    what a shelf holds depends on what was wanted before.
+    """
+    rng = np.random.default_rng(3)
+    wanted = rng.negative_binomial(1 / spread, 1 / (1 + spread * 6), (size, 66))
+    shelf = np.full(size, up_to // 3)
+    way, sold, empty = [shelf, shelf], [], []
+    for week in wanted.T:
+        way.append(np.maximum(up_to - shelf - sum(way), 0))
+        shelf = shelf + way.pop(0)
+        sold.append(np.minimum(week, shelf))
+        shelf = shelf - sold[-1]
+        empty.append(shelf == 0)
+    # The first weeks still depend on the stock that it began with.
+    return np.stack(sold[6:], axis=1), np.stack(empty[6:], axis=1)

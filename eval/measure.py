@@ -21,13 +21,14 @@ from shelffog.level import LEVELS, WEEKLY
 from shelffog.log import ShopLog
 from shelffog.planner import LevelPlanner
 from shelffog.registry import Registry, Version, fingerprint, write_whole
-from shelffog.roster import ROSTER
+from shelffog.roster import AIMING, ROSTER
 from shelffog.settings import read_settings
 from shelffog.shop import Ledger, replay_with_notes
 
 ROOT = Path(__file__).resolve().parents[1]
 # What a result depends on, beside the sales. The rest of eval only chooses or reads results.
 LIBRARIES = ("numpy", "lightgbm")
+CPU = Path("/proc/cpuinfo")
 CODE = (
     "src/shelffog",
     "eval/measure.py",
@@ -81,9 +82,14 @@ def settings_of(run: Run) -> dict[str, Any]:
     """The settings that this planner uses, so that choosing others leaves its results valid."""
     found = asdict(read_settings())
     forecaster, _, tuner = run.planner.rpartition(" ")[2].split("/")[:3]
-    used = {"average": ["window"], "tsb": ["alpha", "beta"], "trees": ["trees"]}[forecaster]
+    used = {
+        "average": ["window"],
+        "tsb": ["alpha", "beta"],
+        "trees": ["trees"],
+        "count-trees": ["trees", "count_rounds", "spread"],
+    }[forecaster]
     settings = {name: found[name] for name in used}
-    if tuner == "share":
+    if tuner in AIMING:
         settings["target"] = found["targets"].get(forecaster, {}).get(run.lost)
     return settings
 
@@ -92,9 +98,20 @@ def libraries() -> dict[str, str]:
     return {name: version(name) for name in LIBRARIES}
 
 
+def processor(text: str) -> str:
+    """The processor in what Linux says about it: a name, or an ARM one's maker and part number."""
+    known = ("model name", "CPU implementer", "CPU part")
+    lines = (line.partition(":") for line in text.splitlines())
+    return " ".join(
+        dict.fromkeys(value.strip() for name, _, value in lines if name.strip() in known)
+    )
+
+
+@cache
 def machine() -> str:
     """Trees may round differently on another kind."""
-    return f"{platform.system()} {platform.machine()}"
+    name = processor(CPU.read_text(encoding="utf-8")) if CPU.exists() else ""
+    return f"{platform.system()} {platform.machine()} {name}".strip()
 
 
 def stamp(run: Run, study: Study) -> str:
@@ -196,6 +213,7 @@ def measure(run: Run, study: Study, registry: Registry | None = None) -> dict[st
         "emptied": counts.emptied.tolist(),
         "judged": counts.judged.tolist(),
         "periods": len(levels),
+        "levels": levels,
         "periods_at_lowest_level": levels.count(LEVELS[0]),
         "periods_at_highest_level": levels.count(LEVELS[-1]),
     }

@@ -160,6 +160,8 @@ SETTINGS = Settings(
     alpha=0.2,
     beta=0.1,
     trees=TreeSettings(12, 6, 0.2, 5, 1.3, 0.8, 1.0),
+    count_rounds=12,
+    spread=0.5,
     targets={name: dict(zip(LOST, (0.15, 0.3, 0.45), strict=True)) for name in FORECASTERS},
 )
 for name, entry in entries(SETTINGS):

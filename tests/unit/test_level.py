@@ -1,10 +1,20 @@
+import math
 from dataclasses import replace
 
 import numpy as np
 import pytest
 from support.build import FRESH, MONDAY, WEEK, no_history, rows, units
 
-from shelffog.level import LEVELS, STARTS, WEEKLY, FixedLevel, ReplayTuner, ShareTuner
+from shelffog.level import (
+    LEVELS,
+    STARTS,
+    STEP,
+    WEEKLY,
+    AdaptiveLevel,
+    FixedLevel,
+    ReplayTuner,
+    ShareTuner,
+)
 from shelffog.log import AllSalesLog, Observed, ShopLog
 from shelffog.rules import VN2, Rules, Stock, Units, play
 
@@ -102,6 +112,69 @@ def test_share_stays_where_nothing_can_be_judged() -> None:
 def test_a_target_is_a_share(target: float) -> None:
     with pytest.raises(ValueError, match="share"):
         ShareTuner(target, 4, 13)
+    with pytest.raises(ValueError, match="share"):
+        AdaptiveLevel(target, 0.25)
+
+
+# The level that adjusts itself.
+
+
+def test_it_moves_by_a_part_of_the_gap() -> None:
+    adaptive = AdaptiveLevel(target=0.3, step=0.25)
+    assert adaptive.update(0.5) == pytest.approx(0.05)
+    assert adaptive.update(0.3) == 0
+    assert adaptive.update(0.0) == pytest.approx(-0.075)
+    assert adaptive.every == 1
+
+
+@pytest.mark.parametrize("step", [0.0, -0.1, float("nan")])
+def test_a_step_is_above_zero(step: float) -> None:
+    with pytest.raises(ValueError, match="step"):
+        AdaptiveLevel(0.3, step)
+
+
+def test_it_goes_by_the_last_week_and_all_rows_together() -> None:
+    """Every shelf emptied until the last week. Then two of four did."""
+    wanted = np.full((4, 26), 9)
+    wanted[:2, -1] = 1
+    log = run(wanted, np.full(4, 5))
+    assert log.ended_empty.mean() > 0.9
+    level = AdaptiveLevel(0.3, 0.25).next(log, 1.0, NONE, VN2)
+    assert level == pytest.approx(1 + 0.25 * (0.5 - 0.3))
+
+
+def test_it_stays_inside_the_levels() -> None:
+    empty, full = constant(want=9, order=5), constant(want=3, order=5)
+    adaptive = AdaptiveLevel(0.5, 0.25)
+    assert adaptive.next(empty, 5.99, NONE, VN2) == 6
+    assert adaptive.next(full, 0.01, NONE, VN2) == 0
+
+
+def test_it_stays_where_nothing_can_be_judged_and_leaves_out_dead_rows() -> None:
+    adaptive = AdaptiveLevel(0.3, 0.25)
+    assert adaptive.next(constant(want=3, order=0), 1.0, NONE, VN2) == 1.0
+    log = run(np.full((2, 26), 3), units([5, 0])[0])
+    assert log.nothing_to_sell[1].all()
+    assert adaptive.next(log, 1.0, NONE, VN2) == pytest.approx(1 - 0.25 * 0.3)
+
+
+@pytest.mark.parametrize("start", [0.0, *STARTS, 6.0])
+def test_it_settles_at_its_target_though_orders_take_time(start: float) -> None:
+    """A made-up shop where a higher level leaves fewer shelves empty, but two weeks later.
+
+    A step that is too long for such a delay would swing for ever.
+    """
+    adaptive, levels, shares = AdaptiveLevel(0.3, STEP), [start] * 3, []
+    for _ in range(208):
+        shares.append(math.exp(-1.2 * levels[-3]))
+        levels.append(levels[-1] + adaptive.update(shares[-1]))
+    # A year is played before the scored one. From 6, which no planner starts at, it takes longer.
+    settled = 52 if start in (0, *STARTS) else 104
+    assert shares[settled:] == pytest.approx([0.3] * (208 - settled), abs=0.01)
+    # It comes in from one side, and passes its goal by next to nothing.
+    goal = math.log(0.3) / -1.2
+    beyond = [(goal - level) * np.sign(start - goal) for level in levels]
+    assert max(beyond) < 0.02
 
 
 def replay_tuner(how: str = "none", cover: int = 3) -> ReplayTuner:

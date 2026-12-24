@@ -1,5 +1,6 @@
 """What is written down about a run, checked against the shop itself."""
 
+import platform
 import subprocess
 from dataclasses import replace
 from pathlib import Path
@@ -16,7 +17,9 @@ from eval.measure import (
     commit,
     dead_rows,
     forecast_errors,
+    machine,
     measure,
+    processor,
     stamp,
 )
 from shelffog.level import WEEKLY, FixedLevel
@@ -148,6 +151,25 @@ def test_a_result_says_what_made_it_and_which_rows_opened_bare() -> None:
     assert result["opened"] == [row not in (5, 10) for row in range(12)]
 
 
+ARM = """processor\t: 0
+BogoMIPS\t: 2000.00
+CPU implementer\t: 0x41
+CPU architecture: 8
+CPU part\t: 0xd49
+
+"""
+X86 = "processor\t: 0\nmodel\t\t: 1\nmodel name\t: Some 64-Core Processor\n\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "name"), [(4 * ARM, "0x41 0xd49"), (2 * X86, "Some 64-Core Processor"), ("", "")]
+)
+def test_a_machine_is_known_by_its_processor(text: str, name: str) -> None:
+    """Machines of one architecture may still round differently. Linux names the processor."""
+    assert processor(text) == name
+    assert machine().startswith(f"{platform.system()} {platform.machine()}")
+
+
 def test_the_commit_is_marked_if_any_file_is_not_in_it(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
@@ -176,17 +198,34 @@ def test_a_stamp_depends_on_the_settings_that_the_planner_uses(
     study = made_up()
     names = (
         "average/none/share/from-1.0",
+        "average/none/adaptive/from-1.0",
         "average/none/replay/from-1.0",
-        "tsb/none/replay/from-1.0",
+        "trees/none/replay/from-1.0",
+        "count-trees/none/replay/from-1.0",
     )
     before = [stamp(short_run(name), study) for name in names]
     targets = {"average": {10: 0.9, 4: 0.9, 2: 0.9}}
-    monkeypatch.setattr("eval.measure.read_settings", lambda: replace(SETTINGS, targets=targets))
-    after = [stamp(short_run(name), study) for name in names]
-    assert [one == two for one, two in zip(before, after, strict=True)] == [False, True, True]
-    monkeypatch.setattr("eval.measure.read_settings", lambda: replace(SETTINGS, window=20))
-    after = [stamp(short_run(name), study) for name in names]
-    assert [one == two for one, two in zip(before, after, strict=True)] == [False, False, True]
+    others = replace(SETTINGS.trees, rounds=13)
+    for changed, same in (
+        (replace(SETTINGS, targets=targets), [False, False, True, True, True]),
+        (replace(SETTINGS, window=20), [False, False, False, True, True]),
+        (replace(SETTINGS, spread=0.6), [True, True, True, True, False]),
+        (replace(SETTINGS, count_rounds=13), [True, True, True, True, False]),
+        (replace(SETTINGS, trees=others), [True, True, True, False, False]),
+    ):
+        monkeypatch.setattr("eval.measure.read_settings", lambda changed=changed: changed)
+        after = [stamp(short_run(name), study) for name in names]
+        assert [one == two for one, two in zip(before, after, strict=True)] == same
+
+
+def test_a_result_holds_the_level_of_each_scored_week() -> None:
+    study = made_up()
+    result = measure(short_run("average/none/adaptive/from-1.5"), study)
+    shop, log = study.open(SHORT, 10, all_sales_shown=False)
+    planner = replay_with_notes(shop, "average/none/adaptive/from-1.5", log).planner
+    assert isinstance(planner, LevelPlanner)
+    assert result["levels"] == planner.levels[16:] and len(result["levels"]) == 10
+    assert len(set(result["levels"])) > 5
 
 
 def test_the_fixed_level_is_what_a_truth_tuned_yardstick_runs() -> None:

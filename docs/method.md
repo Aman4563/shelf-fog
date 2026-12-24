@@ -124,7 +124,7 @@ The forecast is one number per row: units over the three weeks that the order mu
 is one number for all rows. There are 37 levels: 0 to 3 in steps of 0.125, then to 6 in steps of 0.25.
 At 0 nothing is ordered. Each tuned planner runs three times, starting from level 1, 1.5 and 2.
 
-**Views of an empty shelf.** A week that ended empty says "at least this many". There are three ways
+**Views of an empty shelf.** A week that ended empty says "at least this many". There are four ways
 to learn from it:
 
 - `none` believes the record.
@@ -132,6 +132,7 @@ to learn from it:
 - `floor` puts the forecast that was in force then in its place, if that is higher than the sales. It
   is a third of the three-week forecast. Where there was none, or a negative one, the mean of the last
   13 weeks that did not end empty stands in for it.
+- `censored` keeps the sales and the mark. Only the count trees can read it.
 
 **Forecasts.**
 
@@ -141,18 +142,26 @@ to learn from it:
 - Boosted trees (LightGBM with a Tweedie loss): one model for all rows, learned anew every 13 weeks,
   each time from the planner's own log. With fewer than 50 examples it falls back on the moving
   average. Whether a shelf emptied is not among its inputs.
+- Count trees: the same trees with a loss for whole units and their own number of rounds. With the view
+  `censored`, that loss knows that an empty shelf means "at least".
+  [The page about this loss](censored-loss.md) says how they are judged.
 
 The trees have fixed seeds and use at most 2 threads. They give the same result on every run on one machine.
 **They can differ between kinds of machines**, because sums may be rounded in another way there. In
 the small made-up shop of the tests, a Mac with Apple's processor and Linux on x86-64 agree. That
-doesn't show that they agree on the real sales.
+doesn't show that they agree on the real sales. There, 299 of 300 costs of the older planners came out
+the same on such a Mac and on Linux on ARM, and one of the older trees' differed by €3.80. The count
+trees ran on ARM only.
 
-**Tuners.** Both see only the shop's own log:
+**Tuners.** All three see only the shop's own log:
 
 - `share` acts every 4 weeks. If more shelves emptied in the last 13 weeks than a target, the level
   goes up to the next one; if fewer, down to the one below. Where no shelf can be judged, it stays.
 - `replay` acts every 13 weeks. It replays all 37 levels on the planner's own repaired log of the last
-  26 weeks, with the forecasts issued then, and takes the cheapest.
+  26 weeks, with the forecasts issued then, and takes the cheapest. A replay needs a number for every
+  week, so under `censored` it uses the numbers of `floor`.
+- `adaptive` acts every week. It moves the level by a quarter of the gap between the share of shelves
+  that emptied last week and the target of `share`. The level can lie between two of the 37.
 
 The target of `share` is the share of empty shelves at the cheapest level with all sales shown, on the
 tuning period. **Learning it needs the true cost, which a shop doesn't have.** There is a target for
@@ -178,8 +187,14 @@ week. The replay starts on 2021-04-12 and its stock is never restarted, so by th
 begins each planner has lived for a year with its own decisions.
 
 Forecast settings are chosen by their error on recorded sales, with all sales shown and no shop
-involved, so all three views get the same ones. The target of `share` is learned with all sales shown
+involved, so every view gets the same ones. The target of `share` is learned with all sales shown
 too. **Both favour the yardstick that is shown all sales**, so part of the damage may come from there.
+
+**Heavy runs** use the free machines that GitHub lends to public projects, one machine for all that is
+compared. A push to a branch `runs/rounds-*`, `runs/tune-*` or `runs/grid-*` starts one. Anyone can read
+its log and download its files, so there is a second lock. A result is kept only if it was made from the
+sales up to the week of 10 April 2023, which `eval/pack.py` knows by their hash. The tests ask for the
+closed year, and for the closed days of the fresh-food sales, and check that both are refused.
 
 The grid in `eval/arms.yaml` is run cell by cell. A
 finished cell is reused only if the sales, the code, its settings, the libraries, the kind of machine

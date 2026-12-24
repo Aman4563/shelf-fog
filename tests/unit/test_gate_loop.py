@@ -8,16 +8,15 @@ from typing import Any
 
 import numpy as np
 import pytest
+from support.cells import ROWS, labels
 
 from eval import gate_loop
 from eval.arms import Cell
 from eval.gate_loop import CantJudge, cells, interval, read, report
-from eval.measure import Run, code_digest, save_result, settings_of
-from eval.periods import VALIDATE
+from eval.measure import save_result
 from shelffog.level import STARTS
 
 ROOT = Path(__file__).resolve().parents[2]
-ROWS = 60
 Case = dict[Cell, dict[str, Any]]
 TRUTH = {model: {"none": {"10": 1.5}, "all-sales": {"10": 1.25}} for model in ("trees", "average")}
 
@@ -28,34 +27,14 @@ def case(own_cost: float, errors: dict[str, float], costs: dict[str, float]) -> 
     base = rng.integers(400, 600, ROWS)
     times = {"none": own_cost, "all-sales": 1.0, **costs}
     return {
-        cell: {
-            "all_sales_shown": cell.view == "all-sales",
-            "truth_tuned": cell.tuner == "truth",
-            "study": cell.study,
-            "span": "validate",
-            "scored_from": "2022-04-18",
-            "scored_to": "2023-04-10",
-            "planner": cell.planner(TRUTH),
-            "lost_sale": 10,
-            "commit": "made-up",
-            "libraries": {"numpy": "1"},
-            "machine": "made-up",
-            "code": code_digest(),
-            "sales": cell.study,
-            "settings": settings_of(Run(cell.study, VALIDATE, cell.planner(TRUTH), 10)),
-            "stamp": "made-up",
-            "rows": [f"row {i}" for i in range(ROWS)],
-            "products": [i % 20 for i in range(ROWS)],
-            "stores": [i % 6 for i in range(ROWS)],
+        cell: labels(cell, TRUTH)
+        | {
             "cost": [int(c * times[cell.view]) for c in base + rng.integers(-9, 10, ROWS)],
             "lost_units": [int(lost * times[cell.view]) for lost in base // 20],
-            "opened": [True] * ROWS,
-            "opened_without_stock": [i < 2 for i in range(ROWS)],
             "own_sales": [100] * ROWS,
             "forecast_error": [100 * errors.get(cell.view, 0.0)] * ROWS,
             "dead": [cell.view == "none" and i < 4 for i in range(ROWS)],
             "dead_but_wanted": [cell.view == "none" and i < 3 for i in range(ROWS)],
-            "periods": 52,
             "periods_at_lowest_level": 0,
             "periods_at_highest_level": 7 if cell.view == "drop" else 0,
         }

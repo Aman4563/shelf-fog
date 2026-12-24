@@ -10,7 +10,7 @@ from typing import Any
 import yaml
 
 from shelffog.level import STARTS
-from shelffog.roster import FORECASTERS, TUNERS, VIEWS, YARDSTICK, name_of
+from shelffog.roster import FORECASTERS, TUNERS, VIEWS, YARDSTICK, name_of, views_of
 from shelffog.settings import LOST
 
 HERE = Path(__file__).resolve().parent
@@ -85,6 +85,10 @@ def _part(part: Mapping[str, Any]) -> list[Cell]:
         strange = [value for value in part[name] if value not in known]
         if strange or not part[name] or len(set(part[name])) != len(part[name]):
             raise ValueError(f"{name}: {part[name]} is not a choice from {known}")
+    for forecaster in part["forecasters"]:
+        unread = set(part["views"]) - set(views_of(forecaster))
+        if unread:
+            raise ValueError(f"{forecaster} can't take the views {sorted(unread)}")
     *names, last = allowed
     found = []
     for study, forecaster, view, tuner, lost in product(*(part[name] for name in names)):

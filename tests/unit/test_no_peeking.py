@@ -27,7 +27,7 @@ from support.peeking import (
 )
 
 from shelffog.data import Row
-from shelffog.forecast import Trees
+from shelffog.forecast import CensoredTrees, CountTrees, Trees
 from shelffog.log import ShopLog
 from shelffog.planner import LevelPlanner
 from shelffog.repair import repair
@@ -212,6 +212,26 @@ def test_the_planners_do_their_work_in_these_shops(tree_cases: list[Case]) -> No
     assert repaired == 24
     assert learned > 18
     assert moved > 18
+
+
+def test_the_marks_are_read_in_these_shops(tree_cases: list[Case]) -> None:
+    """Trees that never read one couldn't be caught reading too much into them."""
+    moved = 0
+    for case in affordable("count-trees/censored/adaptive", tree_cases[:12]):
+        planner = ROSTER["count-trees/censored/adaptive/from-1.0"].make(case.rules)
+        assert isinstance(planner, LevelPlanner)
+        _, _, log = record(case, lambda world, planner=planner: planner)
+        moved += len(set(planner.levels)) > 20
+        reading = planner.forecaster
+        assert isinstance(reading, CensoredTrees) and reading.fitted
+        history = repair(log, "censored", planner.issued / planner.cover)
+        believing = CountTrees(reading.settings, reading.spread, reading.cover)
+        totals = []
+        for trees in (reading, believing):
+            trees.fit(history, history.now)
+            totals.append(trees.total(history, history.now, planner.cover))
+        assert (totals[0] != totals[1]).all() and totals[0].sum() > totals[1].sum()
+    assert moved == 12
 
 
 @pytest.mark.parametrize("least", [100, 200])

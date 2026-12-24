@@ -1,0 +1,23 @@
+{
+ "step": "tune",
+ "commit": "10d75a6ffeb171e23d4497799ef3bf95a270a04e-changed",
+ "machine": "Linux aarch64 0x41 0xd84",
+ "system": "Linux-7.0.0-1020-azure-aarch64-with-glibc2.39",
+ "image": "ubuntu24-arm64 20261213.212.1",
+ "run": "51620902457",
+ "python": "3.12.3",
+ "libraries": {
+  "numpy": "2.5.5",
+  "lightgbm": "4.7.0"
+ },
+ "locks": {
+  "uv.lock": "1f52e7b7d710515adc53441fb053548fc65c243341426b2537f5543d7a28d6f1",
+  "data.lock": "c9555681aed3a47cfa44b824e9709705a279b8f2d14d95f6639486ec6e0928ad"
+ },
+ "files": {
+  "settings.json": "e14e706cf209207791915614d24b823b05685c6b280fd2bcb1686c65efec3a70",
+  "truth.json": "2f7a990f4af46374a82c9d5b2fe2e9795345839d1a9a6d0fd9967d4277ce4635",
+  "spreads.json": "5f125fed9b9a59d02e390171040039c4044c82b5b24e9bb19e5781c889ab51c6",
+  "levels.json": "83a284855b392add921970d18b84df811cb0227e97033ee1fdca632db4c522cc"
+ }
+}
