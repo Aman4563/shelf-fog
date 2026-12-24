@@ -214,7 +214,8 @@ measurement and not a claim.
 ### Where the numbers come from
 
 - The printout was made again from the same cells after a review, with clearer words and with two more
-  parts, 7 and 8, which judge nothing. The numbers of its judged parts are the same.
+  parts, 7 and 8, which judge nothing. The numbers of its judged parts are the same. It is by the judge of
+  commit `15ce426`. Later ones refuse these cells, because the code of the count trees has changed.
 - The tuning year chose a spread of 0.65, inside the list, by
   [these scores](results/censored-loss/first-run/spreads.json). That step ran on
   [another processor](results/censored-loss/first-run/tuning-year.json) of the same machine type than
@@ -298,12 +299,19 @@ starts 1, 1.5 and 2.
   ones still cost more, and from start 1.5 both intervals lie above zero.
 - **So the slow climb was not the whole explanation.** With `replay`, the six rows still add €470.6 to
   €1,745.6 to the cost, although with all sales shown their forecasts are now better.
+- **Without those six rows, the new trees would have passed.** Under `share` they would cost 6.5%, 7.9% and
+  5.5% less, and the interval that failed would be −7.1% to −0.8%. That cut was made after the fact, as
+  in the first run, so it doesn't make them pass.
+
+The judged pair now differs in four things: the loss, the marks, the target of `share` and the number of
+rounds. In part 4 of the printout, the lines on "the loss and its target" hold the rounds as well.
 
 **What reading the marks does depends on the tuner and the start.** Among the count trees, `censored` cost
 10.9% and 13.3% less than `floor` and 3.1% more with `share`, 3.3% less, 5.5% more and 5.6% more with
 `replay`, and 3.1%, 2.9% and 0.9% less with `adaptive`. At fixed levels it cost 1.7% more. With `share` and
 `adaptive`, reading the marks always meant less holding and more lost sales. So what it saved there was
-ordering too much, and not hidden demand. With `replay` it was the other way round.
+ordering too much, and not hidden demand. With `replay` it meant more holding and fewer lost sales, and it
+was dearer from two of the three starts.
 
 ### What the adjusting level reached with 150 rounds
 
