@@ -70,9 +70,10 @@ levels.
 | They beat `floor` | They stay | They stay |
 | They don't | **Dropped** | Not dropped by this rule, and nothing is claimed for them |
 
-The printout also takes the difference apart, because two things change at once: the loss, and what an
-empty shelf is taken for. It shows the same pair under the other tuners as well. None of that decides
-anything.
+The printout also takes the difference apart, because three things change at once: the loss, what an
+empty shelf is taken for, and the share of empty shelves that `share` aims at, which each kind of trees
+learned for itself. It shows the same pair under the other tuners as well. `replay` has no such target.
+None of that decides anything.
 
 ## What was known when this was written
 

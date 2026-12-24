@@ -54,13 +54,15 @@ BELIEVES: Arm = ("trees", "none")
 YARDSTICK: Arm = ("trees", SHOWN)
 NEEDED, ENOUGH = 0.03, 0.90
 ADAPTIVE = "adaptive"
-# Two things differ in the judged pair: the loss, and what an empty shelf is taken for.
+# Three things differ in the judged pair: the loss, what an empty shelf is taken for, and the share
+# of empty shelves that the tuner aims at, which each kind of trees learned for itself. The count
+# trees have one target, so only the comparisons among them are about the marks alone.
 APART: tuple[tuple[str, Arm, Arm], ...] = (
     ("reading the marks, against believing every record", NEW, ("count-trees", "none")),
     ('reading the marks, against "floor" with the same loss', NEW, ("count-trees", "floor")),
-    ("the loss for whole units, both believing every record", ("count-trees", "none"), BELIEVES),
-    ('the loss for whole units, both with "floor"', ("count-trees", "floor"), OLD),
     ("reading the marks, against the YARDSTICK all-sales", NEW, ("count-trees", SHOWN)),
+    ("the loss and its target, both believing every record", ("count-trees", "none"), BELIEVES),
+    ('the loss and its target, both with "floor"', ("count-trees", "floor"), OLD),
 )
 
 
