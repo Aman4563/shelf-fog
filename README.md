@@ -4,7 +4,7 @@ What does an empty shelf hide from a shop?
 
 When a product sells out, the shop records what it sold, not what people wanted. A stock planner that learns from those records orders less, sells out again and learns less again. This project measures what that costs and which fix is worth paying for, on real sales.
 
-> **Status:** in development. One result is published so far: a [training loss that knows what an empty shelf means](docs/censored-loss.md#result-of-the-first-run) was not shown to help with the settings of the older trees.
+> **Status:** in development. One result is published so far: a [training loss that knows what an empty shelf means](docs/censored-loss.md) was not shown to help, in two runs.
 
 ## What is here today
 

@@ -1,0 +1,159 @@
+Dataset: the weekly sales of VN2 alone, for boosted trees. It says nothing about the moving average.
+Scored: 2022-04-18 to 2023-04-10, 599 rows, lost sale at €1.0. The year is one draw: no interval shows how another would differ.
+
+1. count-trees with censored against trees with floor, tuner "share"
+   start 1: €43,373.4 against €46,469.0: -6.7%, by product -10.8% to -1.9%, by store -9.0% to -0.9%
+   start 1: extra holding -€365.6, lost sales -€2,730.0; lost units 21,344 against 24,074
+   start 1.5: €42,157.0 against €46,091.2: -8.5%, by product -12.1% to -4.3%, by store -10.6% to -3.4%
+   start 1.5: extra holding €281.8, lost sales -€4,216.0; lost units 22,555 against 26,771
+   start 2: €46,327.4 against €48,175.8: -3.8%, by product -7.7% to -0.4%, by store -6.3% to +1.7%
+   start 2: extra holding -€2,083.4, lost sales €235.0; lost units 29,978 against 29,743
+   at least 3% cheaper: from 1, 1.5, 2
+   at least 3% cheaper, and surely cheaper: from 1, 1.5
+   surely dearer: from none
+
+2. How much of the damage to the trees "floor" recovers
+   start 1: €67,224.8 with own sales as they are, €46,469.0 with floor, €41,196.8 with YARDSTICK all-sales: 79.7% recovered
+   start 1: the damage is holding €24,338.0, lost sales €1,690.0; lost units 27,986 against 26,296: mostly ordering too much
+   start 1.5: €53,070.8 with own sales as they are, €46,091.2 with floor, €43,142.4 with YARDSTICK all-sales: 70.3% recovered
+   start 1.5: the damage is holding €16,290.4, lost sales -€6,362.0; lost units 23,019 against 29,381: mostly ordering too much
+   start 2: €50,440.4 with own sales as they are, €48,175.8 with floor, €43,266.2 with YARDSTICK all-sales: 31.6% recovered
+   start 2: the damage is holding €5,373.2, lost sales €1,801.0; lost units 31,071 against 29,270: mostly ordering too much
+   at least 90% recovered: from none
+
+3. NOT SHOWN TO HELP: it isn't both at least 3% cheaper than "floor" and surely cheaper from every start. The rule orders no drop, because "floor" recovers less than 90% of the damage from 1, 1.5, 2. Nothing is claimed for it.
+
+4. NOT JUDGED: where a difference comes from, tuner "share"
+   reading the marks, against believing every record, start 1: €43,373.4 against €68,702.0: -36.9%, by product -42.5% to -29.5%, by store -42.8% to -33.6%
+   reading the marks, against believing every record, start 1: extra holding -€30,443.6, lost sales €5,115.0; lost units 21,344 against 16,229
+   reading the marks, against believing every record, start 1.5: €42,157.0 against €57,659.4: -26.9%, by product -33.5% to -18.8%, by store -34.6% to -22.5%
+   reading the marks, against believing every record, start 1.5: extra holding -€24,372.4, lost sales €8,870.0; lost units 22,555 against 13,685
+   reading the marks, against believing every record, start 2: €46,327.4 against €52,048.8: -11.0%, by product -16.1% to -6.3%, by store -18.3% to -7.9%
+   reading the marks, against believing every record, start 2: extra holding -€19,086.4, lost sales €13,365.0; lost units 29,978 against 16,613
+   reading the marks, against "floor" with the same loss, start 1: €43,373.4 against €48,665.8: -10.9%, by product -15.5% to -6.0%, by store -14.1% to -6.7%
+   reading the marks, against "floor" with the same loss, start 1: extra holding -€7,643.4, lost sales €2,351.0; lost units 21,344 against 18,993
+   reading the marks, against "floor" with the same loss, start 1.5: €42,157.0 against €48,634.8: -13.3%, by product -17.7% to -8.8%, by store -18.0% to -10.2%
+   reading the marks, against "floor" with the same loss, start 1.5: extra holding -€10,991.8, lost sales €4,514.0; lost units 22,555 against 18,041
+   reading the marks, against "floor" with the same loss, start 2: €46,327.4 against €44,922.8: +3.1%, by product -1.8% to +8.0%, by store -0.4% to +6.4%
+   reading the marks, against "floor" with the same loss, start 2: extra holding -€9,097.4, lost sales €10,502.0; lost units 29,978 against 19,476
+   reading the marks, against the YARDSTICK all-sales, start 1: €43,373.4 against €40,435.4: +7.3%, by product -0.5% to +14.9%, by store +3.0% to +18.9%
+   reading the marks, against the YARDSTICK all-sales, start 1: extra holding €2,057.0, lost sales €881.0; lost units 21,344 against 20,463
+   reading the marks, against the YARDSTICK all-sales, start 1.5: €42,157.0 against €40,435.4: +4.3%, by product -2.3% to +11.0%, by store +0.3% to +13.4%
+   reading the marks, against the YARDSTICK all-sales, start 1.5: extra holding -€370.4, lost sales €2,092.0; lost units 22,555 against 20,463
+   reading the marks, against the YARDSTICK all-sales, start 2: €46,327.4 against €41,703.8: +11.1%, by product +4.0% to +20.0%, by store +6.6% to +19.9%
+   reading the marks, against the YARDSTICK all-sales, start 2: extra holding -€2,874.4, lost sales €7,498.0; lost units 29,978 against 22,480
+   the loss and its target, both believing every record, start 1: €68,702.0 against €67,224.8: +2.2%, by product -1.4% to +6.2%, by store +0.4% to +7.2%
+   the loss and its target, both believing every record, start 1: extra holding €13,234.2, lost sales -€11,757.0; lost units 16,229 against 27,986
+   the loss and its target, both believing every record, start 1.5: €57,659.4 against €53,070.8: +8.6%, by product +4.7% to +12.3%, by store +5.4% to +15.4%
+   the loss and its target, both believing every record, start 1.5: extra holding €13,922.6, lost sales -€9,334.0; lost units 13,685 against 23,019
+   the loss and its target, both believing every record, start 2: €52,048.8 against €50,440.4: +3.2%, by product -2.5% to +8.3%, by store -0.5% to +12.7%
+   the loss and its target, both believing every record, start 2: extra holding €16,066.4, lost sales -€14,458.0; lost units 16,613 against 31,071
+   the loss and its target, both with "floor", start 1: €48,665.8 against €46,469.0: +4.7%, by product +1.4% to +7.7%, by store +3.4% to +8.7%
+   the loss and its target, both with "floor", start 1: extra holding €7,277.8, lost sales -€5,081.0; lost units 18,993 against 24,074
+   the loss and its target, both with "floor", start 1.5: €48,634.8 against €46,091.2: +5.5%, by product +2.1% to +8.8%, by store +2.6% to +12.6%
+   the loss and its target, both with "floor", start 1.5: extra holding €11,273.6, lost sales -€8,730.0; lost units 18,041 against 26,771
+   the loss and its target, both with "floor", start 2: €44,922.8 against €48,175.8: -6.8%, by product -9.6% to -3.0%, by store -8.1% to -2.6%
+   the loss and its target, both with "floor", start 2: extra holding €7,014.0, lost sales -€10,267.0; lost units 19,476 against 29,743
+
+5. NOT JUDGED: the judged pair with the other tuners
+   replay, start 1: €41,789.4 against €41,198.6: +1.4%, by product -2.3% to +4.6%, by store -0.5% to +7.1%
+   replay, start 1: extra holding €4,748.8, lost sales -€4,158.0; lost units 23,412 against 27,570
+   replay, start 1.5: €43,204.0 against €40,491.2: +6.7%, by product +2.0% to +11.3%, by store +4.4% to +11.7%
+   replay, start 1.5: extra holding €1,672.8, lost sales €1,040.0; lost units 25,833 against 24,793
+   replay, start 2: €44,648.4 against €42,531.8: +5.0%, by product -0.3% to +9.7%, by store +2.1% to +9.2%
+   replay, start 2: extra holding €1,523.6, lost sales €593.0; lost units 28,493 against 27,900
+   adaptive, start 1: €42,399.6 against €42,490.2: -0.2%, by product -3.1% to +2.1%, by store -1.9% to +4.8%
+   adaptive, start 1: extra holding €3,039.4, lost sales -€3,130.0; lost units 22,532 against 25,662
+   adaptive, start 1.5: €41,993.8 against €42,245.4: -0.6%, by product -3.4% to +1.9%, by store -2.2% to +3.4%
+   adaptive, start 1.5: extra holding €2,895.4, lost sales -€3,147.0; lost units 22,818 against 25,965
+   adaptive, start 2: €42,048.0 against €41,637.6: +1.0%, by product -2.1% to +4.2%, by store -0.8% to +5.3%
+   adaptive, start 2: extra holding €4,311.4, lost sales -€3,901.0; lost units 21,915 against 25,816
+   YARDSTICK, each at its cheapest fixed level of the tuning period: €41,353.2 against €40,676.2: +1.7%, by product -0.4% to +3.4%, by store -1.7% to +4.1%
+   YARDSTICK, each at its cheapest fixed level of the tuning period: extra holding -€3,821.0, lost sales €4,498.0; lost units 25,070 against 20,572
+
+6. NOT JUDGED: the level that adjusts itself. No later share is promised
+   average, none, start 1: aimed at 29.6% empty shelves, measured 30.7%, levels 1.264 to 1.924; costs -5.3% against share, by product -6.7% to -3.9%, by store -7.1% to -3.8%
+   average, none, start 1.5: aimed at 29.6% empty shelves, measured 31.2%, levels 1.185 to 1.748; costs -4.0% against share, by product -5.4% to -2.7%, by store -5.5% to -2.9%
+   average, none, start 2: aimed at 29.6% empty shelves, measured 31.3%, levels 1.127 to 1.615; costs -3.4% against share, by product -5.3% to -1.4%, by store -5.2% to -2.7%
+   average, drop, start 1: aimed at 29.6% empty shelves, measured 35.4%, levels 1.298 to 2.538; costs -0.7% against share, by product -3.1% to +1.5%, by store -2.6% to +1.6%
+   average, drop, start 1.5: aimed at 29.6% empty shelves, measured 34.9%, levels 1.327 to 2.315; costs +0.4% against share, by product -1.5% to +1.8%, by store -1.0% to +1.2%
+   average, drop, start 2: aimed at 29.6% empty shelves, measured 34.2%, levels 1.309 to 2.099; costs +1.1% against share, by product -0.8% to +2.6%, by store +0.3% to +2.3%
+   average, floor, start 1: aimed at 29.6% empty shelves, measured 30.1%, levels 1.095 to 1.649; costs -4.9% against share, by product -7.4% to -2.4%, by store -6.8% to -3.9%
+   average, floor, start 1.5: aimed at 29.6% empty shelves, measured 30.1%, levels 1.083 to 1.557; costs -5.5% against share, by product -8.4% to -2.5%, by store -7.9% to -4.5%
+   average, floor, start 2: aimed at 29.6% empty shelves, measured 30.2%, levels 1.055 to 1.447; costs -7.1% against share, by product -10.3% to -3.9%, by store -9.5% to -5.7%
+   average, YARDSTICK all-sales, start 1: aimed at 29.6% empty shelves, measured 30.4%, levels 0.813 to 1.164; costs -7.1% against share, by product -10.2% to -3.9%, by store -11.2% to -5.8%
+   average, YARDSTICK all-sales, start 1.5: aimed at 29.6% empty shelves, measured 30.3%, levels 0.828 to 1.163; costs -7.3% against share, by product -10.4% to -4.0%, by store -11.4% to -5.9%
+   average, YARDSTICK all-sales, start 2: aimed at 29.6% empty shelves, measured 30.1%, levels 0.851 to 1.169; costs -9.8% against share, by product -13.1% to -6.1%, by store -13.7% to -8.4%
+   tsb, none, start 1: aimed at 27.4% empty shelves, measured 27.9%, levels 1.338 to 1.779; costs -1.8% against share, by product -3.8% to -0.4%, by store -3.9% to +0.3%
+   tsb, none, start 1.5: aimed at 27.4% empty shelves, measured 28.5%, levels 1.249 to 1.770; costs -6.5% against share, by product -9.1% to -4.0%, by store -8.6% to -5.4%
+   tsb, none, start 2: aimed at 27.4% empty shelves, measured 29.0%, levels 1.179 to 1.761; costs -9.7% against share, by product -12.6% to -6.9%, by store -11.5% to -8.0%
+   tsb, drop, start 1: aimed at 27.4% empty shelves, measured 30.7%, levels 1.501 to 2.071; costs -4.2% against share, by product -6.2% to -1.6%, by store -6.0% to -2.7%
+   tsb, drop, start 1.5: aimed at 27.4% empty shelves, measured 30.7%, levels 1.470 to 2.035; costs -5.0% against share, by product -7.8% to -2.5%, by store -6.4% to -2.6%
+   tsb, drop, start 2: aimed at 27.4% empty shelves, measured 31.1%, levels 1.395 to 2.002; costs -8.2% against share, by product -10.8% to -4.7%, by store -9.8% to -6.7%
+   tsb, floor, start 1: aimed at 27.4% empty shelves, measured 27.2%, levels 1.160 to 1.593; costs -6.6% against share, by product -9.1% to -4.0%, by store -8.2% to -6.0%
+   tsb, floor, start 1.5: aimed at 27.4% empty shelves, measured 27.3%, levels 1.151 to 1.598; costs -0.5% against share, by product -2.1% to +1.1%, by store -2.1% to +0.1%
+   tsb, floor, start 2: aimed at 27.4% empty shelves, measured 27.6%, levels 1.118 to 1.590; costs -6.2% against share, by product -8.5% to -3.9%, by store -8.1% to -5.4%
+   tsb, YARDSTICK all-sales, start 1: aimed at 27.4% empty shelves, measured 27.1%, levels 0.872 to 1.334; costs -0.1% against share, by product -2.1% to +1.5%, by store -1.8% to +0.9%
+   tsb, YARDSTICK all-sales, start 1.5: aimed at 27.4% empty shelves, measured 27.0%, levels 0.884 to 1.334; costs -0.1% against share, by product -2.2% to +1.6%, by store -1.8% to +0.8%
+   tsb, YARDSTICK all-sales, start 2: aimed at 27.4% empty shelves, measured 26.8%, levels 0.907 to 1.335; costs -3.3% against share, by product -5.8% to -1.3%, by store -4.8% to -2.7%
+   trees, none, start 1: aimed at 30.3% empty shelves, measured 28.8%, levels 1.622 to 2.113; costs -24.7% against share, by product -27.4% to -20.2%, by store -26.4% to -23.1%
+   trees, none, start 1.5: aimed at 30.3% empty shelves, measured 31.5%, levels 1.327 to 1.907; costs -12.5% against share, by product -15.8% to -8.2%, by store -16.2% to -10.7%
+   trees, none, start 2: aimed at 30.3% empty shelves, measured 33.0%, levels 1.134 to 1.786; costs -11.3% against share, by product -14.1% to -7.7%, by store -13.6% to -9.5%
+   trees, drop, start 1: aimed at 30.3% empty shelves, measured 38.6%, levels 1.936 to 3.058; costs -2.2% against share, by product -8.7% to +3.6%, by store -5.2% to +8.0%
+   trees, drop, start 1.5: aimed at 30.3% empty shelves, measured 39.5%, levels 1.727 to 2.964; costs -4.3% against share, by product -6.0% to -3.1%, by store -5.9% to -3.2%
+   trees, drop, start 2: aimed at 30.3% empty shelves, measured 38.2%, levels 1.535 to 2.615; costs -0.5% against share, by product -5.2% to +3.5%, by store -5.2% to +7.5%
+   trees, floor, start 1: aimed at 30.3% empty shelves, measured 30.3%, levels 1.125 to 1.598; costs -8.6% against share, by product -11.8% to -5.0%, by store -13.5% to -6.6%
+   trees, floor, start 1.5: aimed at 30.3% empty shelves, measured 30.9%, levels 1.059 to 1.572; costs -8.3% against share, by product -12.2% to -4.2%, by store -11.3% to -7.3%
+   trees, floor, start 2: aimed at 30.3% empty shelves, measured 31.7%, levels 0.985 to 1.497; costs -13.6% against share, by product -17.5% to -8.5%, by store -16.7% to -12.0%
+   trees, YARDSTICK all-sales, start 1: aimed at 30.3% empty shelves, measured 31.3%, levels 0.725 to 1.111; costs +0.6% against share, by product -1.8% to +2.6%, by store -0.9% to +1.4%
+   trees, YARDSTICK all-sales, start 1.5: aimed at 30.3% empty shelves, measured 31.2%, levels 0.732 to 1.111; costs -4.0% against share, by product -6.8% to -1.7%, by store -6.0% to -2.4%
+   trees, YARDSTICK all-sales, start 2: aimed at 30.3% empty shelves, measured 31.0%, levels 0.760 to 1.110; costs -4.6% against share, by product -7.4% to -2.2%, by store -6.5% to -3.2%
+   count-trees, none, start 1: aimed at 25.3% empty shelves, measured 23.4%, levels 1.761 to 2.232; costs -18.7% against share, by product -20.2% to -17.0%, by store -20.0% to -17.7%
+   count-trees, none, start 1.5: aimed at 25.3% empty shelves, measured 26.3%, levels 1.499 to 2.029; costs -14.6% against share, by product -17.4% to -11.2%, by store -18.5% to -12.8%
+   count-trees, none, start 2: aimed at 25.3% empty shelves, measured 27.1%, levels 1.336 to 1.897; costs -11.0% against share, by product -14.1% to -7.4%, by store -14.6% to -9.8%
+   count-trees, floor, start 1: aimed at 25.3% empty shelves, measured 25.6%, levels 1.262 to 1.739; costs -10.1% against share, by product -13.6% to -6.2%, by store -12.8% to -8.9%
+   count-trees, floor, start 1.5: aimed at 25.3% empty shelves, measured 26.0%, levels 1.209 to 1.681; costs -11.1% against share, by product -15.6% to -6.4%, by store -15.7% to -9.1%
+   count-trees, floor, start 2: aimed at 25.3% empty shelves, measured 26.4%, levels 1.172 to 1.619; costs -5.5% against share, by product -7.7% to -3.4%, by store -7.0% to -4.8%
+   count-trees, censored, start 1: aimed at 25.3% empty shelves, measured 25.6%, levels 0.898 to 1.195; costs -2.2% against share, by product -5.0% to +1.3%, by store -7.8% to -0.4%
+   count-trees, censored, start 1.5: aimed at 25.3% empty shelves, measured 25.5%, levels 0.944 to 1.242; costs -0.4% against share, by product -2.5% to +2.1%, by store -4.9% to +1.4%
+   count-trees, censored, start 2: aimed at 25.3% empty shelves, measured 25.0%, levels 1.001 to 1.278; costs -9.2% against share, by product -12.7% to -4.5%, by store -11.7% to -7.8%
+   count-trees, YARDSTICK all-sales, start 1: aimed at 25.3% empty shelves, measured 26.6%, levels 0.858 to 1.256; costs -0.9% against share, by product -2.1% to +0.1%, by store -1.9% to -0.4%
+   count-trees, YARDSTICK all-sales, start 1.5: aimed at 25.3% empty shelves, measured 26.4%, levels 0.890 to 1.257; costs -0.9% against share, by product -2.2% to +0.2%, by store -1.8% to -0.4%
+   count-trees, YARDSTICK all-sales, start 2: aimed at 25.3% empty shelves, measured 26.1%, levels 0.928 to 1.257; costs -3.7% against share, by product -5.7% to -1.5%, by store -4.8% to -2.8%
+
+7. NOT JUDGED, added after the first run: reading the marks against "floor" with the same loss, with the other tuners
+   replay, start 1: €41,789.4 against €43,234.2: -3.3%, by product -7.0% to -0.6%, by store -6.0% to +5.1%
+   replay, start 1: extra holding €6,553.2, lost sales -€7,998.0; lost units 23,412 against 31,410
+   replay, start 1.5: €43,204.0 against €40,944.6: +5.5%, by product -0.3% to +10.7%, by store +2.6% to +13.0%
+   replay, start 1.5: extra holding €3,793.4, lost sales -€1,534.0; lost units 25,833 against 27,367
+   replay, start 2: €44,648.4 against €42,287.8: +5.6%, by product -0.2% to +10.6%, by store +2.5% to +10.4%
+   replay, start 2: extra holding €2,787.6, lost sales -€427.0; lost units 28,493 against 28,920
+   adaptive, start 1: €42,399.6 against €43,768.8: -3.1%, by product -6.0% to -1.0%, by store -5.9% to -1.2%
+   adaptive, start 1: extra holding -€4,630.2, lost sales €3,261.0; lost units 22,532 against 19,271
+   adaptive, start 1.5: €41,993.8 against €43,236.4: -2.9%, by product -5.3% to -0.6%, by store -6.5% to -0.5%
+   adaptive, start 1.5: extra holding -€5,040.6, lost sales €3,798.0; lost units 22,818 against 19,020
+   adaptive, start 2: €42,048.0 against €42,440.4: -0.9%, by product -3.2% to +1.7%, by store -4.1% to +1.3%
+   adaptive, start 2: extra holding -€3,232.4, lost sales €2,840.0; lost units 21,915 against 19,075
+   YARDSTICK, each at its cheapest fixed level of the tuning period: €41,353.2 against €40,681.2: +1.7%, by product -1.1% to +3.9%, by store +0.1% to +5.1%
+   YARDSTICK, each at its cheapest fixed level of the tuning period: extra holding €1,402.0, lost sales -€730.0; lost units 25,070 against 25,800
+
+8. NOT JUDGED, added after the first run: the 6 rows that sell most
+   these rows make up 22.6% of the units that the forecasts were to hit
+   forecast error with YARDSTICK all-sales, count-trees against trees:
+   these rows: 27.4% against 29.6%
+   the smaller 90%: 54.4% against 55.1%
+   all rows: 40.5% against 41.3%
+   what the pair of part 1 costs more, and where:
+   share, start 1: -€3,095.6 in all, -€576.4 on these rows and -€2,519.2 on the others
+   share, start 1.5: -€3,934.2 in all, -€937.0 on these rows and -€2,997.2 on the others
+   share, start 2: -€1,848.4 in all, €276.8 on these rows and -€2,125.2 on the others
+   replay, start 1: €590.8 in all, €470.6 on these rows and €120.2 on the others
+   replay, start 1.5: €2,712.8 in all, €1,644.0 on these rows and €1,068.8 on the others
+   replay, start 2: €2,116.6 in all, €1,745.6 on these rows and €371.0 on the others
+   adaptive, start 1: -€90.6 in all, €321.0 on these rows and -€411.6 on the others
+   adaptive, start 1.5: -€251.6 in all, €469.0 on these rows and -€720.6 on the others
+   adaptive, start 2: €410.4 in all, €575.0 on these rows and -€164.6 on the others
+   YARDSTICK, each at its cheapest fixed level of the tuning period: €677.0 in all, €467.2 on these rows and €209.8 on the others
+   share, start 1, without these rows: €36,066.0 against €38,585.2: -6.5%, by product -11.0% to -1.5%, by store -8.3% to -1.2%
+   share, start 1.5, without these rows: €34,856.8 against €37,854.0: -7.9%, by product -11.7% to -3.5%, by store -9.5% to -3.2%
+   share, start 2, without these rows: €36,731.0 against €38,856.2: -5.5%, by product -8.3% to -2.8%, by store -7.1% to -0.8%

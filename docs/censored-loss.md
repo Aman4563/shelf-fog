@@ -1,11 +1,14 @@
 # A training loss that knows what an empty shelf means
 
 Written on 24 December 2026, before the new trees had run on the real sales. The rule and its numbers
-haven't changed since. The [result of the first run](#result-of-the-first-run) was added below it on the
-same day: **with the settings of the older trees, the new loss is not shown to help.** A
-[second and last run](#a-second-and-last-run) follows, with one change and the same rule.
+haven't changed since. Two runs followed on the same day, and **in neither of them is the new loss shown
+to help:**
 
-Two descriptions were corrected before that result was opened. What the two kinds of trees see of an emptied week was
+- [The first run](#result-of-the-first-run) took over the settings of the older trees.
+- [The second and last run](#a-second-and-last-run) gave the new trees their own number of rounds. It was
+  prompted by the results of the first one, on the same validation year.
+
+Two descriptions were corrected before the first result was opened. What the two kinds of trees see of an emptied week was
 corrected after the step on the tuning year. That the judged pair differs in three things, and not in two,
 was added when the cells of the validation year were there and nobody had opened them.
 
@@ -46,7 +49,8 @@ and with twice as much up to 90% too high. So the spread matters, and it is one 
 
 - **Trees:** 100 rounds, 15 leaves, rate 0.0367, at least 50 examples in a leaf, 86% of the columns,
   L2 of 1, learned anew every 13 weeks. These settings were chosen earlier, on the tuning year, for the
-  Tweedie loss. The new trees take them as they are, which favours the older ones.
+  Tweedie loss. The new trees take them as they are, which favours the older ones. (In the second run
+  they have their own number of rounds.)
 - **Spread:** one of 0.1, 0.15, 0.2, 0.3, 0.4, 0.5, 0.65, 0.8, 1, 1.25, 1.6, 2, 2.5 and 3.2. It is the
   one that gives the weeks after each morning of the tuning year the best chance, with all sales shown.
   A shop couldn't learn it that way. If the choice falls on either end of the list, the run stops.
@@ -164,6 +168,7 @@ sale at €0.20, cost €14,879.2 here and €14,875.4 there.
 ### The new trees may have stopped learning too early
 
 This was found after the result. It may explain the result and doesn't change it.
+[The second run](#result-of-the-second-run) tests it.
 
 The 100 rounds were chosen for the Tweedie loss, and the new loss climbs more slowly towards rows that
 sell much. By formula, a row that sells 66 units a week gets to 78% of its mean in 100 rounds, and to 94%
@@ -245,3 +250,76 @@ Written on 24 December 2026, after the first result and before anything of this 
 
 One thing is known beforehand. `floor` recovered less than 90% of the damage in the first run, and the
 older trees don't change. So the second half of the rule won't order a drop.
+
+## Result of the second run
+
+The rule above was pushed on 24 December at 17:47 UTC (`c6c9d8f`). The three steps started at 17:52,
+17:55 and 18:01, and the judge ran once, at 18:12. All 376 cells come from one machine and one commit,
+`7a51707`. Where nothing else is said, the numbers are from
+[its printout](results/censored-loss/second-run/judge.txt), or counted and rounded from it.
+
+The tuning year chose **150 rounds**, inside the list. The spread is 0.65 again. `share` now aims at 25.3%
+empty shelves with the new trees, and not at 22.5%.
+
+**The new loss is not shown to help with its own number of rounds either. The new trees stay out of the
+final test, and nothing is claimed for them.**
+
+| Start | `trees` with `floor` | `count-trees` with `censored` | Difference | By product | By store |
+|---|---|---|---|---|---|
+| 1 | €46,469.0 | €43,373.4 | −6.7% | −10.8% to −1.9% | −9.0% to −0.9% |
+| 1.5 | €46,091.2 | €42,157.0 | −8.5% | −12.1% to −4.3% | −10.6% to −3.4% |
+| 2 | €48,175.8 | €46,327.4 | −3.8% | −7.7% to −0.4% | −6.3% to **+1.7%** |
+
+- **They don't beat `floor`.** They cost at least 3% less from every start, but from start 2 the interval
+  by store reaches above zero. By the plain 3%, without intervals, they would have passed, as in the
+  first run.
+- **`floor` is not enough**, with the same shares as in the first run. The older trees haven't changed.
+
+### Both runs side by side
+
+Only `share` and its intervals are judged. The other rows are reported. Three figures stand for the
+starts 1, 1.5 and 2.
+
+| New trees against `trees` with `floor` | First run | Second run |
+|---|---|---|
+| Rounds of the new trees | 100 | 150 |
+| The interval that reaches above zero | start 1, by product | start 2, by store |
+| Cost with `share`, the judged tuner | −4.2%, −6.4%, −9.9% | −6.7%, −8.5%, −3.8% |
+| Cost with `replay` | +7.6%, +7.3%, +3.8% | +1.4%, +6.7%, +5.0% |
+| Cost with `adaptive` | +3.9%, +2.8%, +2.9% | −0.2%, −0.6%, +1.0% |
+| Cost at the cheapest fixed levels, a yardstick | +6.8% | +1.7% |
+| Forecast error on the six largest rows, all sales shown | 36.6% against 29.6% | 27.4% against 29.6% |
+| Forecast error on the smaller 90% of rows, all sales shown | 55.0% against 55.1% | 54.4% against 55.1% |
+
+- **More rounds repaired the forecasts.** On the six rows that sell most, the new trees are now closer
+  than the older ones. So 100 rounds were too few for this loss.
+- **They didn't make the new trees cheaper than the older ones under the other tuners.** With `adaptive`
+  and at fixed levels the two are about level, and every interval includes zero. With `replay` the new
+  ones still cost more, and from start 1.5 both intervals lie above zero.
+- **So the slow climb was not the whole explanation.** With `replay`, the six rows still add €470.6 to
+  €1,745.6 to the cost, although with all sales shown their forecasts are now better.
+
+**What reading the marks does depends on the tuner and the start.** Among the count trees, `censored` cost
+10.9% and 13.3% less than `floor` and 3.1% more with `share`, 3.3% less, 5.5% more and 5.6% more with
+`replay`, and 3.1%, 2.9% and 0.9% less with `adaptive`. At fixed levels it cost 1.7% more. With `share` and
+`adaptive`, reading the marks always meant less holding and more lost sales. So what it saved there was
+ordering too much, and not hidden demand. With `replay` it was the other way round.
+
+### What the adjusting level reached with 150 rounds
+
+The older planners reached the same as in the first run.
+
+| Forecaster | View | Aimed at | Measured | Cost beside `share` |
+|---|---|---|---|---|
+| `count-trees` | `none` | 25.3% | 23.4%, 26.3%, 27.1% | −18.7%, −14.6%, −11.0% |
+| `count-trees` | `floor` | 25.3% | 25.6%, 26.0%, 26.4% | −10.1%, −11.1%, −5.5% |
+| `count-trees` | `censored` | 25.3% | 25.6%, 25.5%, 25.0% | −2.2%, −0.4%, −9.2% |
+
+### Where the numbers of the second run come from
+
+- [The scores of the six numbers of rounds](results/censored-loss/second-run/rounds.json) and
+  [those of the spreads](results/censored-loss/second-run/spreads.json). Beside them lie the files that
+  name the machine, the commit and the hashes of each step.
+- The step for the rounds ran on another processor of the same machine type than the two others.
+- All 336 cells of the older planners cost the same as in the first run, to the last digit.
+- To make the cells again, push commit `7a51707` to a branch `runs/grid-<name>`.
