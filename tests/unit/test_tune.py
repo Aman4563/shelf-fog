@@ -315,6 +315,11 @@ def test_the_search_for_a_spread_can_stop_and_go_on(
     assert choose_spread(study, SHORT, tmp_path, trees, minutes=None) == 0.4
     assert tried == list(SPREADS)
     assert choose_spread(study, SHORT, tmp_path, trees, minutes=0) == 0.4
+    files = [json.loads(path.read_text()) for path in (tmp_path / "forecasts").iterdir()]
+    assert {one["tried"]["spread"] for one in files} == set(SPREADS)
+    for one in files:
+        assert (one["study"], one["sales"], one["span"]) == ("vn2", study.digest, "short")
+        assert (one["scored_from"], one["scored_to"]) == ("2021-08-02", "2021-10-04")
     # Other trees need another search.
     choose_spread(study, SHORT, tmp_path, tree_trials()[1], minutes=None)
     assert len(tried) == 2 * len(SPREADS)

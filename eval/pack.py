@@ -1,0 +1,165 @@
+"""Let the results of a heavy run out, or refuse.
+
+Usage: uv run python eval/pack.py tune|grid FOLDER    copy what may be published into FOLDER
+       uv run python eval/pack.py check FOLDER        after a download: all there and unchanged?
+
+Heavy runs use machines that GitHub lends for free. Anyone can read their logs and download what
+they keep, and they keep only what this script lets out. It is a second lock beside the one in
+``periods.py``, and doesn't rely on it. A result gets out only if it was made from the open sales,
+which are known here by their hash, and scored in the year that belongs to the step. One result that
+breaks this stops them all.
+
+Beside the results lies ``manifest.json``: the machine, the libraries, the commit and the hash of
+every file. This script never prints a result.
+"""
+
+import argparse
+import hashlib
+import json
+import os
+import platform
+import sys
+import zlib
+from collections.abc import Mapping
+from pathlib import Path
+from typing import Any
+
+if __name__ == "__main__":  # so that this file can be run by its path
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from eval.arms import TRUTH
+from eval.grid import CACHE
+from eval.measure import ROOT, commit, libraries, machine
+from shelffog.registry import write_whole
+from shelffog.settings import FILE
+
+# The weekly sales up to the week of 10 April 2023, by the hash of all their rows and weeks.
+OPEN = {
+    "vn2": "59cede11a087be1f17b27d95866322d1e49865ccda9b23f1523847c5b6e1baf5",
+    "vn2-zeros": "830841148b77165774fa3ba1f0bdbb1b0b890a27925ba7da1d6c38e055cb8ca1",
+}
+# The span and the scored weeks that belong to each step. Written out here as well, so that a slip
+# in periods.py opens nothing.
+SCORED = {
+    "tune": ("tune", "2021-10-18", "2022-04-11"),
+    "grid": ("validate", "2022-04-18", "2023-04-10"),
+}
+RESULTS = {"tune": CACHE / "tune", "grid": CACHE / "grid"}
+TOTALS = ("cost", "lost_units", "emptied", "judged")
+LOCKS = ("uv.lock", "data.lock")
+MANIFEST = "manifest.json"
+MOST_BYTES = 20_000_000  # compressed, as they are kept
+
+
+class Refused(Exception):
+    """These files may not be published, or are not what was published."""
+
+
+def digest(text: str) -> str:
+    return hashlib.sha256(text.encode()).hexdigest()
+
+
+def refusal(result: Mapping[str, Any], step: str) -> str | None:
+    """Why this result may not get out, or None."""
+    if result.get("study") not in OPEN or result.get("sales") != OPEN[result["study"]]:
+        return "it was not made from the open sales"
+    scored = tuple(result.get(name) for name in ("span", "scored_from", "scored_to"))
+    if scored != SCORED[step]:
+        return f"it was scored as {scored[0]!r}, {scored[1]} to {scored[2]}"
+    return None
+
+
+def let_out(path: Path, step: str) -> tuple[str, dict[str, Any]]:
+    """The text of a result and what it says, if it may be published."""
+    text = path.read_text(encoding="utf-8")
+    found: dict[str, Any] = json.loads(text)
+    reason = refusal(found, step)
+    if reason:
+        raise Refused(f"{path.name} stays inside: {reason}")
+    return text, found
+
+
+def grid_files(folder: Path) -> dict[str, str]:
+    """Every finished cell as it is. All of them belong to the commit that is checked out."""
+    files = {}
+    for path in sorted(folder.glob("*.json")):
+        files[path.name], found = let_out(path, "grid")
+        if found.get("commit") != commit() or commit().endswith("-changed"):
+            raise Refused(f"{path.name} stays inside: it is not a result of this commit")
+    return files
+
+
+def tune_files(folder: Path, settings: Path = FILE, truth: Path = TRUTH) -> dict[str, str]:
+    """What was chosen, and the totals that it was chosen by."""
+    trials = [let_out(path, "tune")[1] for path in sorted((folder / "forecasts").glob("*.json"))]
+    runs = [let_out(path, "tune")[1] for path in sorted((folder / "levels").glob("*.json"))]
+    tried = [(one["tried"], one["error"]) for one in trials]
+    spreads = {str(what["spread"]): error for what, error in tried if "spread" in what}
+    levels = {run["planner"]: {name: sum(run[name]) for name in TOTALS} for run in runs}
+    return {
+        "settings.json": settings.read_text(encoding="utf-8"),
+        "truth.json": truth.read_text(encoding="utf-8"),
+        "spreads.json": json.dumps(spreads, sort_keys=True, indent=1) + "\n",
+        "levels.json": json.dumps(levels, sort_keys=True, indent=1) + "\n",
+    }
+
+
+def put(out: Path, step: str, files: Mapping[str, str]) -> None:
+    """Write the files and their manifest into a folder."""
+    if not files:
+        raise Refused("there is nothing to publish")
+    size = sum(len(zlib.compress(text.encode())) for text in files.values())
+    if size > MOST_BYTES:
+        raise Refused(f"{size:,} bytes are more than the {MOST_BYTES:,} that may be kept")
+    manifest = {
+        "step": step,
+        "commit": commit(),
+        "machine": machine(),
+        "system": platform.platform(),
+        "image": " ".join(os.environ.get(name, "") for name in ("ImageOS", "ImageVersion")).strip(),
+        "run": os.environ.get("GITHUB_RUN_ID", ""),
+        "python": platform.python_version(),
+        "libraries": libraries(),
+        "locks": {name: digest((ROOT / name).read_text(encoding="utf-8")) for name in LOCKS},
+        "files": {name: digest(text) for name, text in files.items()},
+    }
+    for name, text in {**files, MANIFEST: json.dumps(manifest, indent=1) + "\n"}.items():
+        write_whole(out / name, text)
+
+
+def check(folder: Path) -> dict[str, Any]:
+    """The manifest of a downloaded folder, if every file in it is the one that was published."""
+    manifest: dict[str, Any] = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))
+    there = {path.name for path in folder.iterdir()} - {MANIFEST}
+    wrong = sorted(there ^ set(manifest["files"]))
+    wrong += [
+        name
+        for name, known in manifest["files"].items()
+        if name in there and digest((folder / name).read_text(encoding="utf-8")) != known
+    ]
+    if wrong:
+        raise Refused(f"not as published: {', '.join(wrong)}")
+    return manifest
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Let results out of a heavy run, or check them.")
+    parser.add_argument("what", choices=["tune", "grid", "check"])
+    parser.add_argument("folder", type=Path)
+    asked = parser.parse_args()
+    try:
+        if asked.what != "check":
+            files = tune_files if asked.what == "tune" else grid_files
+            put(asked.folder, asked.what, files(RESULTS[asked.what]))
+        manifest = check(asked.folder)
+    except (Refused, OSError, ValueError) as error:
+        print(f"pack: {error}", file=sys.stderr)
+        return 2
+    print(f"{len(manifest['files'])} files, each as its hash says")
+    for fact in ("step", "commit", "machine", "image", "system", "python", "libraries", "run"):
+        print(f"{fact}: {manifest[fact]}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

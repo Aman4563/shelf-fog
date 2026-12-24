@@ -1,0 +1,62 @@
+name: Runs
+
+# The heavy runs of the evaluation. Each one uses a single free machine, so everything that is
+# compared comes from the same one. A push to runs/tune-* chooses settings on the tuning year. A push
+# to runs/grid-* plays the validation year. Logs and files are open to everyone: the logs show what is
+# done and never what it costs, and only eval/pack.py fills the folder that is kept.
+on:
+  push:
+    branches: ["runs/tune-*", "runs/grid-*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: runs
+  cancel-in-progress: false
+
+env:
+  # The trees use 2 threads each. Waiting ones must leave the processor to the others.
+  OMP_WAIT_POLICY: passive
+  # Three of these run at a time, the longest first.
+  PARTS: count-trees.none count-trees.floor count-trees.censored count-trees.all-sales .trees. .tsb. .average.
+
+jobs:
+  run:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+      - run: uv sync --locked
+      - name: Fetch the weekly sales and check their hashes
+        run: uv run shelffog fetch vn2
+      - name: Check that what is kept for the final test is out of reach
+        run: |
+          uv run python scripts/check_wall.py
+          uv run pytest -q tests/unit/test_periods.py tests/unit/test_studies.py tests/unit/test_lt.py
+          uv run pytest -q tests/unit/test_pack.py tests/unit/test_runs.py tests/data/test_open_sales.py
+      - name: Choose the spread, then play every fixed level on the tuning year
+        if: startsWith(github.ref_name, 'runs/tune-')
+        run: |
+          uv run python eval/tune.py time
+          uv run python eval/tune.py spread
+          echo $PARTS | xargs -n 1 -P 3 uv run python eval/tune.py levels --only
+          uv run python eval/tune.py levels
+          uv run python eval/pack.py tune "$RUNNER_TEMP/out"
+      - name: Play the grid on the validation year
+        if: startsWith(github.ref_name, 'runs/grid-')
+        run: |
+          echo $PARTS | xargs -n 1 -P 3 uv run python eval/grid.py --only
+          uv run python eval/grid.py
+          uv run python eval/pack.py grid "$RUNNER_TEMP/out"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: results
+          path: ${{ runner.temp }}/out
+          retention-days: 14
+          if-no-files-found: error

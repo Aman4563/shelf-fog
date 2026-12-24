@@ -1,0 +1,174 @@
+"""What a heavy run may publish. All results here are made up."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from eval import pack
+from eval.pack import OPEN, SCORED, Refused, check, grid_files, put, tune_files
+
+CELL = {
+    "stamp": "made-up",
+    "study": "vn2",
+    "sales": OPEN["vn2"],
+    "span": "validate",
+    "scored_from": "2022-04-18",
+    "scored_to": "2023-04-10",
+    "planner": "average/none/share/from-1.0",
+    "commit": "abc",
+    "cost": [10, 20],
+    "lost_units": [1, 0],
+    "emptied": [3, 4],
+    "judged": [50, 51],
+}
+RUN = CELL | {"span": "tune", "scored_from": "2021-10-18", "scored_to": "2022-04-11"}
+
+
+@pytest.fixture(autouse=True)
+def committed(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr("eval.pack.commit", lambda: "abc")
+
+
+def save(path: Path, content: dict[str, Any]) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(content))
+    return path
+
+
+def test_the_open_dates_are_written_out_here_too() -> None:
+    """Not taken from periods.py: a slip there must not open this lock as well."""
+    from eval.periods import TUNE, VALIDATE
+
+    for step, span in (("tune", TUNE), ("grid", VALIDATE)):
+        assert SCORED[step] == (span.name, str(span.score_from), str(span.end))
+    assert max(end for _, _, end in SCORED.values()) == "2023-04-10"
+
+
+def test_the_cells_of_a_grid_get_out_unchanged(tmp_path: Path) -> None:
+    folder, out = tmp_path / "grid", tmp_path / "out"
+    zeros = CELL | {"study": "vn2-zeros", "sales": OPEN["vn2-zeros"]}
+    save(folder / "one.json", CELL)
+    save(folder / "two.json", zeros)
+    save(folder / "versions" / "abc.json", {"not": "a result"})
+    put(out, "grid", grid_files(folder))
+    assert sorted(path.name for path in out.iterdir()) == ["manifest.json", "one.json", "two.json"]
+    assert (out / "one.json").read_bytes() == (folder / "one.json").read_bytes()
+    manifest = check(out)
+    assert manifest["step"] == "grid" and set(manifest["files"]) == {"one.json", "two.json"}
+    for fact in ("commit", "machine", "system", "image", "run", "python", "libraries", "locks"):
+        assert fact in manifest
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"scored_to": "2023-04-17"},
+        {"scored_from": "2023-04-17", "scored_to": "2024-04-08"},
+        {"span": "test"},
+        {"span": "tune", "scored_from": "2021-10-18", "scored_to": "2022-04-11"},
+        {"sales": "0" * 64},
+        {"sales": OPEN["vn2-zeros"]},
+        {"sales": None, "study": "fresh-lt"},
+        {"study": "fresh-lt"},
+        {"commit": "abc-changed"},
+        {"commit": "def"},
+    ],
+)
+def test_one_result_that_may_not_get_out_stops_them_all(
+    tmp_path: Path, change: dict[str, Any]
+) -> None:
+    save(tmp_path / "grid" / "one.json", CELL)
+    save(tmp_path / "grid" / "two.json", CELL | change)
+    with pytest.raises(Refused, match=r"^two\.json"):
+        put(tmp_path / "out", "grid", grid_files(tmp_path / "grid"))
+    assert not (tmp_path / "out").exists()
+
+
+@pytest.mark.parametrize("missing", ["study", "sales", "span", "scored_from", "scored_to"])
+def test_a_file_that_doesnt_say_what_it_is_stays_inside(tmp_path: Path, missing: str) -> None:
+    save(tmp_path / "one.json", {name: CELL[name] for name in CELL if name != missing})
+    with pytest.raises(Refused, match=r"^one\.json"):
+        grid_files(tmp_path)
+
+
+def test_nothing_to_publish_is_refused_too(tmp_path: Path) -> None:
+    with pytest.raises(Refused, match="nothing"):
+        put(tmp_path / "out", "grid", grid_files(tmp_path))
+
+
+def chosen(folder: Path, run: dict[str, Any] = RUN) -> dict[str, str]:
+    trial = {name: RUN[name] for name in ("stamp", "study", "sales", "span")}
+    trial |= {"scored_from": RUN["scored_from"], "scored_to": RUN["scored_to"]}
+    for spread, error in ((0.5, 1.2), (1.0, 1.1)):
+        found = trial | {"tried": {"spread": spread, "trees": {}}, "error": error}
+        save(folder / "forecasts" / f"{spread}.json", found)
+    save(folder / "levels" / "a.json", run)
+    settings = save(folder / "settings.json", {"window": 13, "spread": 1.0})
+    truth = save(folder / "truth.json", {"average": {"none": {"10": 1.5}}})
+    return tune_files(folder, settings, truth)
+
+
+def test_a_tuning_run_publishes_what_was_chosen_and_the_totals_behind_it(tmp_path: Path) -> None:
+    files = {name: json.loads(text) for name, text in chosen(tmp_path).items()}
+    assert files == {
+        "settings.json": {"window": 13, "spread": 1.0},
+        "truth.json": {"average": {"none": {"10": 1.5}}},
+        "spreads.json": {"0.5": 1.2, "1.0": 1.1},
+        "levels.json": {
+            "average/none/share/from-1.0": {
+                "cost": 30,
+                "lost_units": 1,
+                "emptied": 7,
+                "judged": 101,
+            }
+        },
+    }
+
+
+def test_a_tuning_run_publishes_nothing_about_a_later_year(tmp_path: Path) -> None:
+    with pytest.raises(Refused, match=r"^a\.json"):
+        chosen(tmp_path, CELL)
+
+
+def test_a_folder_that_was_touched_after_the_run_is_noticed(tmp_path: Path) -> None:
+    out = tmp_path / "out"
+    save(tmp_path / "grid" / "one.json", CELL)
+    save(tmp_path / "grid" / "two.json", CELL)
+    put(out, "grid", grid_files(tmp_path / "grid"))
+    whole = (out / "one.json").read_text()
+    check(out)
+    (out / "one.json").write_text(whole.replace("10", "11"))
+    with pytest.raises(Refused, match=r"one\.json"):
+        check(out)
+    (out / "one.json").unlink()
+    with pytest.raises(Refused, match=r"one\.json"):
+        check(out)
+    (out / "one.json").write_text(whole)
+    check(out)
+    (out / "three.json").write_text(whole)
+    with pytest.raises(Refused, match=r"three\.json"):
+        check(out)
+
+
+def test_too_much_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    save(tmp_path / "grid" / "one.json", CELL)
+    monkeypatch.setattr(pack, "MOST_BYTES", 50)
+    with pytest.raises(Refused, match="bytes"):
+        put(tmp_path / "out", "grid", grid_files(tmp_path / "grid"))
+    assert not (tmp_path / "out").exists()
+
+
+def test_the_printout_shows_no_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    save(tmp_path / "grid" / "one.json", CELL | {"cost": [7654, 3210], "lost_units": [987, 0]})
+    out = tmp_path / "out"
+    monkeypatch.setattr(pack, "RESULTS", {"grid": tmp_path / "grid"})
+    for words in (["grid", str(out)], ["check", str(out)]):
+        monkeypatch.setattr("sys.argv", ["pack.py", *words])
+        assert pack.main() == 0
+    said = capsys.readouterr().out
+    assert "1 file" in said
+    assert not any(number in said for number in ("7654", "3210", "10864", "987"))

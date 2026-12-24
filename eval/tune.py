@@ -172,7 +172,7 @@ def errors_of(
 ) -> list[float] | None:
     """The error of each candidate, or None if the time was up before all were tried.
 
-    Each one is kept on file, so nothing is worked out twice.
+    Each one is kept on file with what it was made from, so nothing is worked out twice.
     """
     began, errors = time.monotonic(), []
     for candidate in tried:
@@ -182,7 +182,16 @@ def errors_of(
         if kept is None or kept["stamp"] != stamp:
             if minutes is not None and time.monotonic() - began > minutes * 60:
                 return None
-            kept = {"stamp": stamp, "error": error(candidate)}
+            kept = {
+                "stamp": stamp,
+                "tried": candidate,
+                "error": error(candidate),
+                "study": study.name,
+                "sales": study.digest,
+                "span": span.name,
+                "scored_from": str(span.score_from),
+                "scored_to": str(span.end),
+            }
             save_result(path, kept)
         errors.append(float(kept["error"]))
     return errors

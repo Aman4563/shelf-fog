@@ -28,6 +28,7 @@ from shelffog.shop import Ledger, replay_with_notes
 ROOT = Path(__file__).resolve().parents[1]
 # What a result depends on, beside the sales. The rest of eval only chooses or reads results.
 LIBRARIES = ("numpy", "lightgbm")
+CPU = Path("/proc/cpuinfo")
 CODE = (
     "src/shelffog",
     "eval/measure.py",
@@ -97,9 +98,20 @@ def libraries() -> dict[str, str]:
     return {name: version(name) for name in LIBRARIES}
 
 
+def processor(text: str) -> str:
+    """The processor in what Linux says about it: a name, or an ARM one's maker and part number."""
+    known = ("model name", "CPU implementer", "CPU part")
+    lines = (line.partition(":") for line in text.splitlines())
+    return " ".join(
+        dict.fromkeys(value.strip() for name, _, value in lines if name.strip() in known)
+    )
+
+
+@cache
 def machine() -> str:
     """Trees may round differently on another kind."""
-    return f"{platform.system()} {platform.machine()}"
+    name = processor(CPU.read_text(encoding="utf-8")) if CPU.exists() else ""
+    return f"{platform.system()} {platform.machine()} {name}".strip()
 
 
 def stamp(run: Run, study: Study) -> str:

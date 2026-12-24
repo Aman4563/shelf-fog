@@ -1,5 +1,6 @@
 """What is written down about a run, checked against the shop itself."""
 
+import platform
 import subprocess
 from dataclasses import replace
 from pathlib import Path
@@ -16,7 +17,9 @@ from eval.measure import (
     commit,
     dead_rows,
     forecast_errors,
+    machine,
     measure,
+    processor,
     stamp,
 )
 from shelffog.level import WEEKLY, FixedLevel
@@ -146,6 +149,25 @@ def test_a_result_says_what_made_it_and_which_rows_opened_bare() -> None:
     assert sum(result["opened_without_stock"]) == 1
     # Rows 5 and 10 begin too late to open in this span.
     assert result["opened"] == [row not in (5, 10) for row in range(12)]
+
+
+ARM = """processor\t: 0
+BogoMIPS\t: 2000.00
+CPU implementer\t: 0x41
+CPU architecture: 8
+CPU part\t: 0xd49
+
+"""
+X86 = "processor\t: 0\nmodel\t\t: 1\nmodel name\t: Some 64-Core Processor\n\n"
+
+
+@pytest.mark.parametrize(
+    ("text", "name"), [(4 * ARM, "0x41 0xd49"), (2 * X86, "Some 64-Core Processor"), ("", "")]
+)
+def test_a_machine_is_known_by_its_processor(text: str, name: str) -> None:
+    """Machines of one architecture may still round differently. Linux names the processor."""
+    assert processor(text) == name
+    assert machine().startswith(f"{platform.system()} {platform.machine()}")
 
 
 def test_the_commit_is_marked_if_any_file_is_not_in_it(
