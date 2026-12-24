@@ -2,7 +2,8 @@
 
 Written on 24 December 2026, before the new trees had run on the real sales. The rule and its numbers
 haven't changed since. The [result of the first run](#result-of-the-first-run) was added below it on the
-same day: **with the settings of the older trees, the new loss is not shown to help.**
+same day: **with the settings of the older trees, the new loss is not shown to help.** A
+[second and last run](#a-second-and-last-run) follows, with one change and the same rule.
 
 Two descriptions were corrected before that result was opened. What the two kinds of trees see of an emptied week was
 corrected after the step on the tuning year. That the judged pair differs in three things, and not in two,
@@ -219,3 +220,28 @@ measurement and not a claim.
   branch `runs/grid-<name>`.
 - All numbers are worked out from the VN2 sales, published by SupChains under CC BY 4.0
   ([terms](DATA_TERMS.md)).
+
+## A second and last run
+
+Written on 24 December 2026, after the first result and before anything of this run had started.
+
+**Why.** The first run may have judged the settings and not the loss, because
+[the new trees may have stopped learning too early](#the-new-trees-may-have-stopped-learning-too-early).
+**This run is prompted by looking at the first one's results on the same validation year.**
+
+- **One thing changes.** The number of rounds for the count trees is chosen on the tuning year, by the
+  same score that chose the older trees' settings, from 100, 150, 200, 300, 450 and 700. The first run
+  had 100. **If the choice falls on 700, the run stops and nothing is claimed.** Then spread, targets and
+  levels are learned again as before.
+- **The score** is the error of the forecasts for the three weeks after each morning, with all sales
+  shown: the Tweedie deviance with power 1.5. While the rounds are chosen, the spread stays at the 0.65 of
+  the first run.
+- **The rule is the same, word for word**, as in [What counts as better](#what-counts-as-better): at
+  least 3% cheaper from every start, both intervals below zero, tuner `share`, lost sale at €1.
+- **This result stands, whichever way it goes, and there is no third run.**
+- **The older trees keep their settings**, which were tuned for them. They run again with all others, so
+  that everything compared comes from one machine and one commit.
+- **The final test.** If the new trees pass this run, they are one arm there. If they don't, they stay out.
+
+One thing is known beforehand. `floor` recovered less than 90% of the damage in the first run, and the
+older trees don't change. So the second half of the rule won't order a drop.
