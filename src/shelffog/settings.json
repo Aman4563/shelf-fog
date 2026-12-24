@@ -1,1 +1,14 @@
-{}
+{
+  "window": 26,
+  "alpha": 0.2,
+  "beta": 0.05,
+  "trees": {
+    "rounds": 100,
+    "leaves": 15,
+    "rate": 0.0367,
+    "least_in_leaf": 50,
+    "power": 1.33,
+    "columns": 0.86,
+    "l2": 1.0
+  }
+}

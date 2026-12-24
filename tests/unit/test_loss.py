@@ -5,7 +5,7 @@ from itertools import product
 
 import numpy as np
 import pytest
-from support.build import cut_off_sales
+from support.build import carried_sales, cut_off_sales
 
 from shelffog.loss import loss, slopes
 from shelffog.repair import Floats
@@ -211,6 +211,18 @@ def test_a_total_called_at_least_as_a_whole_overshoots(spread: float) -> None:
     assert any_week.mean() > 0.75
     # A total of three weeks has a third of their spread, so this is its own right one.
     assert best_mean(whole, any_week, spread / 3) > 1.1 * 18
+
+
+@pytest.mark.parametrize(("spread", "up_to"), [(0.5, 16), (1.0, 14)])
+def test_both_hold_in_a_shop_that_carries_its_stock_over(spread: float, up_to: int) -> None:
+    """There the rule for whole totals overshoots less, but still by more than 5%."""
+    sold, empty = carried_sales(spread, up_to)
+    assert empty.mean() == pytest.approx(0.4, abs=0.03)
+    units, marks = sold.reshape(-1, 3).astype(np.float64), empty.reshape(-1, 3)
+    assert units.sum(axis=1).mean() < 0.75 * 18
+    assert best_mean(units, marks, spread) == pytest.approx(18, rel=0.02)
+    whole, any_week = units.sum(axis=1, keepdims=True), marks.any(axis=1, keepdims=True)
+    assert best_mean(whole, any_week, spread / 3) > 1.05 * 18
 
 
 @pytest.mark.parametrize(("times", "low", "high"), [(0.5, 0.88, 0.94), (2.0, 1.12, 1.22)])

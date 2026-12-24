@@ -18,8 +18,8 @@ from shelffog.shop import Shop, replay
 NAMES = [
     f"{'YARDSTICK ' if view == 'all-sales' else ''}{name}/{view}/{tuner}/from-1.0"
     for name in roster.FORECASTERS
-    for view in roster.VIEWS
-    for tuner in ("share", "replay")
+    for view in roster.views_of(name)
+    for tuner in ("share", "adaptive", "replay")
 ]
 COSTS = {
     "average/none/share/from-1.0": 19562,
@@ -38,6 +38,14 @@ COSTS = {
     "tsb/floor/replay/from-1.0": 18460,
     "YARDSTICK tsb/all-sales/share/from-1.0": 21752,
     "YARDSTICK tsb/all-sales/replay/from-1.0": 17458,
+    "average/none/adaptive/from-1.0": 19878,
+    "average/drop/adaptive/from-1.0": 21884,
+    "average/floor/adaptive/from-1.0": 19262,
+    "YARDSTICK average/all-sales/adaptive/from-1.0": 18634,
+    "tsb/none/adaptive/from-1.0": 21980,
+    "tsb/drop/adaptive/from-1.0": 25238,
+    "tsb/floor/adaptive/from-1.0": 19914,
+    "YARDSTICK tsb/all-sales/adaptive/from-1.0": 19382,
 }
 # The sums inside the trees may be rounded differently on other machines. Here, a Mac with Apple's
 # processor and Linux on x86-64 agree.
@@ -50,6 +58,22 @@ TREES = {
     "trees/floor/replay/from-1.0": 22942,
     "YARDSTICK trees/all-sales/share/from-1.0": 20144,
     "YARDSTICK trees/all-sales/replay/from-1.0": 18334,
+    "trees/none/adaptive/from-1.0": 21790,
+    "trees/drop/adaptive/from-1.0": 25210,
+    "trees/floor/adaptive/from-1.0": 20098,
+    "YARDSTICK trees/all-sales/adaptive/from-1.0": 18686,
+    "count-trees/none/share/from-1.0": 23300,
+    "count-trees/none/adaptive/from-1.0": 22818,
+    "count-trees/none/replay/from-1.0": 30730,
+    "count-trees/floor/share/from-1.0": 21854,
+    "count-trees/floor/adaptive/from-1.0": 20904,
+    "count-trees/floor/replay/from-1.0": 21710,
+    "count-trees/censored/share/from-1.0": 22118,
+    "count-trees/censored/adaptive/from-1.0": 19594,
+    "count-trees/censored/replay/from-1.0": 20496,
+    "YARDSTICK count-trees/all-sales/share/from-1.0": 19848,
+    "YARDSTICK count-trees/all-sales/adaptive/from-1.0": 18500,
+    "YARDSTICK count-trees/all-sales/replay/from-1.0": 18024,
 }
 
 

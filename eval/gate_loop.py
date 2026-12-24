@@ -17,7 +17,7 @@ from the same products or stores. The year is the same in all of them.
 
 import argparse
 import sys
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -132,10 +132,15 @@ def cells() -> list[Cell]:
     return tuned_cells(STUDY) + fixed_cells() + tuned_cells(ZEROS)
 
 
-def read(folder: Path, truth: TruthLevels) -> dict[Cell, dict[str, Any]]:
-    """A fixed level is left out only if the cheapest one was the highest there is."""
+def read(
+    folder: Path, truth: TruthLevels, needed: Sequence[Cell] = ()
+) -> dict[Cell, dict[str, Any]]:
+    """A fixed level is left out only if the cheapest one was the highest there is.
+
+    ``needed`` are the cells that a judge reads. Without them, they are those of this one.
+    """
     found = {}
-    for cell in cells():
+    for cell in needed or cells():
         try:
             planner = cell.planner(truth)
         except LevelAtEdge:
@@ -153,7 +158,7 @@ def read(folder: Path, truth: TruthLevels) -> dict[Cell, dict[str, Any]]:
     return found
 
 
-def check(results: Results) -> None:
+def check(results: Results, needed: Sequence[Cell] = ()) -> None:
     """All cells there, all about the same rows and weeks, and each one labelled as what it is."""
     everywhere = (
         *("code", "commit", "libraries", "machine"),
@@ -161,7 +166,7 @@ def check(results: Results) -> None:
     )
     in_a_study = ("sales", "opened", "opened_without_stock")
     first: dict[str, Mapping[str, Any]] = {}
-    for cell in cells():
+    for cell in needed or cells():
         if cell not in results:
             if cell.tuner == "truth":
                 continue
