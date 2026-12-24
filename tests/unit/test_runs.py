@@ -152,5 +152,7 @@ def test_its_actions_are_pinned_and_keep_no_login() -> None:
 
 def test_its_parts_cover_every_run_once() -> None:
     parts = WORKFLOW["env"]["PARTS"].split()
-    keys = [cell.key for cell in read_cells()] + [key for key, _ in sweep()]
-    assert {sum(part in key for part in parts) for key in keys} == {1}
+    assert {sum(part in cell.key for part in parts) for cell in read_cells()} == {1}
+    found = [run for part in parts for run in sweep(part)]
+    assert len(found) == len(sweep()) and set(found) == set(sweep())
+    assert all(sweep(part) for part in parts)

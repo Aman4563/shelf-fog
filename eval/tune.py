@@ -31,7 +31,7 @@ import hashlib
 import json
 import sys
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any
@@ -61,7 +61,7 @@ from shelffog.level import LEVELS, WEEKLY
 from shelffog.loss import loss
 from shelffog.registry import write_whole
 from shelffog.repair import Floats, History
-from shelffog.roster import FORECASTERS, ROSTER, name_of, views_of
+from shelffog.roster import AIMING, FORECASTERS, ROSTER, name_of, views_of
 from shelffog.rules import Flags, Units
 from shelffog.settings import FILE, LOST, read_settings
 
@@ -283,11 +283,11 @@ def sweep(only: str = "") -> Todo:
         for view in views_of(forecaster)
         for level in LEVELS
     ]
-    return [
+    runs = [
         (name.replace("/", ".").replace(" ", "."), Run("vn2", TUNE, name, LOST[0]))
         for name in names
-        if only in name
     ]
+    return [(key, run) for key, run in runs if only in key]
 
 
 def learn(results: Callable[[str], dict[str, Any]]) -> tuple[Any, Any, list[str]]:
@@ -316,6 +316,16 @@ def learn(results: Callable[[str], dict[str, Any]]) -> tuple[Any, Any, list[str]
                         share = sum(run["emptied"]) / sum(run["judged"])
                         targets.setdefault(forecaster, {})[str(lost)] = share
     return targets, levels, edges
+
+
+def lacking(targets: Mapping[str, Mapping[str, float]]) -> list[str]:
+    """The targets that a cell of the grid needs, and that couldn't be learned."""
+    needed = {(cell.forecaster, cell.lost) for cell in read_cells() if cell.tuner in AIMING}
+    return [
+        f"{name}, lost sale at {lost}"
+        for name, lost in sorted(needed)
+        if str(lost) not in targets.get(name, {})
+    ]
 
 
 def cost_at(result: dict[str, Any], lost: int) -> int:
@@ -364,7 +374,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Choose settings on the tuning period.")
     parser.add_argument("what", choices=["time", "forecasts", "spread", "levels"])
     parser.add_argument("--minutes", type=float, help="start nothing new after this time")
-    parser.add_argument("--only", default="", help="levels: only planners with this in their name")
+    parser.add_argument("--only", default="", help="levels: only runs with this in their file name")
     parser.add_argument("--results", type=Path, default=RESULTS)
     parser.add_argument("--cache", type=Path, default=CACHE)
     asked = parser.parse_args()
@@ -417,6 +427,9 @@ def levels_step(
     truth: Path = TRUTH,
 ) -> int:
     todo = sweep(only)
+    if not todo:
+        print(f"no planner has {only!r} in the name of its file", file=sys.stderr)
+        return 2
     missing = [run.planner for _, run in todo if run.planner not in ROSTER]
     if missing:
         print(f"{len(missing)} planners have no settings yet: run the step 'forecasts'")
@@ -441,15 +454,10 @@ def levels_step(
         print(f"the cheapest level is the highest there is, so it is not used: {edge}")
     update(settings, {"targets": targets})
     print(f"the targets are in {settings.name} and the yardsticks' levels in {truth.name}")
-    lacking = [
-        f"{name}, lost sale at {lost}"
-        for name in FORECASTERS
-        for lost in LOST
-        if str(lost) not in targets.get(name, {})
-    ]
-    for one in lacking:
+    missed = lacking(targets)
+    for one in missed:
         print(f"no target, so the planners that need it can't run: {one}")
-    return 1 if lacking else 0
+    return 1 if missed else 0
 
 
 if __name__ == "__main__":

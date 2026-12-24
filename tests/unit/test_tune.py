@@ -9,7 +9,7 @@ import pytest
 from support.studies import SHORT, made_up, use_test_settings
 
 from eval import tune
-from eval.arms import read_truth
+from eval.arms import read_cells, read_truth
 from eval.periods import TUNE
 from eval.tune import (
     SPREADS,
@@ -119,13 +119,23 @@ def test_nothing_to_judge_gives_no_target() -> None:
     assert levels["trees"]["none"]["10"] == 0.0
 
 
+def test_only_a_target_that_the_grid_needs_is_missed() -> None:
+    whole = {name: {"10": 0.1, "4": 0.2, "2": 0.3} for name in FORECASTERS}
+    assert tune.lacking(whole) == []
+    # The count trees run at one cost of a lost sale only.
+    assert tune.lacking(whole | {"count-trees": {"10": 0.1}}) == []
+    assert tune.lacking(whole | {"count-trees": {"4": 0.2}}) == ["count-trees, lost sale at 10"]
+    short = ["tsb, lost sale at 2", "tsb, lost sale at 4"]
+    assert tune.lacking(whole | {"tsb": {"10": 0.1}}) == short
+
+
 def test_the_sweep_runs_every_level_on_the_tuning_period() -> None:
     runs = sweep()
     assert len(runs) == 4 * 4 * len(LEVELS)
     assert {run.span for _, run in runs} == {TUNE}
     assert all(run.planner.startswith("YARDSTICK ") for _, run in runs)
     assert all(key.startswith("YARDSTICK.") for key, _ in runs)
-    assert len(sweep("tsb/drop")) == len(LEVELS)
+    assert len(sweep("tsb.drop")) == len(LEVELS)
 
 
 def test_what_is_tried() -> None:
@@ -222,6 +232,8 @@ def test_the_levels_are_learned_and_written_down(
 
     monkeypatch.setattr(tune, "sweep", few)
     monkeypatch.setattr(tune, "FORECASTERS", ("average",))
+    cells = [cell for cell in read_cells() if cell.forecaster == "average"]
+    monkeypatch.setattr(tune, "read_cells", lambda: cells)
     study = made_up(size=9)
     assert tune.levels_step(lambda name: study, tmp_path, settings=settings, truth=truth) == 0
     levels = read_truth(truth)
@@ -349,3 +361,22 @@ def test_the_spread_joins_the_other_settings(
     assert tune.spread_step(made_up(), tmp_path, settings=path) == 0
     assert json.loads(path.read_text()) == chosen | {"spread": 1.6}
     assert read_settings(path).spread == 1.6
+
+
+def test_the_time_is_estimated_for_both_kinds_of_trees(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(tune, "LARGEST", replace(tree_trials()[0], rounds=5))
+    parts = tune.estimate(made_up())
+    for name, tried, levels, cells in (("trees", 50, 148, 120), ("count-trees", 14, 148, 40)):
+        for part in ("one fit", "one forecast", f"{tried} trials", f"{levels} fixed levels"):
+            assert parts[f"{name}, {part}"] > 0
+        assert parts[f"{name}, {cells} cells"] > 0
+    assert len(parts) == 2 * 5
+
+
+def test_a_part_without_a_planner_is_refused(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Else a slip in its name would look like a part that is done."""
+    assert tune.levels_step(lambda name: made_up(), tmp_path, only="average/none") == 2
+    assert "no planner" in capsys.readouterr().err
+    assert not list(tmp_path.rglob("*.json"))
