@@ -149,7 +149,8 @@ to learn from it:
 The trees have fixed seeds and use at most 2 threads. They give the same result on every run on one machine.
 **They can differ between kinds of machines**, because sums may be rounded in another way there. In
 the small made-up shop of the tests, a Mac with Apple's processor and Linux on x86-64 agree. That
-doesn't show that they agree on the real sales.
+doesn't show that they agree on the real sales. There, the costs of the older trees came out the same on
+such a Mac and on Linux on ARM, to the last printed digit. The count trees ran on ARM only.
 
 **Tuners.** All three see only the shop's own log:
 
@@ -185,7 +186,7 @@ week. The replay starts on 2021-04-12 and its stock is never restarted, so by th
 begins each planner has lived for a year with its own decisions.
 
 Forecast settings are chosen by their error on recorded sales, with all sales shown and no shop
-involved, so all three views get the same ones. The target of `share` is learned with all sales shown
+involved, so every view gets the same ones. The target of `share` is learned with all sales shown
 too. **Both favour the yardstick that is shown all sales**, so part of the damage may come from there.
 
 **Heavy runs** use the free machines that GitHub lends to public projects, one machine for all that is
