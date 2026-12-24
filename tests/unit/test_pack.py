@@ -59,6 +59,8 @@ def test_the_cells_of_a_grid_get_out_unchanged(tmp_path: Path) -> None:
     assert manifest["step"] == "grid" and set(manifest["files"]) == {"one.json", "two.json"}
     for fact in ("commit", "machine", "system", "image", "run", "python", "libraries", "locks"):
         assert fact in manifest
+    # The numbers are worked out from somebody's sales, and the files are open to everyone.
+    assert "SupChains" in manifest["data"]["source"] and manifest["data"]["licence"] == "CC-BY-4.0"
 
 
 @pytest.mark.parametrize(

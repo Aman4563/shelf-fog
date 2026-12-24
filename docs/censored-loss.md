@@ -13,10 +13,11 @@ the mark itself instead. Is that worth having beside `floor`?
 
 | | `trees` with `floor` | `count-trees` with `censored` |
 |---|---|---|
-| Trees, their inputs and settings | the same | the same |
+| Columns and settings of the trees | the same | the same |
+| An emptied week among the inputs | the forecast of that time, if higher | its sales, without a mark |
 | Loss | Tweedie, on the total of three weeks | negative binomial, on each of the three weeks |
-| A week that left goods on the shelf | its sales | the chance of exactly its sales, P(D = x) |
-| A week that ended empty | the forecast of that time, if higher | the chance of that many or more, P(D ≥ x) |
+| A week that left goods on the shelf, in the loss | its sales | the chance of exactly its sales, P(D = x) |
+| An emptied week, in the loss | the forecast of that time, if higher | the chance of that many or more, P(D ≥ x) |
 
 The negative binomial has mean *m* and variance *m* + spread × *m*². The three weeks of a total share
 one mean. The code is in `src/shelffog/loss.py`, and the tests check the loss and its gradient against
@@ -78,8 +79,8 @@ anything.
 - The 3% and the 90% were fixed before any planner had run on the real sales. How to read them, from
   every start and with both intervals, was fixed on 24 December.
 - By then the older trees had run on the validation year, on another kind of machine. `floor` recovered
-  about 80%, 70% and 32% of their damage from the three starts. **So the second half of the rule was
-  unlikely to be met, and a drop was unlikely, whatever the new trees do.**
+  about 80%, 70% and 32% of their damage from the starts 1, 1.5 and 2. **So the second half of the rule
+  was unlikely to be met, and a drop was unlikely, whatever the new trees do.**
 - Most of that damage was holding cost: the trees ordered too much. So it is not shown to come from
   hidden demand, and what `floor` recovers there isn't either.
 - The new trees had run on made-up sales only, with every view.
@@ -88,7 +89,8 @@ anything.
 
 - It is about boosted trees on one dataset and one year. It says nothing about the moving average.
 - Recorded sales stand in for demand, so what the real shelves hid stays hidden.
-- The trees are not told which of their inputs were cut off. Their loss knows, their inputs don't.
+- The new trees are not told which of their inputs were cut off. Their loss knows, their inputs
+  don't: a week that sold 3 and emptied looks like any other week that sold 3.
 
 ## A level that adjusts itself
 

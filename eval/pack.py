@@ -9,8 +9,8 @@ they keep, and they keep only what this script lets out. It is a second lock bes
 which are known here by their hash, and scored in the year that belongs to the step. One result that
 breaks this stops them all.
 
-Beside the results lies ``manifest.json``: the machine, the libraries, the commit and the hash of
-every file. This script never prints a result.
+Beside the results lies ``manifest.json``: the source of the sales and its licence, the machine, the
+libraries, the commit and the hash of every file. This script never prints a result.
 """
 
 import argparse
@@ -30,6 +30,7 @@ if __name__ == "__main__":  # so that this file can be run by its path
 from eval.arms import TRUTH
 from eval.grid import CACHE
 from eval.measure import ROOT, commit, libraries, machine
+from shelffog.data import sources
 from shelffog.registry import write_whole
 from shelffog.settings import FILE
 
@@ -111,8 +112,10 @@ def put(out: Path, step: str, files: Mapping[str, str]) -> None:
     size = sum(len(zlib.compress(text.encode())) for text in files.values())
     if size > MOST_BYTES:
         raise Refused(f"{size:,} bytes are more than the {MOST_BYTES:,} that may be kept")
+    data = sources()["vn2"]
     manifest = {
         "step": step,
+        "data": {"source": data.source, "licence": data.licence},
         "commit": commit(),
         "machine": machine(),
         "system": platform.platform(),
