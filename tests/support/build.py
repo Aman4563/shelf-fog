@@ -54,3 +54,19 @@ def open_log(shop: Shop, history: Observed | None = None, all_sales_shown: bool 
         shop.stock,
         shop.open_now,
     )
+
+
+def cut_off_sales(spread: float, size: int = 160, weeks: int = 60) -> tuple[Units, Flags]:
+    """Made-up sales of a shop where 6 units a week are wanted, and the marks of empty shelves.
+
+    The stock is drawn apart from demand, and gets smaller until 40% of the weeks end empty. A shelf
+    that met demand exactly is marked too, as in the shop.
+    """
+    wanted = np.random.default_rng(3).negative_binomial(
+        1 / spread, 1 / (1 + spread * 6), (size, weeks)
+    )
+    for level in np.arange(8, 0, -0.02):
+        stock = np.random.default_rng(4).poisson(6 * level, wanted.shape)
+        if (wanted >= stock).mean() >= 0.4:
+            break
+    return np.minimum(wanted, stock), wanted >= stock

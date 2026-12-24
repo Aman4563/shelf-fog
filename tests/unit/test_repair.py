@@ -28,7 +28,13 @@ SOLD_4_AND_EMPTY = log_of(units([5, 4]), flags([0, 1]))
 
 @pytest.mark.parametrize(
     ("how", "forecast", "value", "weight"),
-    [("none", 6.5, 4, 1), ("drop", 6.5, 4, 0), ("floor", 6.5, 6.5, 1), ("floor", 3.0, 4, 1)],
+    [
+        ("none", 6.5, 4, 1),
+        ("drop", 6.5, 4, 0),
+        ("floor", 6.5, 6.5, 1),
+        ("floor", 3.0, 4, 1),
+        ("censored", 6.5, 4, 1),
+    ],
 )
 def test_sold_4_and_empty(how: str, forecast: float, value: float, weight: float) -> None:
     history = repair(SOLD_4_AND_EMPTY, how, np.array([forecast]))
@@ -62,9 +68,11 @@ def test_a_bare_shelf_wanted_at_least_nothing() -> None:
     assert repair(log, "none", np.array([2.0])).weight.tolist() == [[1, 1]]
     assert repair(log, "drop", np.array([2.0])).weight.tolist() == [[1, 0]]
     assert repair(log, "floor", np.array([2.0])).value.tolist() == [[2, 2]]
+    bare = repair(log, "censored", np.array([2.0]))
+    assert (bare.value.tolist(), bare.at_least.tolist()) == ([[2, 0]], [[False, True]])
 
 
-@pytest.mark.parametrize("how", ["none", "drop", "floor"])
+@pytest.mark.parametrize("how", ["none", "drop", "floor", "censored"])
 def test_nothing_counts_before_the_first_sale_or_without_a_record(how: str) -> None:
     log = log_of(units([0, 0, 3, 0, 0]), flags([0, 0, 0, 0, 0]), hidden=flags([0, 1, 0, 1, 0]))
     assert repair(log, how, np.array([5.0])).weight.tolist() == [[0, 0, 1, 0, 1]]
@@ -75,7 +83,7 @@ def test_a_log_that_shows_all_sales_is_never_repaired() -> None:
     history = repair(log, "none", np.array([9.0]))
     assert history.value.tolist() == [[5, 4]]
     assert not history.at_least.any()
-    for how in ("drop", "floor"):
+    for how in ("drop", "floor", "censored"):
         with pytest.raises(ValueError, match="nothing to repair"):
             repair(log, how, np.array([9.0]))
 

@@ -9,8 +9,9 @@ from typing import Any, Protocol
 
 import numpy as np
 
+from shelffog.loss import slopes
 from shelffog.repair import Floats, History, mean_before
-from shelffog.rules import Units
+from shelffog.rules import Flags, Units
 
 YEAR = 52
 
@@ -129,6 +130,21 @@ class TreeSettings:
     l2: float
 
 
+@dataclass(frozen=True, eq=False)
+class Examples:
+    """What trees learn from: one line per row and past morning.
+
+    ``total`` is what was sold in the periods that an order must last for. ``units`` and
+    ``at_least``, [line, period], hold each of these periods by itself, with its mark.
+    """
+
+    columns: Floats
+    groups: list[int]
+    total: Floats
+    units: Floats
+    at_least: Flags
+
+
 class Trees:
     """Boosted trees (LightGBM, Tweedie loss): one model for all rows.
 
@@ -153,10 +169,9 @@ class Trees:
         return self._model is not None
 
     def _parameters(self, examples: int) -> dict[str, Any]:
+        """How the trees grow, whatever their loss."""
         found = asdict(self.settings)
         return {
-            "objective": "tweedie",
-            "tweedie_variance_power": found["power"],
             "num_leaves": found["leaves"],
             "learning_rate": found["rate"],
             "min_data_in_leaf": found["least_in_leaf"],
@@ -183,12 +198,27 @@ class Trees:
         target = (sums[:, mornings + self.cover] - sums[:, mornings]).ravel()[use]
         if len(target) < self.LEAST or not (target > 0).any():
             return
+        columns, groups = features(history, mornings)
+        ahead = mornings[:, None] + np.arange(self.cover)
+        units, marks = (
+            part[:, ahead].reshape(-1, self.cover)[use]
+            for part in (history.value, history.at_least)
+        )
+        self._model = self._learn(Examples(columns[use], groups, target, units, marks))
+
+    def _learn(self, found: Examples) -> Any:
         # Imported here and not above: OpenMP doesn't survive in a process that forks after it.
         import lightgbm
 
-        columns, groups = features(history, mornings)
-        examples = lightgbm.Dataset(columns[use], target, categorical_feature=groups)
-        self._model = lightgbm.train(self._parameters(len(target)), examples, self.settings.rounds)
+        examples = lightgbm.Dataset(found.columns, found.total, categorical_feature=found.groups)
+        parameters = self._parameters(len(found.total)) | {
+            "objective": "tweedie",
+            "tweedie_variance_power": self.settings.power,
+        }
+        return lightgbm.train(parameters, examples, self.settings.rounds)
+
+    def _expected(self, columns: Floats) -> Floats:
+        return np.asarray(self._model.predict(columns, num_threads=1), np.float64)
 
     def total(self, history: History, t: int, periods: int) -> Floats:
         _check(history, t)
@@ -198,9 +228,66 @@ class Trees:
         if self._model is None:
             return usual
         columns, _ = features(history, np.array([t]))
-        forecast = np.asarray(self._model.predict(columns, num_threads=1), np.float64)
         # A row without a single usable period has nothing to learn from.
-        return np.where((history.weight > 0).any(axis=1), forecast, usual)
+        return np.where((history.weight > 0).any(axis=1), self._expected(columns), usual)
+
+
+class CountTrees(Trees):
+    """The same trees with a loss for whole units, the negative binomial of ``loss.py``.
+
+    They believe every record. A total is split into its periods, which share one mean, and
+    ``spread`` is that of one period. With nothing cut off, that is the same as the plain loss of
+    the total.
+    """
+
+    reads_marks = False
+    STEPS = 10  # towards the best single mean, which is where the trees start
+
+    def __init__(self, settings: TreeSettings, spread: float, cover: int) -> None:
+        super().__init__(settings, cover)
+        if not spread > 0:
+            raise ValueError("the spread must be above 0")
+        self.spread = spread
+        self._begin = 0.0
+
+    def _learn(self, found: Examples) -> Any:
+        import lightgbm
+
+        at_least = found.at_least if self.reads_marks else np.zeros_like(found.at_least)
+
+        def objective(score: Floats, _: Any) -> tuple[Floats, Floats]:
+            """``score`` is the logarithm of each total's mean."""
+            mean = np.exp(score)[:, None] / self.cover
+            gradient, curvature = slopes(found.units, at_least, mean, self.spread)
+            return gradient.sum(axis=1), curvature.sum(axis=1)
+
+        # With a loss from outside, LightGBM starts at 0 and leaves the start out of its forecasts.
+        # Its own losses start at the best single mean. Only without marks is that the mean sale.
+        start = np.full(len(found.total), np.log(found.total.mean()))
+        for _ in range(self.STEPS):
+            gradient, curvature = objective(start, None)
+            start -= gradient.sum() / curvature.sum()
+        self._begin = float(start[0])
+        examples = lightgbm.Dataset(
+            found.columns, found.total, init_score=start, categorical_feature=found.groups
+        )
+        parameters = self._parameters(len(found.total)) | {"objective": objective}
+        return lightgbm.train(parameters, examples, self.settings.rounds)
+
+    def _expected(self, columns: Floats) -> Floats:
+        found: Floats = np.exp(self._begin + super()._expected(columns))
+        return found
+
+
+class CensoredTrees(CountTrees):
+    """Count trees that know which shelves emptied: at least that many units were wanted there.
+
+    Each period of a total is judged by itself. To call the whole total "at least" as soon as one of
+    its periods ended empty would throw away which one it was, and overshoot: ``test_loss.py`` shows
+    by how much on made-up sales.
+    """
+
+    reads_marks = True
 
 
 def features(history: History, mornings: Units) -> tuple[Floats, list[int]]:

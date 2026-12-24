@@ -15,7 +15,7 @@ from shelffog.log import ShopLog
 from shelffog.rules import Flags, fixed
 
 Floats = npt.NDArray[np.float64]
-How = Literal["none", "drop", "floor"]
+How = Literal["none", "drop", "floor", "censored"]
 
 
 @dataclass(frozen=True, eq=False, slots=True)
@@ -73,6 +73,8 @@ def repair(log: ShopLog, how: How, current: Floats, window: int = 13) -> History
     - "floor" puts the forecast then in force in their place, if it is higher than the sales. Where
       there was none, or a negative one, it takes the mean of the last ``window`` periods before
       that did not end empty.
+    - "censored" keeps the record as what it is, a lower limit. It is for a forecaster that reads
+      the marks in ``at_least``; to any other one it is the same as "none".
     """
     if how not in get_args(How):
         raise ValueError(f"no repair is called {how!r}")
