@@ -154,14 +154,22 @@ function key({ sold, endedEmpty, nothingToSell }: ShelfLog): void {
   );
 }
 
+/** Safari forgets a click if the words under it are put in anew, so they stay unless they change. */
+function write(id: string, words: string): void {
+  if ($(id).textContent !== words) $(id).textContent = words;
+}
+
 function buttons(): void {
   if (!log) return;
   if (document.activeElement !== units || Number(units.value) !== order) units.value = String(order);
-  $("go").textContent = isOver(log) ? "Lift the fog" : `Order ${order}`;
-  $("again").textContent = `${order} every week until the shelf is empty`;
-  $("rush").textContent = log.sold.length
-    ? `Run the rest with ${order} a week`
-    : `No time? Run all ${log.weeks} weeks with ${order}.`;
+  write("go", isOver(log) ? "Lift the fog" : `Order ${order}`);
+  write("again", `${order} every week until the shelf is empty`);
+  write(
+    "rush",
+    log.sold.length
+      ? `Run the rest with ${order} a week`
+      : `No time? Run all ${log.weeks} weeks with ${order}.`,
+  );
 }
 
 function setOrder(wish: number): void {

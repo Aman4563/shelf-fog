@@ -278,7 +278,7 @@ rows of numbers in the order that NumPy does.
 
 ```sh
 uv run shelffog fetch vn2
-cd web && npm ci && npx playwright install chromium && npm test
+cd web && npm ci && npx playwright install chromium webkit && npm test
 ```
 
 ### The page
