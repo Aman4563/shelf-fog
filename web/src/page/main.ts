@@ -387,9 +387,9 @@ function look(event: MouseEvent): void {
 }
 $("scene").addEventListener("pointermove", look);
 $("scene").addEventListener("click", (event) => {
-  const lifts = ending !== null && motion.runs; // then it only means: go on to the end
+  const onward = ending !== null && motion.runs; // while the fog lifts, it only means: go on to the end
   motion.finish();
-  if (!lifts) look(event);
+  if (!onward) look(event);
 });
 $("scene").addEventListener("pointerleave", () => tell(latest));
 
