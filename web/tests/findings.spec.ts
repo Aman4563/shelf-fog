@@ -26,6 +26,9 @@ test("the numbers of the training loss are those of the published files", () => 
   expect(question).toBe("Can a forecast learn more if it knows what an empty shelf means?");
   expect(changes).toHaveLength(6);
   expect(answer).toContain("Not shown, in two runs over 599 such shelves.");
+  // The judged pair are trees, and what holds for them says nothing about this page's planners.
+  for (const text of RUNS) expect(text).toContain("1. count-trees with censored against trees with floor");
+  expect(answer).toContain("This was tried with boosted trees, not with the planners of this page.");
   expect(answer).toContain(
     `cost ${Math.min(...changes).toFixed(1)}% to ${Math.max(...changes).toFixed(1)}% less`,
   );
