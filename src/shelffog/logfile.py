@@ -4,7 +4,7 @@ It holds one JSON object. ``what`` says whose log it is. ``weeks`` has the date 
 on record begins, 7 days apart. ``first_order`` is the one on which the first order was placed, or
 the next one if that is still to come. ``rows`` has the ``id``, ``store``, ``product`` and
 ``groups`` of each product in a store, as in ``Row``, and none twice. All other parts have one line
-per row:
+per row, in the same order:
 
 - One entry for each week: the units ``sold`` and ``ordered``, and the marks 0 or 1 that
   ``Observed`` explains, ``ended_empty``, ``not_observed`` and ``nothing_to_sell``.
@@ -20,10 +20,14 @@ and the week.
   unless the week is ``not_observed``. Without the mark, its shelf looks like one with goods left,
   and the next orders get too small. If it had nothing, the week needs the mark ``nothing_to_sell``
   too. Without that, it counts as a shelf that sold out, and the next orders get too large.
-- A byte-order mark at the front of the file is refused, and so is a code above 1,000,000,000, such
-  as a bar code of 13 digits for a ``product``.
+- A byte-order mark at the front of the file is refused, and so is a key that is there twice, or a
+  code above 1,000,000,000, such as a bar code of 13 digits for a ``product``.
 - Not checked is whether the stock of two mornings fits what was delivered and sold between them,
-  because real goods also break or get lost.
+  because real goods also break or get lost. So nothing asks for the mark ``ended_empty`` where a
+  shelf emptied that way, nor before the first order, though such weeks need it just as much.
+- Two things can be right, so ``doubts`` only says them: goods on the shelf on the morning after a
+  week marked ``ended_empty``, which a count may have found, and rows without ``groups`` among
+  others that have some.
 """
 
 import json
@@ -74,13 +78,68 @@ def save_log(path: Path, log: ShopLog, first: int, what: str) -> None:
 def read_log(path: Path) -> tuple[ShopLog, int]:
     """A log that was checked, and the period of its first order."""
     try:
-        found = json.loads(path.read_text(encoding="utf-8"))
+        found = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_object)
     except (OSError, ValueError, RecursionError) as error:
         raise LogError(f"{path.name} holds no JSON: {error}") from error
+    except LogError as error:
+        raise LogError(f"{path.name}: {error}") from error
     try:
         return _checked(found)
     except LogError as error:
         raise LogError(f"{path.name}: {error}") from error
+
+
+def doubts(log: ShopLog) -> list[str]:
+    """What looks wrong in a log that was checked, but can be right: one line for each kind.
+
+    A count can find goods on a shelf that everybody took for empty. Only open weeks are looked at,
+    because stock from before a row opens isn't this shop's.
+    """
+    empty, nothing = log.open[:, :-1] & log.ended_empty, log.nothing_to_sell
+    left = log.shelf[:, 1:].sum(axis=2) > 0
+    lines = []
+    for marked, kind, marks in [
+        (empty & ~nothing, "sold out", 'the mark "ended_empty" is'),
+        (
+            empty & nothing,
+            "ones with nothing to sell",
+            'the marks "ended_empty" and "nothing_to_sell" are',
+        ),
+    ]:
+        odd = np.argwhere((marked & left).T)  # [week, row], so that the latest week is the last
+        if len(odd):
+            week, row = odd[-1].tolist()
+            lines.append(
+                f"in {_of(len(odd), int(marked.sum()), f'open weeks marked as {kind}')}, goods "
+                "were on the shelf the next morning, before the delivery, most recently in row "
+                f"{_shown(log.rows[row].id)} after the week of {log.date_of(week)}. If {marks} "
+                "wrong there, the next orders get too large. If the goods stand under "
+                '"transit" as well, they count twice, and the orders get too small.'
+            )
+    bare = [row.id for row in log.rows if not row.groups]
+    if 0 < len(bare) < len(log.rows):
+        lines.append(
+            f'"groups" is empty for {_of(len(bare), len(log.rows), "rows")}, such as row '
+            f"{_shown(bare[0])}, and not for the others. The trees learn from it which rows are "
+            "alike, so the next orders of all rows can get too large or too small."
+        )
+    return lines
+
+
+def _of(part: int, whole: int, what: str) -> str:
+    return f"{part:,} of {whole:,} {what} ({100 * part / whole:.3g}%)"
+
+
+def _object(pairs: Sequence[tuple[str, object]]) -> dict[str, object]:
+    """Of two equal keys, only the last one would count, and nobody would know of the other."""
+    found: dict[str, object] = {}
+    for key, value in pairs:
+        if key in found:
+            raise LogError(
+                f"the key {_shown(key)} is there twice, the second time after {_shown(found)}"
+            )
+        found[key] = value
+    return found
 
 
 def _checked(found: object) -> tuple[ShopLog, int]:
@@ -235,8 +294,8 @@ def _refuse_contradictions(
         ),
         (
             sold_all & ~empty,
-            "sold {sold} in the week of {day}, which is all it had, but its shelf isn't marked as "
-            "empty",
+            "sold {sold} in the week of {day}, which is all it had, so it needs a 1 there under "
+            '"ended_empty"',
         ),
         (
             is_open[:, :-1] & (sold > there[:, :-1]),
