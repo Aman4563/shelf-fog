@@ -143,8 +143,9 @@ CHOSEN = {
     "rule": RULE,
 }
 TOGETHER = {
-    "changes": "The planners' season comes from the average sales of all 599 rows, up to the week "
-    "of 2023-04-03. From the week of 2022-10-17 on, these are the sales of simulated shops.",
+    "changes": "The season that the planners expect comes from the average sales of all 599 rows, "
+    "up to the week of 2023-04-03. From the week of 2022-10-17 on, these are the sales of "
+    "simulated shops.",
     "what": "What the page's planners take from a shop of all 599 rows, opened on 2022-10-17 too "
     "and run by the same planner. 'averages': what a row sold in each week from 2021-04-12 on, on "
     "average over the rows with a usable record, as the planner reads it. The season factors of a "
