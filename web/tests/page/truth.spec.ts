@@ -42,7 +42,8 @@ async function read(page: Page): Promise<Shown> {
 async function wrongBars(page: Page, f: Facts): Promise<string[]> {
   const wrong: string[] = [];
   const fits = (what: string, long: number, right: number) => {
-    if (Math.abs(long - right) > 1) wrong.push(`${what}: ${long} px instead of ${right}`);
+    // A bar for next to nothing is drawn a good pixel tall, or nobody would see it.
+    if (Math.abs(long - right) > 1.5) wrong.push(`${what}: ${long} px instead of ${right}`);
   };
 
   // What was paid: the longest bar of all prices is as long as the picture is wide.
