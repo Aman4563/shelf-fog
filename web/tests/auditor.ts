@@ -98,7 +98,7 @@ const tenths = (euros: string) => Math.round(Number(euros) * 10);
 const OFTEN = "(once|twice|\\S+ times)";
 
 /** Under 3% apart, the page says that it hardly matters. */
-const close = (none: number, all: number) => none === all || Math.abs(none - all) / all < 0.03;
+const close = (none: number, all: number) => none !== all && Math.abs(none - all) / all < 0.03;
 
 type Check = [RegExp, (found: string[], facts: Facts) => boolean];
 
@@ -166,6 +166,10 @@ const ANSWER = (price: number): Check[] => [
   [
     /^Here it hardly matters: the planner that believes its record paid about as much as the one shown everything\.$/,
     (_, { costs }) => close(costs[price]!.none.all, costs[price]!["all-sales"].all),
+  ],
+  [
+    /^Here it makes no difference: the planner that believes its record paid exactly as much as the one shown everything\.$/,
+    (_, { costs }) => costs[price]!.none.all === costs[price]!["all-sales"].all,
   ],
   [
     /^Believing the record cost €(\d+\.\d\d) more than being shown everything\.$/,

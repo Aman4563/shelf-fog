@@ -146,8 +146,11 @@ test("the answer follows from what the two planners paid", () => {
   expect(say({ left: 30, missed: 1 }, { left: 20, missed: 6 })).toBe(
     "Believing the record even cost €3.00 less than being shown everything.",
   );
-  expect(say({ left: 5, missed: 10 }, { left: 5, missed: 10 })).toBe(hardly);
-  expect(say({ left: 0, missed: 0 }, { left: 0, missed: 0 })).toBe(hardly);
+  // The same to the cent, though not for the same things.
+  const same =
+    "Here it makes no difference: the planner that believes its record paid exactly as much as the one shown everything.";
+  expect(say({ left: 5, missed: 10 }, { left: 10, missed: 9 })).toBe(same);
+  expect(say({ left: 0, missed: 0 }, { left: 0, missed: 0 })).toBe(same);
   expect(say({ left: 1, missed: 0 }, { left: 0, missed: 0 })).toContain("€0.20 more");
   // It matters from 3% on.
   expect(say({ left: 102, missed: 0 }, { left: 100, missed: 0 })).toBe(hardly);

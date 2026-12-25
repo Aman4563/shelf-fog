@@ -122,7 +122,10 @@ export function answer(ending: Ending, lostSale: number, holdCost: number): stri
   const cost = ({ left, missed }: Bill) => holdCost * left + lostSale * missed;
   const [none, all] = [cost(ending.bills.none), cost(ending.bills["all-sales"])];
   const gap = none - all;
-  if (gap === 0 || 100 * Math.abs(gap) < 3 * all) {
+  if (gap === 0) {
+    return "Here it makes no difference: the planner that believes its record paid exactly as much as the one shown everything.";
+  }
+  if (100 * Math.abs(gap) < 3 * all) {
     return "Here it hardly matters: the planner that believes its record paid about as much as the one shown everything.";
   }
   return gap > 0

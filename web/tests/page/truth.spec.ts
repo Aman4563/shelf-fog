@@ -152,6 +152,8 @@ test("the sentences that never change fit the data file", async ({ open }) => {
   expect([rows.length, weeksPlayed]).toEqual([12, 26]);
   expect(text).toContain("The orders are the same at every price, yours and the planners’.");
   expect(text).toContain("the weekly sales of twelve products");
+  // The answers are the same at every price for some products, so the heading must not promise otherwise.
+  await expect(page.locator("#matter")).toHaveText("Does it matter what the record hides?");
   expect(text).toContain("Each week a forecast was made from your record and last year’s season:");
   const { shelves } = bundledStudy();
   expect(text).toContain(
