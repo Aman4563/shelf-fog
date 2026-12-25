@@ -31,13 +31,15 @@ from shelffog.forecast import CensoredTrees, CountTrees, Trees
 from shelffog.log import ShopLog
 from shelffog.planner import LevelPlanner
 from shelffog.repair import repair
-from shelffog.roster import ROSTER, entries
+from shelffog.roster import BY_ALARM, ROSTER, entries
 from shelffog.settings import LOST
 from shelffog.shop import Demand
+from shelffog.trigger import Trigger
 
 HISTORIES = 50
 WEEKLY = 78  # each of the 37 fixed levels plays two of them or three
 TREE_ROWS = 25  # enough sales for trees that want up to 200 examples in a leaf
+LONG = 80  # weeks. The ways to learn anew part after 52, and demand jumps around then.
 
 
 @pytest.fixture(scope="module")
@@ -60,6 +62,11 @@ def weekly_cases() -> list[Case]:
 @pytest.fixture(scope="module")
 def tree_cases() -> list[Case]:
     return random_cases(WEEKLY, seed=5, weekly_only=True, rows=TREE_ROWS)
+
+
+@pytest.fixture(scope="module")
+def long_cases() -> list[Case]:
+    return random_cases(WEEKLY, seed=6, weekly_only=True, rows=TREE_ROWS, weeks=LONG, jumps=True)
 
 
 def test_every_planner_plays_in_the_test(cases: list[Case], weekly_cases: list[Case]) -> None:
@@ -85,10 +92,13 @@ def test_no_planner_of_the_roster_peeks(
     cases: list[Case],
     weekly_cases: list[Case],
     tree_cases: list[Case],
+    long_cases: list[Case],
     family: str,
 ) -> None:
     if all(ROSTER[name].every is None for name in families()[family]):
         shops = cases
+    elif family.count("/") == 3:
+        shops = long_cases
     else:
         shops = tree_cases if "trees/" in family else weekly_cases
     peeks = find_peeks(pool, family, shops)
@@ -212,6 +222,22 @@ def test_the_planners_do_their_work_in_these_shops(tree_cases: list[Case]) -> No
     assert repaired == 24
     assert learned > 18
     assert moved > 18
+
+
+def test_alarms_lead_to_refits_in_these_shops(long_cases: list[Case]) -> None:
+    """A trigger that never fires after its first year couldn't be caught peeking."""
+    for way in BY_ALARM:
+        fired, suspected = 0, set()
+        for case in affordable(f"trees/floor/share/{way}", long_cases[:12]):
+            planner = ROSTER[f"trees/floor/share/from-1.0/{way}"].make(case.rules)
+            assert isinstance(planner, LevelPlanner)
+            record(case, lambda world, planner=planner: planner)
+            assert planner.refitted[:5] == [0, 13, 26, 39, 52]
+            fired += len(planner.refitted) > 5
+            assert isinstance(planner.refits, Trigger)
+            suspected |= {alarm.kind for alarm in planner.refits.alarms}
+        assert fired == 12
+        assert suspected == {"demand_fell", "demand_rose", "shelf_hides"}
 
 
 def test_the_marks_are_read_in_these_shops(tree_cases: list[Case]) -> None:

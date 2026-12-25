@@ -1,0 +1,214 @@
+Dataset: the weekly sales of VN2 alone. Recorded sales stand in for demand.
+Scored: 2022-04-18 to 2023-04-10, 599 rows, lost sale at €1.0. Intervals draw 297 products and 67 stores again.
+The year is one draw: no interval shows how another would differ. It had been played before for other questions, and what refits every 13 weeks cost was known.
+Refits are counted in the scored weeks. Before them, all ways learn at the same times.
+
+1. REAL SALES, JUDGED: trees/floor/share that learns anew by alarms, against every 13 weeks
+   start 1: by product -3.3% to -0.8%, by store -4.0% to -1.0%; measured -2.1%: €45,476.6 with 1 refits against €46,469.0 with 4; of the difference, holding -€1,859.4 and lost sales €867.0
+   start 1.5: by product -2.2% to +0.2%, by store -2.8% to -0.1%; measured -1.1%: €45,598.8 with 2 refits against €46,091.2 with 4; of the difference, holding -€1,232.4 and lost sales €740.0
+   start 2: by product -1.3% to -0.5%, by store -1.4% to -0.5%; measured -0.9%: €47,730.2 with 2 refits against €48,175.8 with 4; of the difference, holding -€778.6 and lost sales €333.0
+   at least 3% cheaper: from none
+   at least 3% cheaper, and surely cheaper: from none
+   surely dearer: from none
+   a gain of 3% ruled out: from 1.5, 2
+   refits of the trigger in time to change a cost: 1, 2, 2
+
+2. REAL SALES, beside the trigger and not judged: every 4 weeks
+   against every 13 weeks, start 1: by product -10.2% to -3.9%, by store -11.1% to -5.5%; measured -7.3%: €43,090.8 with 13 refits against €46,469.0 with 4; of the difference, holding -€5,594.2 and lost sales €2,216.0
+   against every 13 weeks, start 1.5: by product -3.0% to -0.5%, by store -3.3% to -1.0%; measured -1.8%: €45,266.4 with 13 refits against €46,091.2 with 4; of the difference, holding -€302.8 and lost sales -€522.0
+   against every 13 weeks, start 2: by product -2.9% to -1.2%, by store -2.8% to -1.8%; measured -2.2%: €47,132.0 with 13 refits against €48,175.8 with 4; of the difference, holding -€1,566.8 and lost sales €523.0
+   against the trigger, start 1: by product -7.5% to -2.8%, by store -7.8% to -4.4%; measured -5.2%: €43,090.8 with 13 refits against €45,476.6 with 1; of the difference, holding -€3,734.8 and lost sales €1,349.0
+   against the trigger, start 1.5: by product -1.8% to +0.1%, by store -1.2% to +0.1%; measured -0.7%: €45,266.4 with 13 refits against €45,598.8 with 2; of the difference, holding €929.6 and lost sales -€1,262.0
+   against the trigger, start 2: by product -1.8% to -0.5%, by store -1.9% to -0.6%; measured -1.3%: €47,132.0 with 13 refits against €47,730.2 with 2; of the difference, holding -€788.2 and lost sales €190.0
+   costs no more than the trigger: from 1, 1.5, 2
+
+3. VERDICT: THE ALARM HARDLY WENT OFF, SO THIS SAYS NOTHING ABOUT REFITTING ON ALARMS: the trigger learned anew fewer than 2 times in time to change a cost, from start 1 (1); nothing ships as a trigger, and nothing is claimed about fixed dates either.
+
+4. REAL SALES, NOT JUDGED: a refit at every alarm, and the same calendar on other dates
+   at every alarm, start 1: by product -5.4% to -1.5%, by store -4.9% to -2.6%; measured -3.5%: €44,836.0 with 14 refits against €46,469.0 with 4; of the difference, holding -€818.0 and lost sales -€815.0
+   at every alarm, start 1.5: by product -3.3% to -1.0%, by store -3.4% to -1.7%; measured -2.2%: €45,068.0 with 13 refits against €46,091.2 with 4; of the difference, holding -€411.2 and lost sales -€612.0
+   at every alarm, start 2: by product -1.2% to -0.4%, by store -1.2% to +0.0%; measured -0.8%: €47,777.6 with 11 refits against €48,175.8 with 4; of the difference, holding -€383.2 and lost sales -€15.0
+   every 13 weeks, begun 1 to 12 weeks later, start 1: -4.4% to +1.0% against the usual dates: €44,407.2 to €46,951.6 with 4 refits; the trigger costs less than 7 of these 13 calendars
+   every 13 weeks, begun 1 to 12 weeks later, start 1.5: -3.7% to +0.6% against the usual dates: €44,363.0 to €46,349.0 with 4 refits; the trigger costs less than 7 of these 13 calendars
+   every 13 weeks, begun 1 to 12 weeks later, start 2: -2.4% to +0.1% against the usual dates: €47,034.6 to €48,239.4 with 4 refits; the trigger costs less than 6 of these 13 calendars
+
+5. REAL SALES: does a number follow the true extra cost of the same three weeks? Rank correlation
+   trees/none, start 1, sales: by product -0.52 to +0.39, by store -0.24 to +0.08, by week -0.40 to +0.25; measured -0.08; worth 37 separate weeks; follows: not shown
+   trees/none, start 1, in-stock: by product -0.33 to +0.60, by store -0.01 to +0.34, by week -0.40 to +0.65; measured +0.17; worth 14 separate weeks; follows: not shown
+   trees/none, start 1, empty: by product -0.61 to -0.30, by store -0.59 to -0.32, by week -0.92 to +0.53; measured -0.47; worth 6 separate weeks; follows: not shown
+   trees/none, start 1, censored: by product -0.69 to +0.33, by store -0.37 to -0.12, by week -0.73 to +0.40; measured -0.24; worth 12 separate weeks; follows: not shown
+   trees/none, start 1, score, NOT JUDGED: by product +0.32 to +0.70, by store +0.38 to +0.66, by week -0.61 to +0.96; measured +0.54; worth 5 separate weeks; against the share of empty shelves by week -0.98 to +0.08, measured -0.80
+   trees/none, start 1.5, sales: by product +0.66 to +0.92, by store +0.74 to +0.89, by week -0.22 to +0.99; measured +0.83; worth 5 separate weeks; follows: not shown
+   trees/none, start 1.5, in-stock: by product -0.07 to +0.66, by store +0.10 to +0.55, by week -0.42 to +0.82; measured +0.34; worth 9 separate weeks; follows: not shown
+   trees/none, start 1.5, empty: by product -0.77 to -0.49, by store -0.79 to -0.44, by week -0.92 to +0.06; measured -0.65; worth 9 separate weeks; follows: not shown
+   trees/none, start 1.5, censored: by product -0.28 to +0.63, by store -0.02 to +0.45, by week -0.23 to +0.60; measured +0.23; worth 21 separate weeks; follows: not shown
+   trees/none, start 1.5, score, NOT JUDGED: by product +0.85 to +0.96, by store +0.87 to +0.95, by week -0.14 to +1.00; measured +0.92; worth 4 separate weeks; against the share of empty shelves by week -0.91 to +0.17, measured -0.59
+   trees/none, start 2, sales: by product +0.60 to +0.87, by store +0.61 to +0.86, by week -0.02 to +0.97; measured +0.76; worth 7 separate weeks; follows: not shown
+   trees/none, start 2, in-stock: by product -0.82 to -0.32, by store -0.74 to -0.47, by week -0.94 to +0.27; measured -0.63; worth 7 separate weeks; follows: not shown
+   trees/none, start 2, empty: by product -0.85 to -0.35, by store -0.83 to -0.43, by week -0.94 to +0.07; measured -0.67; worth 8 separate weeks; follows: not shown
+   trees/none, start 2, censored: by product -0.25 to +0.66, by store -0.08 to +0.56, by week -0.10 to +0.57; measured +0.27; worth 30 separate weeks; follows: not shown
+   trees/none, start 2, score, NOT JUDGED: by product +0.68 to +0.94, by store +0.75 to +0.93, by week -0.07 to +0.99; measured +0.86; worth 5 separate weeks; against the share of empty shelves by week -0.96 to +0.07, measured -0.73
+   trees/floor, start 1, sales: by product +0.34 to +0.87, by store +0.53 to +0.80, by week -0.27 to +0.96; measured +0.69; worth 6 separate weeks; follows: not shown
+   trees/floor, start 1, in-stock: by product -0.73 to -0.03, by store -0.65 to -0.19, by week -0.88 to +0.39; measured -0.45; worth 8 separate weeks; follows: not shown
+   trees/floor, start 1, empty: by product -0.79 to -0.38, by store -0.81 to -0.33, by week -0.92 to +0.09; measured -0.63; worth 9 separate weeks; follows: not shown
+   trees/floor, start 1, censored: by product -0.43 to +0.57, by store -0.07 to +0.26, by week -0.19 to +0.36; measured +0.09; worth 50 separate weeks; follows: not shown
+   trees/floor, start 1, score, NOT JUDGED: by product +0.75 to +0.97, by store +0.82 to +0.96, by week +0.08 to +1.00; measured +0.91; worth 5 separate weeks; against the share of empty shelves by week -0.94 to +0.02, measured -0.70
+   trees/floor, start 1.5, sales: by product +0.31 to +0.65, by store +0.35 to +0.62, by week -0.21 to +0.87; measured +0.50; worth 10 separate weeks; follows: not shown
+   trees/floor, start 1.5, in-stock: by product -0.67 to -0.24, by store -0.66 to -0.27, by week -0.89 to +0.36; measured -0.49; worth 8 separate weeks; follows: not shown
+   trees/floor, start 1.5, empty: by product -0.51 to -0.21, by store -0.55 to -0.15, by week -0.82 to +0.37; measured -0.37; worth 9 separate weeks; follows: not shown
+   trees/floor, start 1.5, censored: by product -0.35 to +0.69, by store -0.06 to +0.50, by week -0.14 to +0.55; measured +0.24; worth 29 separate weeks; follows: not shown
+   trees/floor, start 1.5, score, NOT JUDGED: by product +0.61 to +0.77, by store +0.57 to +0.79, by week -0.45 to +0.98; measured +0.69; worth 5 separate weeks; against the share of empty shelves by week -0.94 to +0.06, measured -0.67
+   trees/floor, start 2, sales: by product -0.29 to +0.42, by store -0.15 to +0.30, by week -0.56 to +0.65; measured +0.08; worth 11 separate weeks; follows: not shown
+   trees/floor, start 2, in-stock: by product -0.76 to +0.12, by store -0.57 to -0.23, by week -0.84 to +0.32; measured -0.41; worth 10 separate weeks; follows: not shown
+   trees/floor, start 2, empty: by product -0.82 to -0.29, by store -0.73 to -0.48, by week -0.91 to +0.08; measured -0.62; worth 9 separate weeks; follows: not shown
+   trees/floor, start 2, censored: by product -0.03 to +0.57, by store +0.08 to +0.49, by week -0.24 to +0.70; measured +0.30; worth 16 separate weeks; follows: not shown
+   trees/floor, start 2, score, NOT JUDGED: by product +0.21 to +0.82, by store +0.45 to +0.71, by week -0.19 to +0.92; measured +0.60; worth 8 separate weeks; against the share of empty shelves by week -0.99 to +0.00, measured -0.88
+   average/none, start 1, sales: by product -0.48 to +0.07, by store -0.37 to -0.07, by week -0.70 to +0.40; measured -0.22; worth 12 separate weeks; follows: not shown
+   average/none, start 1, in-stock: by product +0.44 to +0.79, by store +0.46 to +0.79, by week +0.17 to +0.88; measured +0.65; worth 14 separate weeks; follows: yes
+   average/none, start 1, empty: by product +0.39 to +0.78, by store +0.41 to +0.77, by week +0.02 to +0.89; measured +0.62; worth 11 separate weeks; follows: yes
+   average/none, start 1, censored: by product +0.32 to +0.73, by store +0.42 to +0.67, by week +0.06 to +0.83; measured +0.56; worth 15 separate weeks; follows: yes
+   average/none, start 1, score, NOT JUDGED: by product -0.70 to -0.26, by store -0.65 to -0.33, by week -0.85 to +0.14; measured -0.51; worth 11 separate weeks; against the share of empty shelves by week -0.99 to -0.18, measured -0.87
+   average/none, start 1.5, sales: by product -0.06 to +0.64, by store +0.19 to +0.47, by week -0.25 to +0.74; measured +0.33; worth 14 separate weeks; follows: not shown
+   average/none, start 1.5, in-stock: by product +0.12 to +0.57, by store +0.22 to +0.50, by week -0.14 to +0.72; measured +0.37; worth 17 separate weeks; follows: not shown
+   average/none, start 1.5, empty: by product -0.04 to +0.55, by store +0.03 to +0.50, by week -0.30 to +0.71; measured +0.28; worth 14 separate weeks; follows: not shown
+   average/none, start 1.5, censored: by product +0.44 to +0.77, by store +0.49 to +0.74, by week +0.18 to +0.86; measured +0.63; worth 15 separate weeks; follows: yes
+   average/none, start 1.5, score, NOT JUDGED: by product -0.38 to +0.28, by store -0.22 to +0.11, by week -0.57 to +0.49; measured -0.06; worth 14 separate weeks; against the share of empty shelves by week -0.97 to -0.37, measured -0.84
+   average/none, start 2, sales: by product +0.13 to +0.63, by store +0.28 to +0.53, by week -0.23 to +0.81; measured +0.41; worth 11 separate weeks; follows: not shown
+   average/none, start 2, in-stock: by product -0.50 to +0.55, by store -0.18 to +0.24, by week -0.53 to +0.57; measured +0.03; worth 13 separate weeks; follows: not shown
+   average/none, start 2, empty: by product -0.20 to +0.35, by store -0.12 to +0.29, by week -0.57 to +0.67; measured +0.08; worth 10 separate weeks; follows: not shown
+   average/none, start 2, censored: by product -0.08 to +0.71, by store +0.16 to +0.56, by week -0.16 to +0.75; measured +0.38; worth 15 separate weeks; follows: not shown
+   average/none, start 2, score, NOT JUDGED: by product -0.16 to +0.51, by store +0.05 to +0.33, by week -0.55 to +0.77; measured +0.20; worth 9 separate weeks; against the share of empty shelves by week -0.92 to +0.00, measured -0.66
+   average/floor, start 1, sales: by product +0.01 to +0.57, by store +0.16 to +0.45, by week -0.26 to +0.72; measured +0.31; worth 14 separate weeks; follows: not shown
+   average/floor, start 1, in-stock: by product -0.22 to +0.47, by store -0.02 to +0.30, by week -0.41 to +0.62; measured +0.14; worth 15 separate weeks; follows: not shown
+   average/floor, start 1, empty: by product -0.09 to +0.39, by store -0.04 to +0.35, by week -0.43 to +0.65; measured +0.16; worth 13 separate weeks; follows: not shown
+   average/floor, start 1, censored: by product +0.24 to +0.78, by store +0.32 to +0.74, by week +0.13 to +0.82; measured +0.56; worth 18 separate weeks; follows: yes
+   average/floor, start 1, score, NOT JUDGED: by product -0.17 to +0.43, by store -0.04 to +0.31, by week -0.44 to +0.63; measured +0.14; worth 13 separate weeks; against the share of empty shelves by week -0.95 to -0.03, measured -0.72
+   average/floor, start 1.5, sales: by product +0.14 to +0.66, by store +0.31 to +0.54, by week -0.13 to +0.79; measured +0.43; worth 14 separate weeks; follows: not shown
+   average/floor, start 1.5, in-stock: by product -0.41 to +0.42, by store -0.21 to +0.23, by week -0.53 to +0.55; measured +0.01; worth 13 separate weeks; follows: not shown
+   average/floor, start 1.5, empty: by product -0.25 to +0.26, by store -0.17 to +0.18, by week -0.58 to +0.58; measured +0.01; worth 12 separate weeks; follows: not shown
+   average/floor, start 1.5, censored: by product +0.11 to +0.73, by store +0.23 to +0.67, by week -0.00 to +0.78; measured +0.48; worth 17 separate weeks; follows: not shown
+   average/floor, start 1.5, score, NOT JUDGED: by product -0.09 to +0.57, by store +0.10 to +0.43, by week -0.36 to +0.74; measured +0.27; worth 12 separate weeks; against the share of empty shelves by week -0.95 to -0.09, measured -0.74
+   average/floor, start 2, sales: by product -0.15 to +0.49, by store +0.01 to +0.36, by week -0.42 to +0.68; measured +0.19; worth 12 separate weeks; follows: not shown
+   average/floor, start 2, in-stock: by product -0.52 to +0.49, by store -0.28 to +0.24, by week -0.62 to +0.59; measured -0.02; worth 11 separate weeks; follows: not shown
+   average/floor, start 2, empty: by product -0.43 to +0.11, by store -0.39 to +0.05, by week -0.73 to +0.52; measured -0.17; worth 10 separate weeks; follows: not shown
+   average/floor, start 2, censored: by product -0.00 to +0.65, by store +0.17 to +0.53, by week -0.13 to +0.71; measured +0.36; worth 18 separate weeks; follows: not shown
+   average/floor, start 2, score, NOT JUDGED: by product -0.10 to +0.66, by store +0.05 to +0.57, by week -0.36 to +0.79; measured +0.34; worth 10 separate weeks; against the share of empty shelves by week -0.97 to +0.17, measured -0.76
+   sales follows the extra cost of no planner; not shown for trees/none (fails from 1, 1.5, 2), trees/floor (fails from 1, 1.5, 2), average/none (fails from 1, 1.5, 2), average/floor (fails from 1, 1.5, 2)
+   in-stock follows the extra cost of no planner; not shown for trees/none (fails from 1, 1.5, 2), trees/floor (fails from 1, 1.5, 2), average/none (fails from 1.5, 2), average/floor (fails from 1, 1.5, 2)
+   empty follows the extra cost of no planner; not shown for trees/none (fails from 1, 1.5, 2), trees/floor (fails from 1, 1.5, 2), average/none (fails from 1.5, 2), average/floor (fails from 1, 1.5, 2)
+   censored follows the extra cost of no planner; not shown for trees/none (fails from 1, 1.5, 2), trees/floor (fails from 1, 1.5, 2), average/none (fails from 2), average/floor (fails from 1.5, 2)
+   NO NUMBER IS SHOWN TO BE WORTH WATCHING: none follows the extra cost of all four planners from every start
+
+6. REAL SALES, NOT JUDGED: alarms in the scored year. The levels allowed 5 per 100 rows and year on the tuning year
+   trees, start 1, sales: 1.9 alarms per 100 rows and year (demand fell 8, demand rose 2, the shelf hides demand 0)
+   trees, start 1, in-stock: 2.5 alarms per 100 rows and year (demand fell 12, demand rose 1, the shelf hides demand 0)
+   trees, start 1, empty: 0.8 alarms per 100 rows and year (demand fell 0, demand rose 0, the shelf hides demand 4)
+   trees, start 1, censored: 2.5 alarms per 100 rows and year (demand fell 9, demand rose 4, the shelf hides demand 0)
+   trees, start 1, together: 2.9 alarms per 100 rows and year (demand fell 8, demand rose 1, the shelf hides demand 6)
+   trees, start 1.5, sales: 2.3 alarms per 100 rows and year (demand fell 11, demand rose 1, the shelf hides demand 0)
+   trees, start 1.5, in-stock: 3.1 alarms per 100 rows and year (demand fell 14, demand rose 2, the shelf hides demand 0)
+   trees, start 1.5, empty: 1.0 alarms per 100 rows and year (demand fell 0, demand rose 0, the shelf hides demand 5)
+   trees, start 1.5, censored: 2.9 alarms per 100 rows and year (demand fell 10, demand rose 5, the shelf hides demand 0)
+   trees, start 1.5, together: 2.9 alarms per 100 rows and year (demand fell 10, demand rose 1, the shelf hides demand 4)
+   trees, start 2, sales: 2.5 alarms per 100 rows and year (demand fell 13, demand rose 0, the shelf hides demand 0)
+   trees, start 2, in-stock: 3.5 alarms per 100 rows and year (demand fell 15, demand rose 3, the shelf hides demand 0)
+   trees, start 2, empty: 1.5 alarms per 100 rows and year (demand fell 0, demand rose 0, the shelf hides demand 8)
+   trees, start 2, censored: 2.3 alarms per 100 rows and year (demand fell 11, demand rose 1, the shelf hides demand 0)
+   trees, start 2, together: 2.9 alarms per 100 rows and year (demand fell 12, demand rose 0, the shelf hides demand 3)
+   average, start 1, sales: 5.0 alarms per 100 rows and year (demand fell 12, demand rose 14, the shelf hides demand 0)
+   average, start 1, in-stock: 6.0 alarms per 100 rows and year (demand fell 17, demand rose 14, the shelf hides demand 0)
+   average, start 1, empty: 1.7 alarms per 100 rows and year (demand fell 0, demand rose 0, the shelf hides demand 9)
+   average, start 1, censored: 3.5 alarms per 100 rows and year (demand fell 13, demand rose 5, the shelf hides demand 0)
+   average, start 1, together: 5.0 alarms per 100 rows and year (demand fell 16, demand rose 7, the shelf hides demand 3)
+   average, start 1.5, sales: 5.6 alarms per 100 rows and year (demand fell 14, demand rose 15, the shelf hides demand 0)
+   average, start 1.5, in-stock: 6.0 alarms per 100 rows and year (demand fell 19, demand rose 12, the shelf hides demand 0)
+   average, start 1.5, empty: 1.3 alarms per 100 rows and year (demand fell 0, demand rose 0, the shelf hides demand 7)
+   average, start 1.5, censored: 3.1 alarms per 100 rows and year (demand fell 13, demand rose 3, the shelf hides demand 0)
+   average, start 1.5, together: 5.4 alarms per 100 rows and year (demand fell 19, demand rose 7, the shelf hides demand 2)
+   average, start 2, sales: 4.2 alarms per 100 rows and year (demand fell 18, demand rose 4, the shelf hides demand 0)
+   average, start 2, in-stock: 5.4 alarms per 100 rows and year (demand fell 22, demand rose 6, the shelf hides demand 0)
+   average, start 2, empty: 0.4 alarms per 100 rows and year (demand fell 0, demand rose 0, the shelf hides demand 2)
+   average, start 2, censored: 3.3 alarms per 100 rows and year (demand fell 15, demand rose 2, the shelf hides demand 0)
+   average, start 2, together: 4.4 alarms per 100 rows and year (demand fell 18, demand rose 2, the shelf hides demand 3)
+
+7. SIMULATED CHANGES, NOT JUDGED: what the weeks after a change cost, against every 13 weeks, in 150 draws of each kind
+   SIMULATED, thinned, by alarms, start 1: by draw -0.7% to -0.2%, by product -0.9% to +0.0%, by store -1.2% to +0.1%; measured -0.4%: €25,547.7 with 1.3 refits against €25,660.5 with 3.4; the next refit comes after 15.6 weeks against 7.2
+   SIMULATED, thinned, by alarms, start 1.5: by draw -0.6% to +0.1%, by product -0.9% to +0.5%, by store -0.9% to +0.1%; measured -0.3%: €25,863.4 with 1.9 refits against €25,931.3 with 3.4; the next refit comes after 10.3 weeks against 7.2
+   SIMULATED, thinned, by alarms, start 2: by draw +0.4% to +0.8%, by product +0.0% to +0.9%, by store +0.3% to +1.2%; measured +0.6%: €24,887.8 with 1.5 refits against €24,750.1 with 3.4; the next refit comes after 14.3 weeks against 7.2
+   SIMULATED, thinned, every 4 weeks, start 1: by draw +0.4% to +1.0%, by product -0.2% to +1.7%, by store +0.2% to +1.0%; measured +0.7%: €25,837.0 with 9.9 refits against €25,660.5 with 3.4; the next refit comes after 2.7 weeks against 7.2
+   SIMULATED, thinned, every 4 weeks, start 1.5: by draw +0.6% to +1.6%, by product -0.1% to +2.5%, by store +0.7% to +1.3%; measured +1.1%: €26,213.6 with 9.9 refits against €25,931.3 with 3.4; the next refit comes after 2.7 weeks against 7.2
+   SIMULATED, thinned, every 4 weeks, start 2: by draw -0.2% to +0.2%, by product -0.6% to +0.5%, by store -0.8% to +0.5%; measured -0.0%: €24,744.3 with 9.9 refits against €24,750.1 with 3.4; the next refit comes after 2.7 weeks against 7.2
+   SIMULATED, thinned, at every alarm, start 1: by draw -0.4% to +0.2%, by product -0.8% to +0.5%, by store -0.5% to +0.4%; measured -0.1%: €25,632.8 with 8.0 refits against €25,660.5 with 3.4; the next refit comes after 5.9 weeks against 7.2
+   SIMULATED, thinned, at every alarm, start 1.5: by draw +0.7% to +1.5%, by product +0.2% to +1.9%, by store +0.8% to +1.4%; measured +1.1%: €26,220.8 with 9.1 refits against €25,931.3 with 3.4; the next refit comes after 4.4 weeks against 7.2
+   SIMULATED, thinned, at every alarm, start 2: by draw -0.2% to +0.3%, by product -0.4% to +0.5%, by store -0.3% to +0.2%; measured +0.0%: €24,755.1 with 9.1 refits against €24,750.1 with 3.4; the next refit comes after 4.0 weeks against 7.2
+   SIMULATED, raised, by alarms, start 1: by draw -0.5% to +0.1%, by product -1.0% to +0.7%, by store -1.5% to +0.5%; measured -0.2%: €53,228.7 with 2.9 refits against €53,349.5 with 3.4; the next refit comes after 12.6 weeks against 7.2
+   SIMULATED, raised, by alarms, start 1.5: by draw -1.7% to -1.1%, by product -2.5% to -0.0%, by store -3.6% to -0.4%; measured -1.4%: €50,188.7 with 2.3 refits against €50,887.2 with 3.4; the next refit comes after 10.6 weeks against 7.2
+   SIMULATED, raised, by alarms, start 2: by draw -1.5% to -1.3%, by product -2.3% to -0.3%, by store -2.9% to -0.6%; measured -1.4%: €49,261.1 with 1.4 refits against €49,961.7 with 3.4; the next refit comes after 17.4 weeks against 7.2
+   SIMULATED, raised, every 4 weeks, start 1: by draw -5.9% to -5.0%, by product -7.7% to -2.7%, by store -8.0% to -4.5%; measured -5.5%: €50,430.8 with 9.9 refits against €53,349.5 with 3.4; the next refit comes after 2.7 weeks against 7.2
+   SIMULATED, raised, every 4 weeks, start 1.5: by draw -4.1% to -3.4%, by product -5.6% to -1.6%, by store -6.1% to -2.8%; measured -3.7%: €48,979.0 with 9.9 refits against €50,887.2 with 3.4; the next refit comes after 2.7 weeks against 7.2
+   SIMULATED, raised, every 4 weeks, start 2: by draw -0.4% to -0.3%, by product -0.7% to +0.1%, by store -0.9% to +0.4%; measured -0.3%: €49,789.7 with 9.9 refits against €49,961.7 with 3.4; the next refit comes after 2.7 weeks against 7.2
+   SIMULATED, raised, at every alarm, start 1: by draw -4.1% to -3.0%, by product -5.2% to -1.5%, by store -5.3% to -2.7%; measured -3.5%: €51,469.3 with 13.3 refits against €53,349.5 with 3.4; the next refit comes after 4.1 weeks against 7.2
+   SIMULATED, raised, at every alarm, start 1.5: by draw -3.4% to -2.7%, by product -4.3% to -1.4%, by store -4.4% to -2.4%; measured -3.0%: €49,359.4 with 11.9 refits against €50,887.2 with 3.4; the next refit comes after 4.6 weeks against 7.2
+   SIMULATED, raised, at every alarm, start 2: by draw -0.8% to -0.6%, by product -1.4% to -0.1%, by store -1.3% to +0.3%; measured -0.7%: €49,621.0 with 9.5 refits against €49,961.7 with 3.4; the next refit comes after 4.1 weeks against 7.2
+
+8. SIMULATED CHANGES, NOT JUDGED: watched rows with an alarm within 13 weeks, beyond those that raise one without a change
+   SIMULATED, thinned, trees, start 1, sales: by draw +0.2% to +0.3%, by product +0.1% to +0.4%, by store +0.2% to +0.4%; measured +0.3% (0.7% of the rows with the change, 0.4% without); they hold 0.3% of the units sold, against 0.7%; demand fell: 470 of 473 suspicions
+   SIMULATED, thinned, trees, start 1, in-stock: by draw +0.2% to +0.3%, by product +0.1% to +0.3%, by store +0.2% to +0.4%; measured +0.2% (0.7% of the rows with the change, 0.4% without); they hold 0.3% of the units sold, against 0.5%; demand fell: 461 of 471 suspicions
+   SIMULATED, thinned, trees, start 1, empty: by draw -0.3% to -0.2%, by product -0.5% to -0.0%, by store -0.4% to +0.0%; measured -0.2% (0.1% of the rows with the change, 0.3% without); they hold 0.0% of the units sold, against 0.1%; demand fell: 0 of 58 suspicions
+   SIMULATED, thinned, trees, start 1, censored: by draw +0.1% to +0.2%, by product -0.0% to +0.3%, by store +0.0% to +0.4%; measured +0.1% (0.6% of the rows with the change, 0.5% without); they hold 1.2% of the units sold, against 3.6%; demand fell: 411 of 439 suspicions
+   SIMULATED, thinned, trees, start 1, together: by draw +0.0% to +0.1%, by product -0.3% to +0.3%, by store -0.1% to +0.3%; measured +0.0% (0.5% of the rows with the change, 0.5% without); they hold 0.6% of the units sold, against 5.8%; demand fell: 249 of 381 suspicions
+   SIMULATED, thinned, trees, start 1.5, sales: by draw +0.4% to +0.5%, by product +0.2% to +0.7%, by store +0.3% to +0.8%; measured +0.4% (0.9% of the rows with the change, 0.5% without); they hold 0.4% of the units sold, against 0.2%; demand fell: 655 of 655 suspicions
+   SIMULATED, thinned, trees, start 1.5, in-stock: by draw +0.3% to +0.4%, by product +0.2% to +0.5%, by store +0.2% to +0.6%; measured +0.3% (0.9% of the rows with the change, 0.5% without); they hold 0.6% of the units sold, against 0.4%; demand fell: 575 of 637 suspicions
+   SIMULATED, thinned, trees, start 1.5, empty: by draw -0.2% to -0.1%, by product -0.4% to -0.0%, by store -0.3% to +0.0%; measured -0.2% (0.1% of the rows with the change, 0.2% without); they hold 0.0% of the units sold, against 0.1%; demand fell: 0 of 45 suspicions
+   SIMULATED, thinned, trees, start 1.5, censored: by draw +0.2% to +0.4%, by product -0.0% to +0.6%, by store -0.1% to +0.8%; measured +0.3% (0.8% of the rows with the change, 0.5% without); they hold 1.1% of the units sold, against 5.6%; demand fell: 585 of 612 suspicions
+   SIMULATED, thinned, trees, start 1.5, together: by draw +0.3% to +0.4%, by product +0.1% to +0.5%, by store +0.2% to +0.6%; measured +0.3% (0.7% of the rows with the change, 0.4% without); they hold 0.4% of the units sold, against 0.6%; demand fell: 328 of 539 suspicions
+   SIMULATED, thinned, trees, start 2, sales: by draw +0.5% to +0.6%, by product +0.3% to +0.8%, by store +0.4% to +1.0%; measured +0.6% (1.1% of the rows with the change, 0.5% without); they hold 0.6% of the units sold, against 0.3%; demand fell: 781 of 781 suspicions
+   SIMULATED, thinned, trees, start 2, in-stock: by draw +0.3% to +0.4%, by product +0.2% to +0.5%, by store +0.2% to +0.8%; measured +0.4% (0.8% of the rows with the change, 0.5% without); they hold 0.4% of the units sold, against 0.3%; demand fell: 570 of 608 suspicions
+   SIMULATED, thinned, trees, start 2, empty: by draw -0.3% to -0.3%, by product -0.6% to -0.1%, by store -0.7% to -0.0%; measured -0.3% (0.2% of the rows with the change, 0.5% without); they hold 1.7% of the units sold, against 2.8%; demand fell: 0 of 150 suspicions
+   SIMULATED, thinned, trees, start 2, censored: by draw +0.3% to +0.4%, by product +0.2% to +0.5%, by store +0.2% to +0.6%; measured +0.3% (0.7% of the rows with the change, 0.4% without); they hold 0.4% of the units sold, against 0.3%; demand fell: 530 of 535 suspicions
+   SIMULATED, thinned, trees, start 2, together: by draw +0.3% to +0.3%, by product +0.1% to +0.5%, by store +0.2% to +0.6%; measured +0.3% (0.7% of the rows with the change, 0.4% without); they hold 0.4% of the units sold, against 0.3%; demand fell: 308 of 511 suspicions
+   SIMULATED, thinned, average, start 1, sales: by draw +0.3% to +0.4%, by product +0.2% to +0.6%, by store +0.2% to +0.8%; measured +0.4% (0.8% of the rows with the change, 0.5% without); they hold 2.6% of the units sold, against 0.9%; demand fell: 591 of 595 suspicions
+   SIMULATED, thinned, average, start 1, in-stock: by draw +0.4% to +0.4%, by product +0.1% to +0.9%, by store +0.2% to +0.8%; measured +0.4% (1.0% of the rows with the change, 0.6% without); they hold 4.1% of the units sold, against 0.8%; demand fell: 647 of 752 suspicions
+   SIMULATED, thinned, average, start 1, empty: by draw -0.6% to -0.5%, by product -1.2% to -0.1%, by store -1.4% to -0.1%; measured -0.5% (0.2% of the rows with the change, 0.8% without); they hold 0.5% of the units sold, against 2.0%; demand fell: 0 of 162 suspicions
+   SIMULATED, thinned, average, start 1, censored: by draw +0.2% to +0.3%, by product +0.1% to +0.4%, by store +0.1% to +0.5%; measured +0.2% (0.7% of the rows with the change, 0.5% without); they hold 0.8% of the units sold, against 1.2%; demand fell: 516 of 516 suspicions
+   SIMULATED, thinned, average, start 1, together: by draw +0.3% to +0.4%, by product +0.1% to +0.8%, by store +0.2% to +0.7%; measured +0.4% (1.0% of the rows with the change, 0.6% without); they hold 3.9% of the units sold, against 1.2%; demand fell: 562 of 740 suspicions
+   SIMULATED, thinned, average, start 1.5, sales: by draw +0.4% to +0.5%, by product +0.2% to +0.7%, by store +0.3% to +0.8%; measured +0.4% (0.9% of the rows with the change, 0.5% without); they hold 2.7% of the units sold, against 1.0%; demand fell: 673 of 673 suspicions
+   SIMULATED, thinned, average, start 1.5, in-stock: by draw +0.3% to +0.5%, by product +0.2% to +0.6%, by store +0.2% to +0.7%; measured +0.4% (1.1% of the rows with the change, 0.7% without); they hold 4.4% of the units sold, against 2.4%; demand fell: 768 of 791 suspicions
+   SIMULATED, thinned, average, start 1.5, empty: by draw -0.5% to -0.4%, by product -0.9% to -0.0%, by store -1.4% to -0.1%; measured -0.4% (0.2% of the rows with the change, 0.7% without); they hold 0.6% of the units sold, against 1.9%; demand fell: 0 of 169 suspicions
+   SIMULATED, thinned, average, start 1.5, censored: by draw +0.3% to +0.4%, by product +0.2% to +0.6%, by store +0.2% to +0.8%; measured +0.4% (0.9% of the rows with the change, 0.5% without); they hold 0.9% of the units sold, against 1.0%; demand fell: 619 of 619 suspicions
+   SIMULATED, thinned, average, start 1.5, together: by draw +0.3% to +0.4%, by product +0.2% to +0.7%, by store +0.3% to +0.7%; measured +0.4% (1.1% of the rows with the change, 0.7% without); they hold 4.4% of the units sold, against 2.4%; demand fell: 681 of 832 suspicions
+   SIMULATED, thinned, average, start 2, sales: by draw +0.7% to +0.9%, by product +0.4% to +1.3%, by store +0.5% to +1.2%; measured +0.8% (1.7% of the rows with the change, 0.9% without); they hold 10.2% of the units sold, against 3.7%; demand fell: 1196 of 1196 suspicions
+   SIMULATED, thinned, average, start 2, in-stock: by draw +0.6% to +0.7%, by product +0.3% to +1.0%, by store +0.4% to +1.2%; measured +0.6% (1.5% of the rows with the change, 0.9% without); they hold 8.8% of the units sold, against 3.9%; demand fell: 1088 of 1088 suspicions
+   SIMULATED, thinned, average, start 2, empty: by draw -0.2% to -0.2%, by product -0.6% to +0.0%, by store -0.9% to +0.0%; measured -0.2% (0.0% of the rows with the change, 0.2% without); they hold 0.0% of the units sold, against 0.6%; demand fell: 0 of 24 suspicions
+   SIMULATED, thinned, average, start 2, censored: by draw +0.5% to +0.6%, by product +0.3% to +0.8%, by store +0.4% to +1.1%; measured +0.6% (1.1% of the rows with the change, 0.5% without); they hold 3.2% of the units sold, against 0.6%; demand fell: 798 of 798 suspicions
+   SIMULATED, thinned, average, start 2, together: by draw +0.8% to +0.9%, by product +0.4% to +1.3%, by store +0.6% to +1.3%; measured +0.8% (1.7% of the rows with the change, 0.9% without); they hold 10.3% of the units sold, against 3.8%; demand fell: 859 of 1224 suspicions
+   SIMULATED, raised, trees, start 1, sales: by draw +0.1% to +0.2%, by product +0.0% to +0.4%, by store -0.0% to +0.3%; measured +0.2% (0.6% of the rows with the change, 0.4% without); they hold 5.3% of the units sold, against 0.7%; demand rose: 174 of 425 suspicions
+   SIMULATED, raised, trees, start 1, in-stock: by draw +0.1% to +0.1%, by product +0.0% to +0.2%, by store +0.0% to +0.3%; measured +0.1% (0.5% of the rows with the change, 0.4% without); they hold 1.3% of the units sold, against 0.5%; demand rose: 89 of 385 suspicions
+   SIMULATED, raised, trees, start 1, empty: by draw +0.2% to +0.3%, by product +0.0% to +0.5%, by store +0.1% to +0.4%; measured +0.2% (0.6% of the rows with the change, 0.3% without); they hold 6.4% of the units sold, against 0.1%; demand rose: 0 of 405 suspicions
+   SIMULATED, raised, trees, start 1, censored: by draw +0.6% to +0.7%, by product +0.2% to +1.3%, by store +0.1% to +1.0%; measured +0.7% (1.1% of the rows with the change, 0.5% without); they hold 18.0% of the units sold, against 3.6%; demand rose: 566 of 809 suspicions
+   SIMULATED, raised, trees, start 1, together: by draw +0.3% to +0.4%, by product +0.0% to +0.9%, by store +0.0% to +0.8%; measured +0.3% (0.8% of the rows with the change, 0.5% without); they hold 15.6% of the units sold, against 5.8%; demand rose: 123 of 601 suspicions
+   SIMULATED, raised, trees, start 1.5, sales: by draw -0.0% to -0.0%, by product -0.1% to +0.0%, by store -0.1% to +0.0%; measured -0.0% (0.4% of the rows with the change, 0.5% without); they hold 0.2% of the units sold, against 0.2%; demand rose: 0 of 319 suspicions
+   SIMULATED, raised, trees, start 1.5, in-stock: by draw -0.0% to +0.0%, by product -0.0% to +0.0%, by store -0.0% to +0.0%; measured -0.0% (0.5% of the rows with the change, 0.5% without); they hold 0.4% of the units sold, against 0.4%; demand rose: 85 of 391 suspicions
+   SIMULATED, raised, trees, start 1.5, empty: by draw +0.3% to +0.4%, by product +0.1% to +0.7%, by store +0.1% to +0.6%; measured +0.3% (0.6% of the rows with the change, 0.2% without); they hold 5.8% of the units sold, against 0.1%; demand rose: 0 of 414 suspicions
+   SIMULATED, raised, trees, start 1.5, censored: by draw +0.4% to +0.5%, by product +0.1% to +0.9%, by store +0.1% to +0.7%; measured +0.4% (1.0% of the rows with the change, 0.5% without); they hold 16.9% of the units sold, against 5.6%; demand rose: 458 of 693 suspicions
+   SIMULATED, raised, trees, start 1.5, together: by draw +0.3% to +0.3%, by product +0.0% to +0.7%, by store +0.0% to +0.4%; measured +0.3% (0.7% of the rows with the change, 0.4% without); they hold 9.8% of the units sold, against 0.6%; demand rose: 4 of 525 suspicions
+   SIMULATED, raised, trees, start 2, sales: by draw -0.0% to +0.0%, by product -0.0% to +0.0%, by store -0.0% to +0.0%; measured -0.0% (0.5% of the rows with the change, 0.5% without); they hold 0.2% of the units sold, against 0.3%; demand rose: 0 of 358 suspicions
+   SIMULATED, raised, trees, start 2, in-stock: by draw -0.0% to +0.0%, by product -0.0% to +0.0%, by store -0.0% to +0.0%; measured +0.0% (0.5% of the rows with the change, 0.5% without); they hold 0.3% of the units sold, against 0.3%; demand rose: 47 of 352 suspicions
+   SIMULATED, raised, trees, start 2, empty: by draw +0.6% to +0.7%, by product +0.2% to +1.1%, by store +0.3% to +1.4%; measured +0.6% (1.1% of the rows with the change, 0.5% without); they hold 7.5% of the units sold, against 2.8%; demand rose: 0 of 832 suspicions
+   SIMULATED, raised, trees, start 2, censored: by draw +0.2% to +0.2%, by product +0.0% to +0.4%, by store +0.0% to +0.3%; measured +0.2% (0.6% of the rows with the change, 0.4% without); they hold 4.3% of the units sold, against 0.3%; demand rose: 161 of 446 suspicions
+   SIMULATED, raised, trees, start 2, together: by draw +0.0% to +0.1%, by product -0.0% to +0.1%, by store +0.0% to +0.1%; measured +0.0% (0.5% of the rows with the change, 0.4% without); they hold 1.0% of the units sold, against 0.3%; demand rose: 0 of 334 suspicions
+   SIMULATED, raised, average, start 1, sales: by draw +0.0% to +0.1%, by product -0.1% to +0.2%, by store -0.1% to +0.2%; measured +0.1% (0.5% of the rows with the change, 0.5% without); they hold 1.5% of the units sold, against 0.9%; demand rose: 84 of 377 suspicions
+   SIMULATED, raised, average, start 1, in-stock: by draw -0.1% to -0.0%, by product -0.1% to +0.0%, by store -0.2% to -0.0%; measured -0.1% (0.6% of the rows with the change, 0.6% without); they hold 0.7% of the units sold, against 0.8%; demand rose: 150 of 413 suspicions
+   SIMULATED, raised, average, start 1, empty: by draw +0.4% to +0.6%, by product +0.0% to +1.1%, by store +0.2% to +1.8%; measured +0.5% (1.3% of the rows with the change, 0.8% without); they hold 4.0% of the units sold, against 2.0%; demand rose: 0 of 911 suspicions
+   SIMULATED, raised, average, start 1, censored: by draw +0.4% to +0.6%, by product +0.1% to +1.1%, by store +0.3% to +0.8%; measured +0.5% (1.0% of the rows with the change, 0.5% without); they hold 13.4% of the units sold, against 1.2%; demand rose: 434 of 733 suspicions
+   SIMULATED, raised, average, start 1, together: by draw -0.0% to +0.0%, by product -0.1% to +0.1%, by store -0.2% to +0.1%; measured +0.0% (0.7% of the rows with the change, 0.6% without); they hold 3.4% of the units sold, against 1.2%; demand rose: 57 of 472 suspicions
+   SIMULATED, raised, average, start 1.5, sales: by draw -0.1% to -0.0%, by product -0.3% to +0.1%, by store -0.4% to +0.1%; measured -0.1% (0.4% of the rows with the change, 0.5% without); they hold 0.9% of the units sold, against 1.0%; demand rose: 40 of 325 suspicions
+   SIMULATED, raised, average, start 1.5, in-stock: by draw -0.2% to -0.2%, by product -0.5% to +0.0%, by store -0.5% to -0.0%; measured -0.2% (0.5% of the rows with the change, 0.7% without); they hold 0.8% of the units sold, against 2.4%; demand rose: 79 of 368 suspicions
+   SIMULATED, raised, average, start 1.5, empty: by draw +0.4% to +0.6%, by product +0.1% to +1.1%, by store +0.2% to +1.7%; measured +0.5% (1.2% of the rows with the change, 0.7% without); they hold 3.3% of the units sold, against 1.9%; demand rose: 0 of 857 suspicions
+   SIMULATED, raised, average, start 1.5, censored: by draw +0.2% to +0.3%, by product -0.0% to +0.6%, by store +0.1% to +0.3%; measured +0.2% (0.7% of the rows with the change, 0.5% without); they hold 6.7% of the units sold, against 1.0%; demand rose: 221 of 521 suspicions
+   SIMULATED, raised, average, start 1.5, together: by draw -0.2% to -0.2%, by product -0.5% to +0.0%, by store -0.6% to -0.0%; measured -0.2% (0.5% of the rows with the change, 0.7% without); they hold 1.2% of the units sold, against 2.4%; demand rose: 36 of 393 suspicions
+   SIMULATED, raised, average, start 2, sales: by draw -0.4% to -0.3%, by product -0.8% to -0.0%, by store -1.0% to -0.0%; measured -0.3% (0.5% of the rows with the change, 0.9% without); they hold 1.0% of the units sold, against 3.7%; demand rose: 15 of 365 suspicions
+   SIMULATED, raised, average, start 2, in-stock: by draw -0.4% to -0.4%, by product -0.9% to -0.0%, by store -0.9% to -0.1%; measured -0.4% (0.5% of the rows with the change, 0.9% without); they hold 0.7% of the units sold, against 3.9%; demand rose: 5 of 348 suspicions
+   SIMULATED, raised, average, start 2, empty: by draw +0.8% to +1.0%, by product +0.1% to +1.9%, by store +0.5% to +2.5%; measured +0.9% (1.2% of the rows with the change, 0.2% without); they hold 12.8% of the units sold, against 0.6%; demand rose: 0 of 836 suspicions
+   SIMULATED, raised, average, start 2, censored: by draw -0.1% to -0.0%, by product -0.4% to +0.2%, by store -0.4% to +0.2%; measured -0.0% (0.5% of the rows with the change, 0.5% without); they hold 3.3% of the units sold, against 0.6%; demand rose: 90 of 354 suspicions
+   SIMULATED, raised, average, start 2, together: by draw -0.3% to -0.3%, by product -0.8% to +0.0%, by store -0.9% to +0.0%; measured -0.3% (0.5% of the rows with the change, 0.9% without); they hold 1.0% of the units sold, against 3.8%; demand rose: 6 of 397 suspicions

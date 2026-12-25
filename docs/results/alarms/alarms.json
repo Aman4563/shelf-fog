@@ -1,0 +1,76 @@
+{
+ "study": "vn2",
+ "sales": "59cede11a087be1f17b27d95866322d1e49865ccda9b23f1523847c5b6e1baf5",
+ "span": "tune",
+ "scored_from": "2021-10-18",
+ "scored_to": "2022-04-11",
+ "starts": [
+  1.0,
+  1.5,
+  2.0
+ ],
+ "found": {
+  "trees": {
+   "row_years": 607.8,
+   "allowed": 30.39,
+   "alarms": {
+    "sales": [
+     6,
+     6,
+     18
+    ],
+    "in-stock": [
+     7,
+     7,
+     16
+    ],
+    "empty": [
+     15,
+     6,
+     0
+    ],
+    "censored": [
+     4,
+     10,
+     16
+    ],
+    "together": [
+     4,
+     8,
+     14
+    ]
+   }
+  },
+  "average": {
+   "row_years": 607.8,
+   "allowed": 30.39,
+   "alarms": {
+    "sales": [
+     7,
+     4,
+     19
+    ],
+    "in-stock": [
+     6,
+     5,
+     18
+    ],
+    "empty": [
+     17,
+     11,
+     0
+    ],
+    "censored": [
+     4,
+     7,
+     17
+    ],
+    "together": [
+     6,
+     4,
+     18
+    ]
+   }
+  }
+ }
+}

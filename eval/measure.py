@@ -7,6 +7,7 @@ import hashlib
 import json
 import platform
 import subprocess
+from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from functools import cache
 from importlib.metadata import version
@@ -21,9 +22,9 @@ from shelffog.level import LEVELS, WEEKLY
 from shelffog.log import ShopLog
 from shelffog.planner import LevelPlanner
 from shelffog.registry import Registry, Version, fingerprint, write_whole
-from shelffog.roster import AIMING, ROSTER
+from shelffog.roster import AIMING, BY_ALARM, ROSTER
 from shelffog.settings import read_settings
-from shelffog.shop import Ledger, replay_with_notes
+from shelffog.shop import Ledger, Replayed, replay_with_notes
 
 ROOT = Path(__file__).resolve().parents[1]
 # What a result depends on, beside the sales. The rest of eval only chooses or reads results.
@@ -31,9 +32,12 @@ LIBRARIES = ("numpy", "lightgbm")
 CPU = Path("/proc/cpuinfo")
 CODE = (
     "src/shelffog",
+    "eval/alarms.py",
+    "eval/changes.py",
     "eval/measure.py",
     "eval/opening.py",
     "eval/periods.py",
+    "eval/refits.py",
     "eval/studies.py",
     "eval/tune.py",
 )
@@ -80,8 +84,9 @@ def commit() -> str:
 
 def settings_of(run: Run) -> dict[str, Any]:
     """The settings that this planner uses, so that choosing others leaves its results valid."""
-    found = asdict(read_settings())
-    forecaster, _, tuner = run.planner.rpartition(" ")[2].split("/")[:3]
+    # Through JSON, so that they look the same when they are read again.
+    found = json.loads(json.dumps(asdict(read_settings())))
+    forecaster, _, tuner, *rest = run.planner.rpartition(" ")[2].split("/")
     used = {
         "average": ["window"],
         "tsb": ["alpha", "beta"],
@@ -90,7 +95,9 @@ def settings_of(run: Run) -> dict[str, Any]:
     }[forecaster]
     settings = {name: found[name] for name in used}
     if tuner in AIMING:
-        settings["target"] = found["targets"].get(forecaster, {}).get(run.lost)
+        settings["target"] = found["targets"].get(forecaster, {}).get(str(run.lost))
+    if rest and rest[-1] in BY_ALARM:
+        settings |= {"spread": found["spread"], "alarms": found["alarms"].get(forecaster)}
     return settings
 
 
@@ -169,8 +176,16 @@ def bare_openings(log: ShopLog) -> Any:
     return log.open[every, first] & (stock == 0)
 
 
-def measure(run: Run, study: Study, registry: Registry | None = None) -> dict[str, Any]:
-    """Play the whole span and score its last part. The stock is never restarted."""
+More = Callable[[Replayed, Ledger], dict[str, Any]]
+
+
+def measure(
+    run: Run, study: Study, registry: Registry | None = None, more: More | None = None
+) -> dict[str, Any]:
+    """Play the whole span and score its last part. The stock is never restarted.
+
+    ``more`` adds what else is needed from the finished run.
+    """
     entry = ROSTER[run.planner]
     shop, log = study.open(run.span, run.lost, entry.all_sales_shown)
     done = replay_with_notes(shop, run.planner, log)
@@ -216,7 +231,10 @@ def measure(run: Run, study: Study, registry: Registry | None = None) -> dict[st
         "levels": levels,
         "periods_at_lowest_level": levels.count(LEVELS[0]),
         "periods_at_highest_level": levels.count(LEVELS[-1]),
+        "refits": planner.refitted,
     }
+    if more is not None:
+        result |= more(done, ledger)
     if registry is not None:
         made = Version(run.planner, study.digest, fingerprint(log), settings_of(run), commit())
         result["version"] = registry.save(made)
