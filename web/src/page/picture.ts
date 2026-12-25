@@ -15,6 +15,8 @@ import type { ShelfLog } from "./messages";
 const WEEKS_BEFORE = 6;
 /** From this width of a week on, "at least 7 wanted" fits into it. Below that, the mark is "7+". */
 const ROOM_FOR_WORDS = 34;
+/** And from this one on "week 7" fits beside the number of the next week. */
+const ROOM_FOR_WEEK = 40;
 
 interface Board {
   from: number;
@@ -484,12 +486,12 @@ export function createPicture(): Picture {
         name.style.left = `${x}px`;
         names.push(name);
       };
-      const { gutter, pitch, wide } = place!;
+      const { gutter, pitch } = place!;
       if (board.past) put(gutter + (board.past / 2) * pitch, "sold before you", "past");
       for (let t = board.from; t < board.to; t++) {
         const middle = leftOf(t) + pitch / 2;
         if (t < now) put(middle, String(t + 1));
-        else if (t === now) put(middle, wide ? `week ${t + 1}` : String(t + 1), "now");
+        else if (t === now) put(middle, pitch > ROOM_FOR_WEEK ? `week ${t + 1}` : String(t + 1), "now");
         else if (t === now + 1) put(middle, `+${following}`, "due");
         else if (t === now + 2) put(middle, `+${units}`, "due");
       }

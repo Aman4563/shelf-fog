@@ -271,7 +271,7 @@ function lifting(then: ShelfLog, wanted: readonly number[]): { film: Film; end: 
   old.className = "old";
   old.inert = true;
   old.ariaHidden = "true";
-  for (const one of old.querySelectorAll("[id]")) one.removeAttribute("id");
+  for (const one of [old, ...old.querySelectorAll("[id]")]) one.removeAttribute("id");
   const fresh = [...document.querySelectorAll<HTMLElement>("#title, #know .limit, #signpost, #table, .after")];
   let begun = false;
   return {
@@ -386,7 +386,11 @@ function look(event: MouseEvent): void {
   if (log && !motion.runs && at !== null && at < log.sold.length) tell(week(log, at, ending));
 }
 $("scene").addEventListener("pointermove", look);
-$("scene").addEventListener("click", look);
+$("scene").addEventListener("click", (event) => {
+  const lifts = ending !== null && motion.runs; // then it only means: go on to the end
+  motion.finish();
+  if (!lifts) look(event);
+});
 $("scene").addEventListener("pointerleave", () => tell(latest));
 
 // Whoever clicks anywhere or presses any key has seen enough of what moves.

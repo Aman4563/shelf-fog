@@ -79,17 +79,18 @@ for (const viewport of [PHONE, { width: 320, height: 568 }]) {
       await expect(page.locator("#facts")).toHaveText("On the shelf19Arrives now12Next week12");
       await expect(page.locator("#ask")).toContainText("Before you: about 12 a week.");
       const free = async () => {
-        const [bar, said] = await page.evaluate(() =>
-          ["#till", "#said"].map((id) => {
-            const { top, bottom } = document.querySelector(id)!.getBoundingClientRect();
+        const [bar, said, board] = await page.evaluate(() => {
+          // The board with the coming week, or the last one when no week is to come.
+          const now = document.querySelector(".rail .now")?.parentElement;
+          const board = now ?? [...document.querySelectorAll(".rail")].at(-1)!;
+          return [document.querySelector("#till")!, document.querySelector("#said")!, board].map((one) => {
+            const { top, bottom } = one.getBoundingClientRect();
             return { top, bottom };
-          }),
-        );
+          });
+        });
         expect(bar!.bottom).toBeLessThanOrEqual(viewport.height + 1);
         expect(said!.bottom).toBeLessThanOrEqual(bar!.top);
-        // The board of the first weeks is above these words, so it is in sight, too.
-        const board = await page.locator(".rail").first().boundingBox();
-        expect(board!.y - 60).toBeGreaterThanOrEqual(0);
+        expect(board!.top - 60, "the packs on that board").toBeGreaterThanOrEqual(0);
       };
       for (let week = 0; week < 6; week++) {
         await order(page, 5);
@@ -112,13 +113,27 @@ for (const viewport of [PHONE, { width: 320, height: 568 }]) {
   });
 }
 
+test("where letters are four times as large, the order bar covers nothing", async ({ open, page }) => {
+  await page.setViewportSize({ width: 320, height: 256 }); // what is left of 1280 by 1024
+  await open();
+  await order(page, 5);
+  await page.locator(".rail").first().scrollIntoViewIfNeeded();
+  const covered = await page.evaluate(() => {
+    const board = document.querySelector(".rail")!.getBoundingClientRect();
+    return document.elementFromPoint(160, board.top + 5)?.closest("#till") !== null;
+  });
+  expect(covered).toBe(false);
+});
+
 for (const [width, height] of [[1440, 900], [1366, 657], [1280, 720], [960, 700]] as const) {
   test(`the first order needs no scrolling in a window of ${width} by ${height}`, async ({ open, page }) => {
     await page.setViewportSize({ width, height });
     await open();
-    for (const id of ["#head", "#said", "#facts", ".rules", "#go", "#again"]) {
+    for (const id of ["#head", "#said", "#facts", "#go", "#again", "#rush"]) {
       await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
     }
+    const prices = page.getByText(/^A pack left over costs/).filter({ visible: true }).first();
+    await expect(prices).toBeInViewport({ ratio: 1 });
     // Whoever then clicks on stays where they are: nothing lies over the page here.
     for (let week = 0; week < 3; week++) await order(page, 9);
     await page.waitForTimeout(300);

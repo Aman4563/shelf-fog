@@ -165,6 +165,8 @@ export async function openStill(page: Page, url: string, button = /^(Order \d+|L
   await expect(page.locator("#go")).toHaveText(button);
   await page.evaluate(() => document.fonts.ready);
   await seen(page);
+  // Every visit begins some milliseconds earlier or later. From here on all of them have the same time.
+  await page.clock.runFor(160 - (await page.evaluate(() => performance.now())));
 }
 
 /** Waits until the browser has told the page what is in sight. It does so in its own time. */

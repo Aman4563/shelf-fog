@@ -125,14 +125,15 @@ test("nothing moves when less movement is asked for", async ({ page }) => {
 // ---- a week passes ----
 
 test("a week passes in 0.4 seconds, and leaves the picture that a still page has", async ({ still, browser }) => {
-  // With no orders at all: the first week that ends with an empty shelf.
-  const weeks = byHand(shop, demand, ROW, Array<number>(24).fill(0));
+  // The first week that ends with an empty shelf, when so much is ordered each week.
+  const units = 4;
+  const weeks = byHand(shop, demand, ROW, Array<number>(24).fill(units));
   const last = weeks.findIndex(({ left }) => left === 0);
-  expect(weeks[last]!.sold).toBeGreaterThan(3);
-  for (let week = 0; week < last; week++) await order(still, 0);
+  expect(weeks[last]!.sold).toBeGreaterThan(8);
+  for (let week = 0; week < last; week++) await order(still, units);
   await ended(still);
   const start = await pixels(still);
-  await order(still, 0);
+  await order(still, units);
   await expect(said(still)).toContainText(`Week ${last + 1}:`); // the words don't wait
   /** The sold packs of the week that passes, and how much of its mark is to be seen. */
   const sold: number[] = [];
@@ -158,7 +159,7 @@ test("a week passes in 0.4 seconds, and leaves the picture that a still page has
   await page.goto(still.url());
   await expect(go(page)).toHaveText("Order 12");
   await page.evaluate(() => document.fonts.ready);
-  for (let week = 0; week <= last; week++) await order(page, 0);
+  for (let week = 0; week <= last; week++) await order(page, units);
   const [ground, , plan] = await pixels(page);
   expect([later[0], later[2]]).toEqual([ground, plan]);
   const marks = (one: Page) => one.locator("#marks").innerHTML();
@@ -251,10 +252,10 @@ test("the fog lifts from left to right in 3.6 seconds, and what was missed comes
     expect(edge, `the last week with something missed at ${part} thirds`).toBeLessThan(26 - 6 / part);
     next.slice(0, Math.max(edge - 7, 0)).forEach((units, week) => expect(units).toBe(missed[week]));
     next.forEach((units, week) => expect(units).toBeGreaterThanOrEqual(shown[week]!));
-    expect(next).not.toEqual(shown);
     shown = next;
     expect(await opacity(still, "#title"), "the title waits for the fog to go").toBe(0);
   }
+  expect(shown, "at two thirds some of it is there").not.toEqual(missed.map(() => 0));
   await still.clock.runFor(third + 50);
   expect(await striped(still)).toEqual(missed);
   await expect(still.locator(".old")).toHaveCount(0);

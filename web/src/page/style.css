@@ -118,7 +118,7 @@ form { display: grid; gap: 0.625rem; margin-top: 0.5rem; }
 .rest { display: flex; justify-content: space-between; gap: 1rem; }
 .quiet { padding: 0.125rem 0; border: 0; background: none; color: var(--soft); font-size: 0.9375rem; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; }
 .quiet:hover { color: var(--ink); }
-.anew { text-align: right; }
+.anew { margin-left: auto; text-align: right; }
 .anew small { display: block; color: var(--soft); font-size: 0.75rem; line-height: 1.1; }
 .anew [hidden] + small { display: none; }
 .money { padding: 0.75rem var(--gutter) 1rem; }
@@ -193,6 +193,7 @@ legend { padding: 0; font-weight: 620; }
 .won { margin-top: 1rem; font-weight: 640; }
 .won:empty { display: none; }
 .all { margin-top: 2.5rem; }
+.all h3, .others h2 { scroll-margin-top: 1.5rem; }
 .all h3 { max-width: 24ch; font-size: 1.25rem; font-weight: 660; line-height: 1.2; text-wrap: balance; }
 .all p { max-width: 34rem; margin-top: 0.5rem; }
 .sums { gap: 0; }
@@ -233,12 +234,17 @@ footer p + p { margin-top: 0.25rem; }
   .amount label b { font-size: 1rem; }
 }
 
+/* On a very low phone the shelf gets lower. In a window as low as with large letters, the order bar would
+   cover most of the page, so there it stands at its place. */
+@media (max-width: 59.99rem) and (max-height: 36rem) { .room { height: 6rem; } }
+@media (max-width: 59.99rem) and (max-height: 30rem) { .till { position: static; } }
+
 @media (min-width: 60rem) {
   .top { padding-top: 1.25rem; }
   .words { min-height: 15.5rem; padding-top: 1.5rem; }
   .lit .lead { max-width: none; } /* no more lines than at the start, or the shelf would jump */
   /* Lower on a low window, so that the first order can be placed without scrolling. */
-  .room { height: 17.5rem; height: clamp(10rem, 100svh - 30rem, 17.5rem); }
+  .room { height: 17.5rem; height: clamp(10rem, 100svh - 31.5rem, 17.5rem); }
   .boards > :nth-child(n + 3) { display: none; } /* one long shelf instead of two */
   .rail { height: 2.25rem; font-size: 0.875rem; }
   .rail .now { padding: 0.25rem 0.375rem; }
@@ -269,6 +275,13 @@ footer p + p { margin-top: 0.25rem; }
   .findings { grid-template-columns: 1fr 1fr; }
   .anew small { display: inline; }
   .bar { height: 1.5rem; }
+}
+
+/* Not wide enough for three columns: what the shop knows on the left, the order on the right. */
+@media (min-width: 60rem) and (max-width: 74.99rem) {
+  .desk { grid-template: "know form" auto "facts form" auto "early form" auto "money form" 1fr / minmax(0, 1fr) auto; }
+  #prices { display: block; grid-area: early; margin-top: 0.375rem; }
+  .money { margin-top: 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
