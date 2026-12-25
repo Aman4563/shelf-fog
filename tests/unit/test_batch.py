@@ -168,7 +168,8 @@ def test_the_command_writes_the_weeks_and_says_where(tmp_path: Path) -> None:
     for new in (4, 0):
         result = CliRunner().invoke(app, words)
         assert result.exit_code == 0, result.output
-        assert f"{new} new weeks" in result.output and "MADE UP" in result.output
+        assert f"{new} new weeks" in result.stdout and "MADE UP" in result.stdout
+        assert result.stderr == ""  # this shop's marks fit its shelves
         assert len(weeks(tmp_path / "weeks")) == 4
 
 

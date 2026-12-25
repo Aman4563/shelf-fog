@@ -61,12 +61,17 @@ the rows, each one a product in a store, and a list for each row of what happene
 and ordered, the stock, and marks of 0 or 1, for example for a shelf that ended the week empty.
 [`logfile.py`](src/shelffog/logfile.py) describes each part, and `eval/shop_log.py` writes an example.
 
-Everything in it is checked first: no week is missing, no two rows share a name or are the same product in
-one store, units and stock are whole numbers of 0 or more, and no row sold more than it had. A week in
-which a row sold all it had must be marked as one that ended empty, and if it had nothing, also as one with
-nothing to sell. Without the first mark, the next orders get too small, and without the second one too
-large. If something is wrong, the command names it, with the row and the week, and writes nothing. It
-doesn't check whether the stock of one week follows from that of the week before.
+Everything in it is checked first: no key is there twice, no week is missing, no two rows share a name or
+are the same product in one store, units and stock are whole numbers of 0 or more, and no row sold more
+than it had. A week in which a row sold all it had must be marked as one that ended empty, and if it had
+nothing, also as one with nothing to sell. Without the first mark, the next orders get too small, and
+without the second one too large. If something is wrong, the command names it, with the row and the week,
+and writes nothing. It doesn't check whether the stock of one week follows from that of the week before,
+and it can't notice a mark that is missing before the first order, where the stock isn't used.
+
+Two things can be right and still move the orders, so the command only points them out, and orders all the
+same: goods on a shelf on the morning after a week that is marked as empty, and rows without groups among
+others that have some.
 
 The trees learn every 13 weeks. Alarms are for a person to read and change no order. They come from four
 numbers. One of them counts the weeks that sold out, and goes off after 18 such weeks in a row at the
