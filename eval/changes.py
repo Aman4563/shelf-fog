@@ -18,7 +18,7 @@ KINDS = ("thinned", "raised")
 # The weeks of the replay in which a change may begin. Half a year follows the last one.
 MORNINGS = range(VALIDATE.scored.start, VALIDATE.periods - 26)
 SEED = 20221
-DRAWS = 100
+DRAWS = 150
 
 
 @dataclass(frozen=True)
