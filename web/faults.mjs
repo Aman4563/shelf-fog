@@ -118,6 +118,7 @@ const FAULTS = [
   ["the page names another number of shelves", "index.html",
     "from all 599 shelves of the study. You", "from all 12 shelves of the study. You"],
   ["a planner has a name that says the opposite", "src/page/words.ts", "\"Planner that corrects sold-out weeks\"", "\"Planner that believes sold-out weeks\""],
+  ["each missing file is called the sales file", "src/page/main.ts", "A data file is missing", "The sales file is missing"],
 ];
 
 // Faults that no test of this round looks for, by name.
