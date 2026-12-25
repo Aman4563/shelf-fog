@@ -63,9 +63,9 @@ in the year:
 
 | Start | The usual dates | Begun 1 to 12 weeks later | Of the 13, cost more than the trigger | Cost more than every 4 weeks |
 |---|---|---|---|---|
-| 1 | €46,469.0 | −4.4% to +1.0%, €44,407.2 to €46,951.6 | 7 | 13 |
-| 1.5 | €46,091.2 | −3.7% to +0.6%, €44,363.0 to €46,349.0 | 7 | 8 |
-| 2 | €48,175.8 | −2.4% to +0.1%, €47,034.6 to €48,239.4 | 6 | 12 |
+| 1 | €46,469.0, 4 refits | −4.4% to +1.0%, €44,407.2 to €46,951.6, 4 refits each | 7 | 13 |
+| 1.5 | €46,091.2, 4 refits | −3.7% to +0.6%, €44,363.0 to €46,349.0, 4 refits each | 7 | 8 |
+| 2 | €48,175.8, 4 refits | −2.4% to +0.1%, €47,034.6 to €48,239.4, 4 refits each | 6 | 12 |
 
 The usual dates were among the dearer ones: only 2, 4 and 1 of the 13 cost more. So a gain of two points
 against them can come from their choice alone, and the intervals by product and by store don't hold this
@@ -106,7 +106,7 @@ four does that for any planner.**
 
 - `sales`, the error that most shops report, follows from no start of any planner.
 - `censored` follows in 3 of the 6 runs of the moving average, `in-stock` and `empty` in 1 each. In the 6
-  runs of the trees, no number does.
+  runs of the trees, no number does. There are 48 links, so one of them could well pass by luck alone.
 - **For the trees, `empty` pointed the wrong way.** Their extra cost was measured higher when fewer
   shelves emptied, in all 6 runs. By product and by store, the intervals of these links lie below zero.
   By week, they reach above it. It fits how these trees lose money: in all 6 runs, holding more goods
@@ -123,8 +123,8 @@ week lies below zero in 4 of them.
 
 For these trees it would have looked like a good number: +0.54 to +0.92 with their extra cost. But full
 shelves raise that score, and full shelves are what these trees lose money on. The moving average with
-`none` from start 1 lost sales instead, and there the plain score was measured at −0.51: it looked better
-in the weeks that cost more.
+`none` from start 1 lost sales instead. There the plain score was measured at −0.51, so it looked better
+in the weeks that cost more. (The interval by week reaches +0.14.)
 
 ## How often the alarms went off
 
@@ -149,29 +149,43 @@ happens in all rows at once. There are 150 draws of each kind, and they decide n
 
 ### SIMULATED: what the weeks after a change cost
 
-All are compared with refits every 13 weeks. Those come to 3.4 refits after the change, and the next one
-comes after 7.2 weeks, on average.
+All are compared with refits every 13 weeks. Costs, refits and the weeks to the next refit are averages
+over the draws, counted from the change on. Where no refit followed, the weeks to the end of the year
+count.
 
-| Change | Way | Start | By draw | By product | By store | Measured | Refits | Weeks to the next |
+**SIMULATED, thinned:**
+
+| Way | Start | By draw | By product | By store | Measured | Cost | Refits | Weeks to the next |
 |---|---|---|---|---|---|---|---|---|
-| Thinned | By alarms | 1 | −0.7% to −0.2% | −0.9% to +0.0% | −1.2% to +0.1% | −0.4% | 1.3 | 15.6 |
-| | | 1.5 | −0.6% to +0.1% | −0.9% to +0.5% | −0.9% to +0.1% | −0.3% | 1.9 | 10.3 |
-| | | 2 | +0.4% to +0.8% | +0.0% to +0.9% | +0.3% to +1.2% | +0.6% | 1.5 | 14.3 |
-| | Every 4 weeks | 1 | +0.4% to +1.0% | −0.2% to +1.7% | +0.2% to +1.0% | +0.7% | 9.9 | 2.7 |
-| | | 1.5 | +0.6% to +1.6% | −0.1% to +2.5% | +0.7% to +1.3% | +1.1% | 9.9 | 2.7 |
-| | | 2 | −0.2% to +0.2% | −0.6% to +0.5% | −0.8% to +0.5% | −0.0% | 9.9 | 2.7 |
-| | At every alarm | 1 | −0.4% to +0.2% | −0.8% to +0.5% | −0.5% to +0.4% | −0.1% | 8.0 | 5.9 |
-| | | 1.5 | +0.7% to +1.5% | +0.2% to +1.9% | +0.8% to +1.4% | +1.1% | 9.1 | 4.4 |
-| | | 2 | −0.2% to +0.3% | −0.4% to +0.5% | −0.3% to +0.2% | +0.0% | 9.1 | 4.0 |
-| Raised | By alarms | 1 | −0.5% to +0.1% | −1.0% to +0.7% | −1.5% to +0.5% | −0.2% | 2.9 | 12.6 |
-| | | 1.5 | −1.7% to −1.1% | −2.5% to −0.0% | −3.6% to −0.4% | −1.4% | 2.3 | 10.6 |
-| | | 2 | −1.5% to −1.3% | −2.3% to −0.3% | −2.9% to −0.6% | −1.4% | 1.4 | 17.4 |
-| | Every 4 weeks | 1 | −5.9% to −5.0% | −7.7% to −2.7% | −8.0% to −4.5% | −5.5% | 9.9 | 2.7 |
-| | | 1.5 | −4.1% to −3.4% | −5.6% to −1.6% | −6.1% to −2.8% | −3.7% | 9.9 | 2.7 |
-| | | 2 | −0.4% to −0.3% | −0.7% to +0.1% | −0.9% to +0.4% | −0.3% | 9.9 | 2.7 |
-| | At every alarm | 1 | −4.1% to −3.0% | −5.2% to −1.5% | −5.3% to −2.7% | −3.5% | 13.3 | 4.1 |
-| | | 1.5 | −3.4% to −2.7% | −4.3% to −1.4% | −4.4% to −2.4% | −3.0% | 11.9 | 4.6 |
-| | | 2 | −0.8% to −0.6% | −1.4% to −0.1% | −1.3% to +0.3% | −0.7% | 9.5 | 4.1 |
+| Every 13 weeks | 1 | | | | | €25,660.5 | 3.4 | 7.2 |
+| | 1.5 | | | | | €25,931.3 | 3.4 | 7.2 |
+| | 2 | | | | | €24,750.1 | 3.4 | 7.2 |
+| By alarms | 1 | −0.7% to −0.2% | −0.9% to +0.0% | −1.2% to +0.1% | −0.4% | €25,547.7 | 1.3 | 15.6 |
+| | 1.5 | −0.6% to +0.1% | −0.9% to +0.5% | −0.9% to +0.1% | −0.3% | €25,863.4 | 1.9 | 10.3 |
+| | 2 | +0.4% to +0.8% | +0.0% to +0.9% | +0.3% to +1.2% | +0.6% | €24,887.8 | 1.5 | 14.3 |
+| Every 4 weeks | 1 | +0.4% to +1.0% | −0.2% to +1.7% | +0.2% to +1.0% | +0.7% | €25,837.0 | 9.9 | 2.7 |
+| | 1.5 | +0.6% to +1.6% | −0.1% to +2.5% | +0.7% to +1.3% | +1.1% | €26,213.6 | 9.9 | 2.7 |
+| | 2 | −0.2% to +0.2% | −0.6% to +0.5% | −0.8% to +0.5% | −0.0% | €24,744.3 | 9.9 | 2.7 |
+| At every alarm | 1 | −0.4% to +0.2% | −0.8% to +0.5% | −0.5% to +0.4% | −0.1% | €25,632.8 | 8.0 | 5.9 |
+| | 1.5 | +0.7% to +1.5% | +0.2% to +1.9% | +0.8% to +1.4% | +1.1% | €26,220.8 | 9.1 | 4.4 |
+| | 2 | −0.2% to +0.3% | −0.4% to +0.5% | −0.3% to +0.2% | +0.0% | €24,755.1 | 9.1 | 4.0 |
+
+**SIMULATED, raised:**
+
+| Way | Start | By draw | By product | By store | Measured | Cost | Refits | Weeks to the next |
+|---|---|---|---|---|---|---|---|---|
+| Every 13 weeks | 1 | | | | | €53,349.5 | 3.4 | 7.2 |
+| | 1.5 | | | | | €50,887.2 | 3.4 | 7.2 |
+| | 2 | | | | | €49,961.7 | 3.4 | 7.2 |
+| By alarms | 1 | −0.5% to +0.1% | −1.0% to +0.7% | −1.5% to +0.5% | −0.2% | €53,228.7 | 2.9 | 12.6 |
+| | 1.5 | −1.7% to −1.1% | −2.5% to −0.0% | −3.6% to −0.4% | −1.4% | €50,188.7 | 2.3 | 10.6 |
+| | 2 | −1.5% to −1.3% | −2.3% to −0.3% | −2.9% to −0.6% | −1.4% | €49,261.1 | 1.4 | 17.4 |
+| Every 4 weeks | 1 | −5.9% to −5.0% | −7.7% to −2.7% | −8.0% to −4.5% | −5.5% | €50,430.8 | 9.9 | 2.7 |
+| | 1.5 | −4.1% to −3.4% | −5.6% to −1.6% | −6.1% to −2.8% | −3.7% | €48,979.0 | 9.9 | 2.7 |
+| | 2 | −0.4% to −0.3% | −0.7% to +0.1% | −0.9% to +0.4% | −0.3% | €49,789.7 | 9.9 | 2.7 |
+| At every alarm | 1 | −4.1% to −3.0% | −5.2% to −1.5% | −5.3% to −2.7% | −3.5% | €51,469.3 | 13.3 | 4.1 |
+| | 1.5 | −3.4% to −2.7% | −4.3% to −1.4% | −4.4% to −2.4% | −3.0% | €49,359.4 | 11.9 | 4.6 |
+| | 2 | −0.8% to −0.6% | −1.4% to −0.1% | −1.3% to +0.3% | −0.7% | €49,621.0 | 9.5 | 4.1 |
 
 - **After a change, the trigger learned anew later than the calendar**: after 10.3 to 17.4 weeks on
   average, not 7.2.
