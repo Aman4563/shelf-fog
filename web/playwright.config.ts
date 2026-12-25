@@ -7,4 +7,14 @@ export default defineConfig({
   workers: 2,
   reporter: "list",
   forbidOnly: !!process.env.CI,
+  projects: [
+    { name: "chromium", use: { browserName: "chromium" } },
+    // Safari opens a page and counts a click in its own way, and each of the two has broken this page.
+    {
+      name: "webkit",
+      use: { browserName: "webkit" },
+      testMatch: /page\/(play|trouble)\.spec\.ts/,
+      timeout: 90_000, // it is slow where it has no graphics card
+    },
+  ],
 });

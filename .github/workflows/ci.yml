@@ -116,7 +116,7 @@ jobs:
       - run: uv run shelffog fetch vn2
       - run: npm ci --prefix web
       - run: npm run check --prefix web
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
         working-directory: web
       - run: npm test --prefix web
 
