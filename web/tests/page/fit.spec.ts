@@ -181,15 +181,26 @@ test("with a visitor's own few colours, nothing is told by a lost fill", async (
   const lines = await page.locator(".half").evaluateAll((halves) =>
     halves.map((half) => ({
       behind: getComputedStyle(half).backgroundColor,
+<<<<<<< HEAD
+=======
+      between: getComputedStyle(half).backgroundImage,
+>>>>>>> game-page
       line: getComputedStyle(half.querySelector(".zero")!).fill,
       dash: getComputedStyle(half.querySelector(".line")!, "::before").backgroundColor,
       words: getComputedStyle(half).color,
     })),
   );
   expect(lines).toHaveLength(2);
+<<<<<<< HEAD
   for (const { behind, line, dash, words } of lines) {
     expect([line, dash]).toEqual([words, words]);
     expect(words).not.toBe(behind);
+=======
+  for (const { behind, between, line, dash, words } of lines) {
+    expect([line, dash]).toEqual([words, words]);
+    expect(words).not.toBe(behind);
+    expect(between).toBe("none");
+>>>>>>> game-page
   }
 });
 

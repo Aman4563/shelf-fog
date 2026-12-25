@@ -303,9 +303,9 @@ on all 573 shelves that opened on 17 October 2022, added up over the 26 weeks:
 | €0.40 | €27,377 | €22,001 | €22,015 | €22,102 |
 | €0.20 | €25,305 | €20,324 | €20,383 | €20,533 |
 
-With the same order, each shelf orders every week what it sold in an average one of the last 13 before
-the game. That is what the page proposes to its visitor. The planners are those of the page, in their
-shop of 599 shelves.
+With the same order, a shelf orders one number every week: its average over the last 13 weeks with a
+record before the game, in whole packs. The page proposes the same to its visitor. The planners are those
+of the page, in their shop of 599 shelves.
 
 **This was measured after we had seen the results on the page, and the planners weren't changed for it.**
 On 4-124, the shelf that the page opens with, the same order every week costs €74.60 and the planners

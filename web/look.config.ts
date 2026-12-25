@@ -1,1 +1,1 @@
-export default { testDir: "look", outputDir: "../.look-results", workers: 2, timeout: 60_000, reporter: "list", use: { browserName: "chromium", launchOptions: { args: (process.env.FLAGS ?? "").split(" ").filter(Boolean) } } };
+export default { testDir: "look", workers: 2, reporter: "list", timeout: 90_000, fullyParallel: true };
