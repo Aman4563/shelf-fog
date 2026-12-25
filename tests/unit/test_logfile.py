@@ -269,7 +269,11 @@ WRONG: dict[str, tuple[Callable[[Log], None], str]] = {
         f'{THIS} has [1, 1, 1] under "transit" on {DAY}, not a list of length 2',
     ),
     "sold more than there was": (
-        together(put("shelf", [3]), put("transit", [2, 9]), put("sold", 6)),
+        noted(shelf=[3], transit=[2, 9], sold=6),
+        f"{THIS} sold 6 {HERE}, but had only 5 to sell",
+    ),
+    "sold more than there was, and marked as empty": (
+        noted(shelf=[3], transit=[2, 9], sold=6, ended_empty=1),
         f"{THIS} sold 6 {HERE}, but had only 5 to sell",
     ),
     "sold out without its mark": (
