@@ -2,6 +2,8 @@
 
 Usage: python check/bar.py FOLDER false STUDY KIND [KIND ...]     KIND: products, stores, both or rows
        python check/bar.py FOLDER power
+       python check/bar.py FOLDER uneven KIND SIZE     the costs spread otherwise over stores and products
+       python check/bar.py FOLDER pairs KIND           any two planners of the grid, not only the five pairs
 
 Prints rates, no cost. "false": the two planners of a question change places by a coin, for whole
 products, whole stores, both at once or single rows, so nothing differs. "power": a true difference, as in
@@ -28,12 +30,12 @@ BARS = (0.05, 0.04, 0.03, 0.025, 0.02, 0.015, 0.01)
 OWN = (0.05, 0.02)
 
 
-def load(study):
+def load(study, every=False):
     """cost[arm][start * calendar, row], and the product and the store of each row as numbers."""
     cost, one = {}, None
     for cell in RULE.cells():
         name = str(cell.arm).replace("YARDSTICK ", "")
-        if cell.study != study or not any(name in pair for pair in mine.QUESTIONS):
+        if cell.study != study or not (every or any(name in pair for pair in mine.QUESTIONS)):
             continue
         one = json.loads((FOLDER / f"{cell.key}.json").read_text())
         assert one["scored_to"] == "2023-04-10", "only the comparing year may be read here"
@@ -207,8 +209,64 @@ def power():
                 print(f"a true {true:.0%}, {way}, {name}, bar {bar:.1%} | {'; '.join(words)}", flush=True)
 
 
+def uneven(kind, size):
+    """Five other years: each store and each product weighs otherwise, for both planners alike."""
+    cost, groups = load("vn2")
+    for year in range(1, 6):
+        rng = np.random.default_rng([91, year, int(size * 10)])
+        weight = np.ones(len(groups[0]))
+        for member in groups:
+            weight = weight * np.exp(size * rng.standard_normal(member.max() + 1))[member]
+        made = {arm: table * weight for arm, table in cost.items()}
+        top = np.sort(np.bincount(groups[1], sum(made.values()).sum(axis=0)))[::-1]
+        print(f"uneven by {size}, year {year}, whole {kind}: the largest five stores bear {top[:5].sum() / top.sum():.0%}")
+        drawn, exchanged, allowed = years(made, groups, kind, 10000, (92, year, len(kind)))
+        told("the judge's p", drawn, allowed, (0.05, 0.02, 0.015, 0.01))
+        told("p by exchange", exchanged, allowed, (0.05,))
+
+
+def pairs(kind):
+    """Any two planners: how often is one claimed at the last step, and at half and a fifth of the bar?"""
+    cost, groups = load("vn2", every=True)
+    tables = [hot(member) for member in groups]
+    found = {}
+    for number, (one, two) in enumerate(combinations(sorted(cost), 2)):
+        rng = np.random.default_rng([93, number, len(kind)])
+        some = []
+        for _ in range(10000 // CHUNK):
+            swap = coins_for(kind, rng, groups)[:, None, :]
+            some.append(judged(np.where(swap, cost[two], cost[one]), np.where(swap, cost[one], cost[two]), tables))
+        found[(one, two)] = [np.concatenate(part) for part in zip(*some, strict=True)]
+    print(f"{len(cost)} planners, {len(found)} pairs, whole {kind}, 10,000 years each")
+    for name, which, bars in (("the judge's p", 0, (0.05, 0.02, 0.015, 0.01)), ("p by exchange", 1, (0.05,))):
+        for bar in bars:
+            for part, words in ((1, "alone"), (2, "at half the bar"), (5, "at a fifth of the bar")):
+                rates = {pair: np.mean((all_[which] <= bar / part) & all_[2]) for pair, all_ in found.items()}
+                worst = max(rates, key=rates.get)
+                print(f"  {name}, bar {bar:.1%}, {words}: median {np.median(list(rates.values())):.1%}, highest "
+                      f"{rates[worst]:.1%} ({worst[0]} and {worst[1]}), above 5% / {part}: "
+                      f"{sum(r > 0.05 / part for r in rates.values())} pairs", flush=True)  # fmt: skip
+
+
+def itself():
+    """The comparing year as it is: which of the five would be claimed by which rule?"""
+    cost, groups = load("vn2")
+    tables = [hot(member) for member in groups]
+    all_ = [judged(cost[arm][None], cost[against][None], tables) for arm, against in mine.QUESTIONS]
+    drawn, exchanged, allowed = (np.array([float(one[i][0]) for one in all_]) for i in range(3))
+    for name, p, bars in (("the judge's p", drawn, (0.05, 0.02, 0.01)), ("p by exchange", exchanged, (0.05,))):
+        for bar in bars:
+            taken = [t and bool(m) for t, m in zip(mine.holm(list(p), bar), allowed, strict=True)]
+            print(f"the comparing year itself, {name}, bar {bar:.1%}: claimed {[q + 1 for q in range(5) if taken[q]]}")
+
+
 if __name__ == "__main__":
     if sys.argv[2] == "power":
         power()
+    elif sys.argv[2] == "uneven":
+        uneven(sys.argv[3], float(sys.argv[4]))
+    elif sys.argv[2] == "pairs":
+        itself()
+        pairs(sys.argv[3])
     else:
         false_claims(sys.argv[3], sys.argv[4:])

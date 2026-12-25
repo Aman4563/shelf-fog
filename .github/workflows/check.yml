@@ -27,11 +27,12 @@ jobs:
       max-parallel: 6
       matrix:
         what:
-          - false vn2 products
-          - false vn2 stores
-          - false vn2 both rows
-          - false vn2-zeros products stores
-          - power
+          - uneven products 0.5
+          - uneven products 1.0
+          - uneven stores 0.5
+          - uneven stores 1.0
+          - pairs products
+          - pairs stores
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
