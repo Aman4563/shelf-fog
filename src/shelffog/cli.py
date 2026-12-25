@@ -10,7 +10,7 @@ import typer
 from shelffog import __version__
 from shelffog.batch import PLANNER, BatchError, run
 from shelffog.data import DataError, fetch, sources
-from shelffog.logfile import LogError, read_log
+from shelffog.logfile import LogError, doubts, read_log
 
 app = typer.Typer(add_completion=False)
 CACHE = Path(".cache")
@@ -74,6 +74,8 @@ def run_weeks(
         raise typer.Exit(1)
     try:
         found, first = read_log(log)
+        for line in doubts(found):
+            typer.echo(f"{log.name}: {line}", err=True)
         new = run(found, first, until.date(), out, planner)
     except (BatchError, LogError) as error:
         typer.echo(str(error), err=True)

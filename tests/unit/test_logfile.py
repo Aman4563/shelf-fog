@@ -14,8 +14,9 @@ from support.logs import played
 from support.studies import SHORT, made_up, use_test_settings
 from typer.testing import CliRunner
 
+from shelffog.batch import run
 from shelffog.cli import app
-from shelffog.logfile import LogError, read_log, save_log
+from shelffog.logfile import LogError, doubts, read_log, save_log
 from shelffog.registry import fingerprint
 
 FIRST, LAST = "2021-04-12", "2021-10-04"  # the 26 weeks of the shop
@@ -282,7 +283,7 @@ WRONG: dict[str, tuple[Callable[[Log], None], str]] = {
     ),
     "sold out without its mark": (
         noted(shelf=[3], transit=[2, 9], sold=5),
-        f"{THIS} sold 5 {HERE}, which is all it had, but its shelf isn't marked as empty",
+        f'{THIS} sold 5 {HERE}, which is all it had, so it needs a 1 there under "ended_empty"',
     ),
     "nothing there and no mark": (noted(shelf=[0], transit=[0, 9], sold=0), BARE),
     "nothing there, and only marked as empty": (
@@ -343,8 +344,7 @@ def test_a_log_without_its_marks_is_refused(right: Log, tmp_path: Path) -> None:
     assert any(right[name] != none[name] for name in none)
     path = tmp_path / "log.json"
     path.write_text(json.dumps(right | none))
-    said = "its shelf isn't marked as empty|it needs a 1 there under"
-    with pytest.raises(LogError, match=said) as caught:
+    with pytest.raises(LogError, match='so it needs a 1 there under "ended_empty"') as caught:
         read_log(path)
     assert_refused(path, str(caught.value), tmp_path)
 
@@ -396,6 +396,48 @@ def test_brackets_in_brackets_are_refused(depth: int, right: Log, tmp_path: Path
     path.write_text(text.replace('"HERE"', "[" * depth + "]" * depth))
     with pytest.raises(LogError) as caught:
         read_log(path)
+    assert_refused(path, str(caught.value), tmp_path)
+
+
+MESSY = json.dumps("a\nb" * 40)
+TWICE = {
+    # Only the second value would count. Here it is right, so nothing else is wrong.
+    "at the top": (
+        ('"sold": ', '"sold": [], "sold": '),
+        '"sold" is there twice, the second time after {"what": "MADE UP", "weeks": ["2021- ...',
+    ),
+    "in a row": (
+        ('{"id": "1-0", ', '{"id": "1-0", "store": 3, '),
+        '"store" is there twice, the second time after {"id": "1-0", "store": 3}',
+    ),
+    "in the groups of a row": (
+        ('"groups": {', '"groups": {"Division": 9, '),
+        '"Division" is there twice, the second time after {"Division": 9}',
+    ),
+    "with the same value": (
+        ('"what": ', '"what": "MADE UP", "what": '),
+        '"what" is there twice, the second time after {"what": "MADE UP"}',
+    ),
+    "where nothing is read": (
+        ('"what": ', '"notes": [{"by": 1, "by": 2}], "what": '),
+        '"by" is there twice, the second time after {"by": 1}',
+    ),
+    "a key that needs care": (
+        ('"what": ', f'{MESSY}: 1, {MESSY}: 2, "what": '),
+        f"{MESSY[:36]} ... is there twice, the second time after {{{MESSY[:35]} ...",
+    ),
+}
+
+
+@pytest.mark.parametrize("name", TWICE)
+def test_a_key_that_is_there_twice_is_refused(name: str, right: Log, tmp_path: Path) -> None:
+    """Only the second value would count, and nobody would know that there was another one."""
+    (once, twice), words = TWICE[name]
+    path = tmp_path / "log.json"
+    path.write_text(json.dumps(right).replace(once, twice, 1))
+    with pytest.raises(LogError) as caught:
+        read_log(path)
+    assert str(caught.value) == f"log.json: the key {words}"
     assert_refused(path, str(caught.value), tmp_path)
 
 
@@ -475,7 +517,7 @@ def test_a_shop_can_write_its_own_log(tmp_path: Path) -> None:
         "first_order": "2024-01-08",
         "rows": [
             {"id": "tea", "store": 1, "product": 7, "groups": {"kind": 1}},
-            {"id": "jam", "store": 1, "product": 8, "groups": {}},
+            {"id": "jam", "store": 1, "product": 8, "groups": {"kind": 2}},
         ],
         # Before the first order, a shelf held at least what was sold. Nobody has to know how much.
         "sold": [[4, 5, 0], [9, 2, 1.0]],
@@ -495,11 +537,154 @@ def test_a_shop_can_write_its_own_log(tmp_path: Path) -> None:
     assert found.position.tolist() == [13, 6] and found.open_now.tolist() == [True, True]
     words = ["run", "--until", "2024-01-22", "--log", str(path), "--out", str(tmp_path / "weeks")]
     result = CliRunner().invoke(app, words)
-    assert result.exit_code == 0 and "3 new weeks" in result.output
+    assert result.exit_code == 0 and "3 new weeks" in result.stdout and result.stderr == ""
     assert set(json.loads((tmp_path / "weeks/2024-01-22.json").read_text())["orders"]) == {
         "tea",
         "jam",
     }
+
+
+# What is said of a log, though it isn't refused.
+
+
+JAM, TEA = 0, 1
+
+
+def by_hand(*changes: Callable[[Log], None]) -> Log:
+    """Two rows for seven weeks. Five open weeks sold out and two had nothing to sell."""
+    log = {
+        "what": "MADE UP by hand",
+        "weeks": [str(date(2024, 1, 1) + timedelta(weeks=week)) for week in range(7)],
+        "first_order": "2024-01-08",
+        "rows": [
+            {"id": "jam", "store": 1, "product": 8, "groups": {"kind": 2}},
+            {"id": "tea", "store": 1, "product": 7, "groups": {"kind": 1}},
+        ],
+        "sold": [[9, 2, 1, 1, 5, 0, 4], [4, 5, 4, 2, 4, 0, 0]],
+        "ordered": [[0, 0, 0, 0, 4, 0, 3], [0, 6, 0, 0, 3, 5, 2]],
+        # Before jam opened, it sold out once. Then it opened with 4 on its shelf.
+        "ended_empty": [[0, 0, 1, 0, 1, 1, 1], [0, 1, 1, 0, 1, 1, 0]],
+        "not_observed": [[0, 0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0, 1]],
+        "nothing_to_sell": [[0, 0, 0, 0, 0, 1, 0], [0, 0, 0, 0, 0, 1, 0]],
+        "open": [[0, 0, 0, 1, 1, 1, 1, 1], [0, 1, 1, 1, 1, 1, 1, 1]],
+        "shelf": [
+            [[0], [0], [0], [4], [5], [0], [0], [0]],
+            [[0], [3], [0], [0], [4], [0], [0], [1]],
+        ],
+        "transit": [
+            [[0, 0], [0, 0], [0, 0], [2, 0], [0, 0], [0, 4], [4, 0], [0, 3]],
+            [[0, 0], [2, 4], [4, 6], [6, 0], [0, 0], [0, 3], [3, 5], [5, 2]],
+        ],
+    }
+    together(*changes)(log)
+    return log
+
+
+def found_at_a_count(row: int, morning: int) -> Callable[[Log], None]:
+    def change(log: Log) -> None:
+        log["shelf"][row][morning] = [1]
+
+    return change
+
+
+def one_broke(log: Log) -> None:
+    """Tea sold 3 of its 4 and the last one broke. Its shelf emptied, so the mark is right."""
+    log["sold"][TEA][4] = 3
+
+
+def sold_out(count: str, row: str, day: str) -> str:
+    return (
+        f"in {count}, goods were on the shelf the next morning, before the delivery, most recently "
+        f'in row "{row}" after the week of {day}. If the mark "ended_empty" is wrong there, the '
+        'next orders get too large. If the goods stand under "transit" as well, they count twice, '
+        "and the orders get too small."
+    )
+
+
+BARE_ONCE = (
+    "in 1 of 2 open weeks marked as ones with nothing to sell (50%), goods were on the shelf the "
+    'next morning, before the delivery, most recently in row "tea" after the week of 2024-02-05. '
+    'If the marks "ended_empty" and "nothing_to_sell" are wrong there, the next orders get too '
+    'large. If the goods stand under "transit" as well, they count twice, and the orders get too '
+    "small."
+)
+UNGROUPED = (
+    '"groups" is empty for 1 of 2 rows (50%), such as row "jam", and not for the others. The trees '
+    "learn from it which rows are alike, so the next orders of all rows can get too large or too "
+    "small."
+)
+SAID: dict[str, tuple[list[Callable[[Log], None]], list[str]]] = {
+    # Goods are there on the morning of a week that sells out, or come on the next one.
+    "nothing": ([], []),
+    "nothing of a shelf that broke empty": ([one_broke], []),
+    "nothing if no row has groups": ([named(TEA, groups={}), named(JAM, groups={})], []),
+    "one mark": (
+        [found_at_a_count(TEA, 3)],
+        [sold_out("1 of 5 open weeks marked as sold out (20%)", "tea", "2024-01-15")],
+    ),
+    # The example is the latest week, whatever its row. Here no other week comes after it.
+    "three marks": (
+        [found_at_a_count(TEA, 2), found_at_a_count(TEA, 5), found_at_a_count(JAM, 7)],
+        [sold_out("3 of 5 open weeks marked as sold out (60%)", "jam", "2024-02-12")],
+    ),
+    "a week with nothing to sell": ([found_at_a_count(TEA, 6)], [BARE_ONCE]),
+    "a row without groups": ([named(JAM, groups={})], [UNGROUPED]),
+    "all of it": (
+        [found_at_a_count(TEA, 3), found_at_a_count(TEA, 6), named(JAM, groups={})],
+        [
+            sold_out("1 of 5 open weeks marked as sold out (20%)", "tea", "2024-01-15"),
+            BARE_ONCE,
+            UNGROUPED,
+        ],
+    ),
+}
+
+
+@pytest.mark.parametrize("name", SAID)
+def test_what_can_be_right_is_said_and_not_refused(name: str, tmp_path: Path) -> None:
+    changes, lines = SAID[name]
+    path = tmp_path / "log.json"
+    path.write_text(json.dumps(by_hand(*changes)))
+    log, _ = read_log(path)
+    assert doubts(log) == lines
+
+
+def test_one_mark_among_thousands_is_no_share_of_0(tmp_path: Path) -> None:
+    log = by_hand()
+    for part in LISTS:
+        log[part] = [copy.deepcopy(line) for _ in range(500) for line in log[part]]
+    log["rows"] = [
+        row | {"id": f"{row['id']} {store}", "store": store}
+        for store in range(500)
+        for row in log["rows"]
+    ]
+    found_at_a_count(TEA, 3)(log)
+    path = tmp_path / "log.json"
+    path.write_text(json.dumps(log))
+    share = "1 of 2,500 open weeks marked as sold out (0.04%)"
+    assert doubts(read_log(path)[0]) == [sold_out(share, "tea 0", "2024-01-15")]
+
+
+def test_the_command_says_it_and_orders_all_the_same(tmp_path: Path) -> None:
+    changes, lines = SAID["all of it"]
+    path, last = tmp_path / "log.json", date(2024, 2, 19)
+    path.write_text(json.dumps(by_hand(*changes)))
+    words = ["run", "--log", str(path), "--out", str(tmp_path / "weeks"), "--until"]
+    # It speaks before it goes on, so also if it can't.
+    result = CliRunner().invoke(app, [*words, "2024-02-26"])
+    assert result.exit_code == 1 and result.stdout == ""
+    *said, refused = result.stderr.splitlines()
+    assert said == [f"log.json: {line}" for line in lines] and "can order for" in refused
+    result = CliRunner().invoke(app, [*words, str(last)])
+    assert result.exit_code == 0 and result.stderr.splitlines() == said
+    assert result.stdout == f"7 new weeks in {tmp_path / 'weeks'}, for: MADE UP by hand\n"
+    # The planner alone, which knows nothing of these lines, writes the same.
+    run(*read_log(path), last, tmp_path / "again")
+    written, again = (
+        {one.name: one.read_text() for one in (tmp_path / folder).iterdir()}
+        for folder in ("weeks", "again")
+    )
+    assert written == again and len(written) == 7
 
 
 def test_a_yardstick_has_no_shop_log(tmp_path: Path) -> None:
