@@ -222,7 +222,7 @@ def test_extra_cost_is_holding_cost_or_lost_sales() -> None:
 CAUSES = {
     "ordering_too_much": "Most of the extra cost was holding cost (from level 1.5)",
     "hidden_demand": "So the cause is hidden demand in the forecast.",
-    "swinging_tuner": "So the cause is the tuner",
+    "swinging_tuner": "So no cause is shown",
     "none_named": "No cause is named, because no extra cost is claimed.",
 }
 

@@ -1,8 +1,7 @@
 name: Check
 
-# A second look at the rule of the final test, its judge and its door. Runs on throwaway branches only.
-# The logs show counts, dates and rates, and no cost. The door is tried on a copy of the sales whose
-# last year is invented.
+# A proposed repair of the door of the final test, tried on sales whose last year is invented. Runs on
+# throwaway branches only. The logs show no cost.
 on:
   push:
     branches: ["runs/check-*"]
@@ -20,64 +19,9 @@ env:
   PYTHONDONTWRITEBYTECODE: "1"
 
 jobs:
-  numbers:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 50
-    env:
-      GH_TOKEN: ${{ github.token }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.13.9"
-      - run: uv sync --locked
-      - name: Fetch the weekly sales
-        run: |
-          for pause in 60 180; do
-            uv run --no-sync shelffog fetch vn2 && exit 0
-            sleep "$pause"
-          done
-          uv run --no-sync shelffog fetch vn2
-      - name: Fetch the published files of the earlier runs
-        run: |
-          gh run download 51848398556 -D "$RUNNER_TEMP/second"
-          gh run download 51846567670 -D "$RUNNER_TEMP/first"
-          gh run download 51639718860 -D "$RUNNER_TEMP/grid"
-          gh run download 51778520207 -D "$RUNNER_TEMP/refits"
-      - name: The runs that were published before
-        run: |
-          .venv/bin/python check/published.py "$RUNNER_TEMP/second/results" "$RUNNER_TEMP/grid/results" "$RUNNER_TEMP/refits/results"
-          .venv/bin/python check/published.py "$RUNNER_TEMP/first/results" "$RUNNER_TEMP/grid/results" "$RUNNER_TEMP/refits/results"
-      - name: The orders of the older code
-        run: |
-          git worktree add --quiet --detach "$RUNNER_TEMP/old" 7a517073
-          .venv/bin/python check/published.py orders .cache
-          cd "$RUNNER_TEMP/old"
-          PYTHONPATH="$RUNNER_TEMP/old/src" "$GITHUB_WORKSPACE/.venv/bin/python" "$GITHUB_WORKSPACE/check/published.py" orders "$GITHUB_WORKSPACE/.cache"
-      - name: Costs and calendars
-        run: .venv/bin/python check/costs.py "$RUNNER_TEMP/second/results"
-      - name: False claims and power
-        run: .venv/bin/python check/worlds.py "$RUNNER_TEMP/second/results"
-
-  faults:
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 50
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          version: "0.13.9"
-      - run: uv sync --locked
-      - run: .venv/bin/python check/faults.py
-
   door:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 50
+    timeout-minutes: 40
     env:
       GITHUB_TOKEN: ${{ github.token }}
     steps:
@@ -88,11 +32,16 @@ jobs:
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.9"
-      - name: Does a step for runs/final- also start on runs/FINAL-1?
-        if: startsWith('runs/FINAL-1', 'runs/final-')
-        run: echo "yes, startsWith ignores the case of the letters"
       - run: uv sync --locked
+      - name: The tests of rule, judge and door
+        run: |
+          .venv/bin/python scripts/check_wall.py
+          .venv/bin/python scripts/check_public_text.py
+          .venv/bin/python -m pytest -q --tb=short -p no:cacheprovider tests/unit/test_final.py tests/unit/test_final_rule.py tests/unit/test_gate_final.py tests/unit/test_runs.py
+          uv run --no-sync ruff check eval tests/unit
+          uv run --no-sync ruff format --check eval tests/unit
       - name: Fetch the weekly sales, invent the last year and drop the real files
+        if: always()
         run: |
           for pause in 60 180; do
             uv run --no-sync shelffog fetch vn2 && break
@@ -100,4 +49,5 @@ jobs:
           done
           python3 -I check/invent.py .cache/vn2 "$RUNNER_TEMP/fake/vn2"
           rm -r .cache/vn2
-      - run: .venv/bin/python check/door.py "$RUNNER_TEMP/work" "$RUNNER_TEMP/fake" 7b6966b13a6fca03fc9ed83ae9101737caa4b292
+      - if: always()
+        run: .venv/bin/python check/door.py "$RUNNER_TEMP/work" "$RUNNER_TEMP/fake" "$(git rev-parse HEAD)"

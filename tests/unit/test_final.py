@@ -88,10 +88,14 @@ def test_no_reason_opens_it_with_other_files(facts: Facts, why: str, reason: str
         enter("final", LEARNED, reason, facts)
 
 
-@pytest.mark.parametrize(
-    "facts", [replace(GOOD, earlier=(OTHER,)), replace(GOOD, public=False)], ids=["again", "alone"]
-)
-def test_a_second_run_takes_a_reason_and_so_does_one_that_nobody_can_see(facts: Facts) -> None:
+@pytest.mark.parametrize("reason", ["", "just a look"])
+def test_no_reason_opens_it_where_nobody_can_see(reason: str) -> None:
+    with pytest.raises(Shut, match="on GitHub alone"):
+        enter("final", LEARNED, reason, replace(GOOD, public=False))
+
+
+def test_a_second_run_takes_a_reason() -> None:
+    facts = replace(GOOD, earlier=(OTHER,))
     with pytest.raises(Shut, match="it takes a reason to play"):
         enter("final", LEARNED, "", facts)
     door = enter("final", LEARNED, "the machine died, and nobody saw a cost", facts).door

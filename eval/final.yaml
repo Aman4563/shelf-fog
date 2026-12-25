@@ -109,8 +109,8 @@ causes:
     The same trees also cost surely more at fixed order levels. So the cause is hidden demand in the
     forecast.
   swinging_tuner: >-
-    At fixed order levels no extra cost is clear. So the cause is the tuner, which keeps moving the
-    level.
+    At fixed order levels no extra cost is shown. So no cause is shown: it may be the tuner, which
+    keeps moving the level.
   none_named: >-
     No cause is named, because no extra cost is claimed.
 

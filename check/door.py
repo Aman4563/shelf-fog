@@ -145,10 +145,10 @@ def tries(base):
     door("the same with a reason, but no earlier run", "SHUT", "to be sure")
     door("a second attempt of the same run", "SHUT", GITHUB_RUN_ATTEMPT="2")
     door("on no machine of GitHub, without a reason", "SHUT", GITHUB_WORKFLOW_REF="", GITHUB_RUN_ID="")
-    door("on no machine of GitHub, with a reason", "OPEN", "just a look", GITHUB_WORKFLOW_REF="", GITHUB_RUN_ID="")
+    door("on no machine of GitHub, with a reason", "SHUT", "just a look", GITHUB_WORKFLOW_REF="", GITHUB_RUN_ID="")
     odd = ON_GITHUB["GITHUB_WORKFLOW_REF"].replace("runs/final-1", "runs/FINAL-1")
     door("started by hand on a branch runs/FINAL-1, without a reason", "SHUT", GITHUB_WORKFLOW_REF=odd)
-    door("started by hand on a branch runs/FINAL-1, with a reason", "OPEN", "just a look", GITHUB_WORKFLOW_REF=odd)
+    door("started by hand on a branch runs/FINAL-1, with a reason", "SHUT", "just a look", GITHUB_WORKFLOW_REF=odd)
     door("from another workflow on runs/final-1", "SHUT",
          GITHUB_WORKFLOW_REF=ON_GITHUB["GITHUB_WORKFLOW_REF"].replace("runs.yml", "ci.yml"))  # fmt: skip
     this = {"id": int(KNOWN_RUN), "head_branch": "runs/final-1", "status": "in_progress", "conclusion": None,

@@ -14,8 +14,8 @@ import this one (scripts/check_wall.py). The door opens only if
 - there is no trace of an earlier run of that year: no results in the repository or on this machine,
   and nothing in GitHub's public list of runs.
 
-If that year was played before, or if the run is not one that everybody can see, it takes a reason.
-The reason goes into every result, and gate_final.py then wants to show the earlier results as well.
+It opens for no run that isn't public. If that year was played before, it takes a reason. The reason
+goes into every result, and gate_final.py then wants to show the earlier results as well.
 If something can't be looked up, the door stays shut.
 
 A rehearsal can run from any commit. It looks up the same things and says what would have kept the
@@ -184,7 +184,7 @@ def runs_before(ask: Callable[[str], Any]) -> list[str]:
         f"run {run['id']} on {run['head_branch']}, {run['created_at']}, "
         f"{run['conclusion'] or run['status']}"
         for run in runs
-        if str(run["head_branch"]).startswith(BRANCHES) and str(run["id"]) != this
+        if str(run["head_branch"]).lower().startswith(BRANCHES) and str(run["id"]) != this
     ]
 
 
@@ -227,11 +227,11 @@ def problems(facts: Facts, rule: Rule, reason: str) -> list[str]:
     found += [f"{name} is not the one on main" for name in facts.strange]
     if facts.digest != rule.digest:
         found.append(f"final.yaml names another digest than that of this code, {facts.digest}")
+    if not facts.public:
+        found.append(f"the year is played on GitHub alone, on a branch {BRANCHES}*")
     if not reason:
         found += [f"it takes a reason to play the year once more: {one}" for one in facts.earlier]
-        if not facts.public:
-            found.append(f"it takes a reason to play the year outside of {BRANCHES}* on GitHub")
-    elif facts.public and not facts.earlier:
+    elif not facts.earlier:
         found.append("there is no earlier run, so there can be no reason for another one")
     return found
 
