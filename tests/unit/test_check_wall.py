@@ -140,6 +140,13 @@ def test_a_leak_in_a_folder_is_found(
         ("from shelffog.data import load_vn2", True),
         ("from shelffog.data import DataError", False),
         ("from eval.periods import Demand", True),
+        ("from eval.periods import Key", True),
+        ("from eval.periods import *", True),
+        ("from eval import periods", True),
+        ("import eval.periods", True),
+        ("from eval.periods import VALIDATE, Span", False),
+        ("key = periods.Key()", True),
+        ("key = span.opened_by", True),
         ("wanted = periods.Demand(sales)", True),
         ("replay(shop, 'moving average', log)", False),
         ("size = tuner.step", False),
@@ -168,6 +175,13 @@ def test_one_module_each_makes_the_demand_and_the_shop() -> None:
     files = "from shelffog.data import load_vn2\nfrom shelffog.shop import Shop"
     assert not check.evaluation_problems("studies.py", files)
     assert check.evaluation_problems("studies.py", "from shelffog.shop import Demand")
+
+
+def test_the_final_test_alone_takes_the_key_to_its_year() -> None:
+    line = "from eval.periods import Key"
+    assert not check.evaluation_problems("final.py", line)
+    for name in ("grid.py", "studies.py", "gate_final.py", "deep/final.py"):
+        assert check.evaluation_problems(name, line)
 
 
 def test_an_empty_folder_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

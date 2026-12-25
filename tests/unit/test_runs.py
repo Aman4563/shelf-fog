@@ -49,10 +49,12 @@ def ready(monkeypatch: pytest.MonkeyPatch) -> pytest.MonkeyPatch:
 def test_a_run_on_the_closed_year_is_refused(ready: pytest.MonkeyPatch, tmp_path: Path) -> None:
     with pytest.raises(ClosedError, match="2023-04-17"):
         Span("validate", PLAY_FROM, CLOSED, END)
-    # Nor does a forged span help: the sales that a run gets end with the last open week.
-    study = made_up(weeks=105)
-    with pytest.raises(ValueError, match="don't cover"):
-        run_all([("cell", Run("vn2", forged(), PLANNER, 10))], lambda name: study, tmp_path)
+    # Nor does a forged span help, however many weeks of sales somebody has.
+    run = Run("vn2", forged(), PLANNER, 10)
+    for weeks in (105, 157):
+        known = {"vn2": made_up(weeks=weeks)}
+        with pytest.raises(ClosedError, match="2024-04-08"):
+            run_all([("cell", run)], known.__getitem__, tmp_path)
     assert not list(tmp_path.glob("*.json"))
 
 

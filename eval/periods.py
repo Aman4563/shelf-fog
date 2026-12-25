@@ -1,11 +1,13 @@
 """Which weeks may be played and scored. Nothing else in this folder may make a ``Demand``.
 
 A week is named by its Monday, never by a bare number. The sales from 17 April 2023 on are closed:
-they are kept for a final test. No ``Span`` can reach into them, and ``seal`` takes the demand of a
-span only. So no planner can be run there: a run ends with its demand.
+they are kept for a final test. No ``Span`` can reach into them without the ``Key``, which only
+final.py may take. ``seal`` takes the demand of a span only, and looks for the key again. So no
+other run can reach that year: a run ends with its demand. docs/final-test.md says what was seen of
+that year before this repository existed.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 
 import numpy as np
@@ -15,10 +17,20 @@ from shelffog.shop import Demand, Ledger
 
 WEEK = timedelta(weeks=1)
 LAST_OPEN = date(2023, 4, 10)  # the last Monday that may be played
+LAST = date(2024, 4, 8)  # the last one of the final test. After it come the official game's weeks.
 
 
 class ClosedError(Exception):
     """Somebody asked for a date that is kept for the final test."""
+
+
+class Key:
+    """Opens the year of the final test. Only final.py may take it (scripts/check_wall.py)."""
+
+
+def last_day(key: object) -> date:
+    """The last Monday that may be played. Nothing but the ``Key`` moves it."""
+    return LAST if isinstance(key, Key) else LAST_OPEN
 
 
 @dataclass(frozen=True)
@@ -32,10 +44,11 @@ class Span:
     play_from: date
     score_from: date
     end: date
+    opened_by: Key | None = field(default=None, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         for day in (self.play_from, self.score_from, self.end):
-            if day > LAST_OPEN:
+            if day > last_day(self.opened_by):
                 raise ClosedError(f"{day} is kept for the final test")
             if day.weekday() != 0:
                 raise ValueError(f"{day} is not a Monday")
@@ -63,6 +76,8 @@ def seal(span: Span, wanted: Units, not_observed: Flags, start: date, every: tim
 
     ``every`` comes from the sales. Only weekly ones can be played.
     """
+    if span.end > last_day(span.opened_by):
+        raise ClosedError(f"{span.end} is kept for the final test")
     if every != WEEK:
         raise ValueError(f"expected weekly sales, not a period every {every.days} days")
     first, rest = divmod(span.play_from - start, every)

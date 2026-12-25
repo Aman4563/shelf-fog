@@ -9,8 +9,8 @@ usual ways around an import statement are refused too.
 
 In the folder eval, which may open both, a shop is only run by ``replay``. So nothing is measured
 that is not in the roster, whose planners are all tested for peeking. There, only periods.py makes a
-``Demand``, and it refuses the dates that are kept for a final test. Only studies.py reads the files
-and makes a ``Shop``.
+``Demand``, and it refuses the dates that are kept for a final test, unless it is shown the ``Key``.
+Only final.py may take that key. Only studies.py reads the files and makes a ``Shop``.
 
 Exit 0 when the wall holds, 1 with one line per problem, 2 when a file can't be read. Standard
 library only.
@@ -33,6 +33,7 @@ GUARDED: dict[str, set[str]] = {
     "shelffog.shop": set(),
     "shelffog.data": {"Row"},
     "shelffog.cli": set(),
+    "eval.periods": set(),
 }
 OUTSIDE = {"eval", "tests", "support", "scripts"}
 BACK_DOORS = {
@@ -52,6 +53,8 @@ CALLS = {"__import__", "compile", "eval", "exec"}
 # In the folder eval: the names that only one module may take.
 KEEPERS = {
     "Demand": "periods.py",
+    "Key": "final.py",
+    "opened_by": "periods.py",
     "Shop": "studies.py",
     "load_vn2": "studies.py",
     "load_lt": "studies.py",
@@ -141,7 +144,8 @@ def evaluation_refusal(node: ast.AST, name: str) -> str | None:
                 return f"{taken}: {roster}"
             if KEEPERS.get(taken, name) != name:
                 return f"{taken} is for {KEEPERS[taken]} only"
-            if module in ("shelffog.shop", "shelffog.data") and taken in ("", "*"):
+            whole = ("shelffog.shop", "shelffog.data", "eval.periods")
+            if module in whole and taken in ("", "*"):
                 return f"{module}: import names, not the whole module"
     return None
 
