@@ -28,7 +28,7 @@ test("the organiser's orders cost what the organiser says", () => {
   const weeks = Array.from({ length: 8 }, (_, week) =>
     new Date(Date.UTC(2024, 3, 15 + 7 * week)).toISOString().slice(0, 10),
   );
-  // Only the official game's weeks are read. The year before them is kept for a final test.
+  // Only the official game's weeks are read. The year before them is kept for the final test (docs/final-test.md).
   const wanted = columns(fetched("Week 8 - 2024-06-03 - Sales.csv"), weeks);
   const state = columns(fetched("Week 0 - 2024-04-08 - Initial State.csv"), [
     "End Inventory",
