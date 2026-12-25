@@ -1,0 +1,160 @@
+/** Every size, every kind of sight, and little to load. */
+import AxeBuilder from "@axe-core/playwright";
+import type { Page } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+import { bundledDemand, bundledShop } from "../data";
+import { built, DESK, DIST, expect, liftFog, order, PHONE, serve, test } from "./site";
+
+const tooWide = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+for (const width of [320, 390, 768, 960, 1440, 1920]) {
+  test(`nothing sticks out sideways at ${width}`, async ({ open, page }) => {
+    await page.setViewportSize({ width, height: 700 });
+    await open("?product=60-23"); // the product with the largest numbers
+    await page.locator("#table summary").click();
+    expect(await tooWide(page)).toBe(0);
+    for (let week = 0; week < 5; week++) await order(page, week * 30);
+    expect(await tooWide(page)).toBe(0);
+    await page.locator("#rush").click();
+    await expect(page.locator("#go")).toHaveText("Lift the fog");
+    await liftFog(page);
+    await page.locator(".judged summary").click();
+    expect(await tooWide(page)).toBe(0);
+  });
+}
+
+for (const viewport of [PHONE, { width: 320, height: 568 }]) {
+  test.describe(`on a phone of ${viewport.width} by ${viewport.height}`, () => {
+    test.use({ viewport, hasTouch: true, isMobile: true });
+
+    test("the week, the stock and the order bar are in sight after each order", async ({
+      open,
+    }) => {
+      const page = await open();
+      await expect(page.locator("#head")).toBeInViewport({ ratio: 1 });
+      await expect(page.locator("#go")).toBeInViewport({ ratio: 1 });
+      await expect(page.locator("#ask")).toContainText("Before you: about 12 a week.");
+      const free = async () => {
+        const [bar, facts, said] = await page.evaluate(() =>
+          ["#form", "#facts", "#said"].map((id) => {
+            const { top, bottom } = document.querySelector(id)!.getBoundingClientRect();
+            return { top, bottom };
+          }),
+        );
+        expect(bar!.bottom).toBeLessThanOrEqual(viewport.height + 1);
+        expect(facts!.bottom).toBeLessThanOrEqual(bar!.top);
+        expect(said!.top).toBeGreaterThanOrEqual(0);
+      };
+      for (let week = 0; week < 6; week++) {
+        await order(page, 5);
+        await expect(free).toPass();
+      }
+      await page.locator("#again").click();
+      await expect(free).toPass();
+      await page.locator("#rush").click();
+      await expect(page.locator("#go")).toHaveText("Lift the fog");
+      await expect(free).toPass();
+    });
+
+    test("what a finger must hit is large enough", async ({ open }) => {
+      const page = await open();
+      for (const id of ["less", "units", "more", "go", "again"]) {
+        const box = (await page.locator(`#${id}`).boundingBox())!;
+        expect(Math.min(box.width, box.height), id).toBeGreaterThanOrEqual(44);
+      }
+    });
+  });
+}
+
+for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE })) {
+  test(`an automatic check finds nothing that shuts people out on a ${name}`, async ({
+    open,
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await open();
+    const problems = async () => {
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      return violations.map(({ id, nodes }) => `${id}: ${nodes.map(({ html }) => html).join(" | ")}`);
+    };
+    await page.locator("#table summary").click();
+    expect(await problems()).toEqual([]);
+    for (let week = 0; week < 4; week++) await order(page, 0);
+    expect(await problems()).toEqual([]);
+    await page.locator("#rush").click();
+    await expect(page.locator("#go")).toHaveText("Lift the fog");
+    await liftFog(page);
+    expect(await problems()).toEqual([]);
+  });
+}
+
+test("with a visitor's own few colours, nothing is told by a lost fill", async ({ open, page }) => {
+  await page.emulateMedia({ forcedColors: "active" });
+  await open();
+  await order(page, 0);
+  await page.locator("#rush").click();
+  await expect(page.locator("#go")).toHaveText("Lift the fog");
+  await liftFog(page);
+  const fills = (selector: string) =>
+    page.locator(selector).evaluateAll((all) =>
+      all.map((one) => {
+        const { backgroundColor, backgroundImage } = getComputedStyle(one);
+        return `${backgroundColor} ${backgroundImage}`;
+      }),
+    );
+  const [held] = await fills(".bar .held");
+  const [lost] = await fills(".bar .lost");
+  const [behind] = await fills("body");
+  expect(new Set([held, lost, behind]).size).toBe(3);
+  const [chosen, other] = await fills(".stops span");
+  expect(chosen).not.toBe(other);
+});
+
+test("nothing moves when a visitor asks for that", async ({ open, page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await open();
+  await page.locator("#rush").click();
+  await expect(page.locator("#go")).toHaveText("Lift the fog");
+  await liftFog(page);
+  await page.getByRole("radio", { name: "€0.20" }).check();
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+});
+
+test("the start needs under 250 KB, all from here, and leaves no cookie", async ({ page }) => {
+  const site = await serve();
+  const files: { name: string; size: number }[] = [];
+  page.on("response", async (answer) => {
+    files.push({ name: answer.url(), size: (await answer.body()).length });
+  });
+  await page.goto(site.url);
+  await expect(page.locator("#go")).toHaveText("Order 12");
+  await page.waitForLoadState("networkidle");
+  expect(files.every(({ name }) => name.startsWith(site.url))).toBe(true);
+  const total = files.reduce((all, { size }) => all + size, 0);
+  console.log(`first load: ${files.length} files, ${Math.round(total / 1000)} KB`);
+  expect(total).toBeLessThan(250_000);
+  expect(files.filter(({ name }) => name.includes("demand-"))).toHaveLength(1);
+
+  await order(page, 5);
+  const context = page.context();
+  expect(await context.cookies()).toEqual([]);
+  expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({});
+  expect(await page.evaluate(() => ({ ...sessionStorage }))).toEqual({
+    "shelf-fog": '{"product":null,"orders":[5]}',
+  });
+  site.close();
+});
+
+test("what people wanted is in the worker's file alone", () => {
+  const wanted = bundledDemand().wanted.map((row) => row.slice(0, 8).join(","));
+  const past = bundledShop().history.sold.map((row) => row.slice(-13).join(","));
+  const page = readFileSync(join(DIST, "index.html"), "utf8") + built("index.js") + built("worker.js");
+  for (const row of [...wanted, ...past]) expect(page).not.toContain(row);
+  for (const row of wanted) expect(built("demand.json")).toContain(row);
+  // The page doesn't even know the file's name. Only the worker does.
+  expect(built("index.js")).not.toContain("demand-");
+  expect(built("worker.js")).toContain("demand-");
+});

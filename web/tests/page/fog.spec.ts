@@ -1,0 +1,222 @@
+/** The page can't know: the same record looks the same to the pixel, whatever people really wanted. */
+import type { Page } from "@playwright/test";
+
+import { bundledShop } from "../data";
+import { byHand } from "../ways";
+import {
+  bundledDemand,
+  DESK,
+  expect,
+  liftFog,
+  order,
+  PHONE,
+  pixels,
+  serve,
+  serveWith,
+  test,
+  type Site,
+} from "./site";
+
+const shop = bundledShop();
+const demand = bundledDemand();
+const ROW = shop.rows.indexOf("4-124");
+const ORDERS = [12, 0, 25, 6, 9, 14, 30, 0, 8, 12, 12, 3, 18, 20, 5, 5, 16, 11, 0, 13, 22, 9, 12, 10];
+
+/** Keeps every message that a worker sends. */
+function listen(): void {
+  const heard: string[] = [];
+  const Real = window.Worker;
+  window.Worker = class extends Real {
+    constructor(address: string | URL, options?: WorkerOptions) {
+      super(address, options);
+      this.addEventListener("message", ({ data }) => heard.push(JSON.stringify(data)));
+    }
+  };
+  Object.assign(window, { heard });
+}
+const heard = (page: Page) =>
+  page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+
+for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE })) {
+  test(`on a ${name}, 40 more people behind each empty shelf change nothing until the end`, async ({
+    browser,
+  }) => {
+    const more = structuredClone(demand.wanted);
+    let changed = 0;
+    byHand(shop, demand, ROW, ORDERS).forEach(({ left }, week) => {
+      if (left > 0) return;
+      more[ROW]![week]! += 40;
+      changed++;
+    });
+    expect(changed).toBeGreaterThan(5);
+
+    const visit = async (site: Site) => {
+      const page = await (await browser.newContext({ viewport })).newPage();
+      await page.addInitScript(listen);
+      await page.goto(site.url);
+      await expect(page.locator("#go")).toHaveText("Order 12");
+      await page.evaluate(() => document.fonts.ready);
+      return page;
+    };
+    const sites = [await serve(), await serveWith(more)] as const;
+    const [a, b] = [await visit(sites[0]), await visit(sites[1])];
+    const same = async (week: number) => {
+      expect(await heard(b), `messages by week ${week}`).toEqual(await heard(a));
+      const code = (page: Page) => page.evaluate(() => document.documentElement.outerHTML);
+      expect(await code(b), `the page's code in week ${week}`).toBe(await code(a));
+      expect(await pixels(b), `the picture in week ${week}`).toBe(await pixels(a));
+    };
+    await same(0);
+    for (const [week, units] of ORDERS.entries()) {
+      await order(a, units);
+      await order(b, units);
+      await same(week + 1);
+    }
+    const [seenA, seenB] = [await a.screenshot({ fullPage: true }), await b.screenshot({ fullPage: true })];
+    expect(seenB.equals(seenA)).toBe(true);
+    // Only the shop's own log was ever sent, and it knows no demand.
+    for (const message of await heard(a)) {
+      const { id, log, ending, ...rest } = JSON.parse(message);
+      expect([typeof id, ending, rest]).toEqual(["number", null, {}]);
+      expect(Object.keys(log).sort()).toEqual([
+        "before",
+        "endedEmpty",
+        "nothingToSell",
+        "ordered",
+        "product",
+        "shelf",
+        "sold",
+        "transit",
+        "weeks",
+      ]);
+    }
+
+    await liftFog(a);
+    await liftFog(b);
+    expect(await pixels(b)).not.toBe(await pixels(a));
+    const wanted = Number((await a.locator("#head").innerText()).match(/\d+/)![0]);
+    await expect(b.locator("#head")).toContainText(`People wanted ${wanted + 40 * changed}.`);
+    for (const site of sites) site.close();
+  });
+}
+
+test("fog lies above each shelf that ended empty, and only there and over the weeks to come", async ({
+  open,
+}) => {
+  const page = await open();
+  const played = 12;
+  for (const units of ORDERS.slice(0, played)) await order(page, units);
+  const weeks = byHand(shop, demand, ROW, ORDERS).slice(0, played);
+  const most = Math.max(...weeks.map(({ start }) => start), 31);
+
+  // How light the air is over each week, above its packs and its mark, and below the bank of fog.
+  const light = await page.evaluate(
+    ({ starts, most }) => {
+      const view = document.querySelector<HTMLCanvasElement>("#view")!;
+      const room = document.querySelector<HTMLElement>(".room")!;
+      const dots = view.width / view.clientWidth;
+      const pen = view.getContext("2d")!;
+      const names = [...document.querySelectorAll<HTMLElement>(".rail span")].slice(1);
+      return starts.map((start, week) => {
+        const middle = names[week]!.offsetLeft;
+        const top = room.offsetTop + 60;
+        const packs = ((room.offsetHeight - 52) * (start + 2)) / most;
+        const tall = room.offsetTop + room.offsetHeight - packs - 62 - top;
+        if (tall < 14) return null;
+        const area = [middle - 8, top, 16, tall].map((n) => Math.round(n * dots));
+        const { data } = pen.getImageData(...(area as [number, number, number, number]));
+        let sum = 0;
+        for (let i = 0; i < data.length; i += 4) sum += data[i]!; // red: 23 on the ground, 235 in fog
+        return sum / (data.length / 4);
+      });
+    },
+    { starts: weeks.map(({ start }) => start).concat(0, 0), most },
+  );
+  let [dark, clear] = [0, 0];
+  weeks.forEach(({ left }, week) => {
+    if (light[week] === null) return;
+    if (left === 0) {
+      expect(light[week], `week ${week + 1} ended empty`).toBeGreaterThan(150);
+      dark++;
+    } else {
+      expect(light[week], `week ${week + 1} had packs left`).toBeLessThan(40);
+      clear++;
+    }
+  });
+  expect(Math.min(dark, clear)).toBeGreaterThan(2);
+  for (const coming of light.slice(played)) expect(coming).toBeGreaterThan(150);
+});
+
+test("the picture holds one pack for each unit: sold, left over, on its way and missed", async ({
+  page,
+}) => {
+  await page.setViewportSize(DESK);
+  // Notes the paint of every pack that is drawn.
+  await page.addInitScript(() => {
+    const packs: { x: number; paint: string }[] = [];
+    let open: number[] = [];
+    const pen = CanvasRenderingContext2D.prototype;
+    const { beginPath, fill, roundRect, stroke, fillRect } = pen;
+    pen.beginPath = function () {
+      open = [];
+      beginPath.call(this);
+    };
+    pen.roundRect = function (x, y, w, h, r) {
+      open.push(x + w / 2);
+      roundRect.call(this, x, y, w, h, r);
+    };
+    pen.fill = function () {
+      const paint = typeof this.fillStyle === "string" ? this.fillStyle : "stripes";
+      packs.push(...open.map((x) => ({ x, paint })));
+      (fill as () => void).call(this);
+    };
+    pen.stroke = function () {
+      const paint = `${this.strokeStyle}${this.getLineDash().length ? " dashed" : ""}`;
+      packs.push(...open.map((x) => ({ x, paint })));
+      (stroke as () => void).call(this);
+    };
+    // Every picture begins with its ground.
+    pen.fillRect = function (x, y, w, h) {
+      if (typeof this.fillStyle !== "string" && x === 0 && y === 0) packs.length = 0;
+      fillRect.call(this, x, y, w, h);
+    };
+    Object.assign(window, { packs });
+  });
+  const site = await serve();
+  await page.goto(site.url);
+  await expect(page.locator("#go")).toHaveText("Order 12");
+  const count = async (weeks: number) => {
+    const middles = await page
+      .locator(".rail span:not(.past)")
+      .evaluateAll((names) => names.map((name) => (name as HTMLElement).offsetLeft));
+    const pitch = middles[1]! - middles[0]!;
+    const packs = await page.evaluate(
+      () => (window as unknown as { packs: { x: number; paint: string }[] }).packs,
+    );
+    return middles.slice(0, weeks).map((middle) => {
+      const here = packs.filter(({ x }) => Math.abs(x - middle) < pitch / 2);
+      return Object.fromEntries(Object.entries(Object.groupBy(here, ({ paint }) => paint)).map(([paint, all]) => [paint, all!.length]));
+    });
+  };
+  const some = (parts: Record<string, number>) =>
+    Object.fromEntries(Object.entries(parts).filter(([, n]) => n > 0));
+  const [SOLD, LEFT, HERE, SOON, WISH] = ["#f6faf4", "#a3c7b1", "#2a5a42", "#2a5a42 dashed", "#0c2419 dashed"];
+
+  const weeks = byHand(shop, demand, ROW, ORDERS);
+  for (const units of ORDERS.slice(0, 9)) await order(page, units);
+  await page.locator("#units").fill("7");
+  const now = weeks[9]!;
+  expect(await count(12)).toEqual([
+    ...weeks.slice(0, 9).map(({ sold, left }) => some({ [SOLD!]: sold, [LEFT!]: left })),
+    some({ [HERE!]: now.start }),
+    some({ [SOON!]: weeks[10]!.arrived }),
+    { [WISH!]: 7 },
+  ]);
+
+  for (const units of ORDERS.slice(9)) await order(page, units);
+  await liftFog(page);
+  expect(await count(26)).toEqual(
+    weeks.map(({ sold, left, missed }) => some({ [SOLD!]: sold, [LEFT!]: left, stripes: missed })),
+  );
+  site.close();
+});

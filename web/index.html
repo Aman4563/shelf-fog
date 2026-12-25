@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Nothing may come from another address, and nothing may be sent to one. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+    <title>Shelf Fog: what an empty shelf hides</title>
+    <meta name="description" content="Run one shelf for half a year on real weekly sales, and see only what the shop sees. An empty shelf can’t tell you how many people wanted more.">
+    <meta name="theme-color" content="#ebefe8">
+    <link rel="icon" href="./icon.svg">
+    <link rel="preload" href="./fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="./src/page/style.css">
+    <script type="module" src="./src/page/main.ts"></script>
+  </head>
+  <body>
+    <main id="main">
+      <div class="game" id="game">
+        <header class="scene" id="scene">
+          <canvas id="view" aria-hidden="true"></canvas>
+          <div class="top" id="top">
+            <p class="mark">Shelf Fog</p>
+            <p class="banner">Real weekly sales from an anonymous retailer. Your stock, orders and costs are simulated.</p>
+          </div>
+          <div class="words" id="words">
+            <h1 id="head" tabindex="-1">An empty shelf can’t tell you how many people wanted more.</h1>
+            <p class="lead" id="lead">Run this shelf for half a year. You see only what the shop sees.</p>
+            <p class="lead limit" id="limit" hidden></p>
+          </div>
+          <div id="boards" aria-hidden="true"></div>
+          <div class="marks" id="marks" aria-hidden="true"></div>
+        </header>
+
+        <section class="desk opening" id="desk" aria-label="Your order">
+          <noscript><p class="trouble">The shop of this page runs in your browser, so it needs JavaScript. <a href="https://github.com/Aman4563/shelf-fog/blob/main/docs/method.md">How it works</a> can be read without.</p></noscript>
+          <div class="know">
+            <p class="key" id="key" aria-hidden="true"></p>
+            <p class="said" id="said" role="status">The shop is opening.</p>
+            <p class="late">It takes longer than it should. <a href="">Load the page again</a>, or read <a href="https://github.com/Aman4563/shelf-fog/blob/main/docs/method.md">how it works</a>.</p>
+            <dl class="facts" id="facts"></dl>
+          </div>
+          <form id="form">
+            <div class="amount">
+              <label for="units" id="ask"></label>
+              <button type="button" id="less" aria-label="One less">−</button>
+              <input id="units" type="number" inputmode="numeric" min="0" max="999">
+              <button type="button" id="more" aria-label="One more">+</button>
+            </div>
+            <div class="acts">
+              <button class="go" id="go"></button>
+              <button class="again" id="again" type="button"></button>
+            </div>
+            <div class="rest">
+              <button class="quiet" id="rush" type="button"></button>
+              <button class="quiet" id="afresh" type="button">Start again</button>
+            </div>
+          </form>
+          <div class="money">
+            <dl class="facts" id="money"></dl>
+            <p class="rules">A pack left over costs €0.20 a week. A missed sale costs €1, but nobody will tell you about it.</p>
+          </div>
+          <div class="trouble" id="trouble" role="alert" hidden>
+            <p id="wrong"></p>
+            <p><button class="go" id="retry" type="button"></button> or read <a href="https://github.com/Aman4563/shelf-fog/blob/main/docs/method.md">how it works</a></p>
+          </div>
+        </section>
+
+        <details id="table">
+          <summary>The same as a table</summary>
+          <div class="sheet" tabindex="0" role="region" aria-label="The shelf, week by week">
+            <table>
+              <thead id="columns"></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <section class="after judged" aria-labelledby="twice">
+          <header>
+            <h2 id="twice">The same forecast, judged twice</h2>
+            <p>Each week a forecast was made from your record: how many packs will people want in the next three weeks? Each bar shows how far it was off.</p>
+          </header>
+          <div class="pair">
+            <div class="half report">
+              <h3>What the shop would report, judged by what was sold</h3>
+              <p class="off"><b id="reported"></b> packs off, on average</p>
+              <svg id="bysales" aria-hidden="true"></svg>
+              <p class="line" aria-hidden="true">forecast</p>
+            </div>
+            <div class="half truth">
+              <h3>The real error, judged by what people wanted</h3>
+              <p class="off"><b id="real"></b> packs off, on average</p>
+              <svg id="bydemand" aria-hidden="true"></svg>
+              <p class="line" aria-hidden="true">forecast</p>
+            </div>
+          </div>
+          <p class="verdict" id="verdict"></p>
+          <details>
+            <summary>The forecasts as a table</summary>
+            <div class="sheet" tabindex="0" role="region" aria-label="Each forecast and what came">
+              <table>
+                <thead>
+                  <tr><th scope="col">For weeks</th><th scope="col">Forecast</th><th scope="col">Sold</th><th scope="col">Wanted</th></tr>
+                </thead>
+                <tbody id="forecasts"></tbody>
+              </table>
+            </div>
+          </details>
+        </section>
+
+        <section class="after price" aria-labelledby="matter">
+          <div>
+            <h2 id="matter">Does it matter? That depends on what a missed sale costs.</h2>
+            <fieldset>
+              <legend>A missed sale costs</legend>
+              <div class="stops" id="stops"></div>
+            </fieldset>
+            <p class="answer" id="answer" role="status"></p>
+          </div>
+          <div>
+            <ul class="bars" id="bars"></ul>
+            <p class="legend"><span><i class="held"></i>stock left over</span><span><i class="lost"></i>missed sales</span></p>
+            <p class="note">Your orders stay the same at every price. The planners order anew for each. You ran one shelf of a shop with twelve: the other eleven ordered their past average, and only yours is compared. The planners learn from these twelve products alone, so they can order otherwise than in the study.</p>
+          </div>
+        </section>
+      </div>
+
+      <section class="study" aria-labelledby="proof">
+        <h2 id="proof">One shelf is a story, not a proof.</h2>
+        <p>The study behind this page runs hundreds of shelves like this one, for a year of real sales. Published so far:</p>
+        <!-- findings -->
+        <p>Still to come: the final test, on a later year of sales that stays closed until then.</p>
+        <nav class="ways"><a class="solid" id="replay" href="./">Run this shelf again</a></nav>
+        <p class="note">The idea is also played in classrooms: <a href="https://pubsonline.informs.org/doi/10.1287/ited.2024.0085">Where did the demand go?</a> by Gijsbrechts and Van Staden (2025).</p>
+      </section>
+
+      <section class="minute" aria-labelledby="short">
+        <h2 id="short">If you have one minute</h2>
+        <ul>
+          <li><b>Real:</b> the weekly sales of twelve products in the shops of an anonymous retailer.</li>
+          <li><b>Simulated:</b> your stock, orders and costs, and the three planners’ shops.</li>
+          <li><b>Checked:</b> in every test run, this shop gives the same numbers as the study’s Python code, to the last bit.</li>
+        </ul>
+        <p class="ways"><a href="https://github.com/Aman4563/shelf-fog">The code</a> <a href="https://github.com/Aman4563/shelf-fog/blob/main/docs/method.md">The method</a> <span>by <a href="https://aman-yadav-ai.vercel.app">Aman Yadav</a></span></p>
+      </section>
+    </main>
+    <footer>
+      <p id="shelf"></p>
+      <!-- source -->
+      <p>Typeface: Archivo, under the <a href="./fonts/archivo-OFL.txt">SIL Open Font License</a>. This page sets no cookies and sends nothing.</p>
+    </footer>
+  </body>
+</html>

@@ -251,19 +251,15 @@ expire.
 ## The shop in the browser
 
 [`web/src/engine/`](../web/src/engine/) holds the same shop and three of the planners in TypeScript,
-for a page that is not built yet. It plays the 12 rows of the [data file](../web/bundle/), chosen by a
-rule that is written in the file. The rule reads only the sales before the game and which weeks have
-no usable record, never a planner's result. The study had already run its planners on all 599 rows
-over these weeks. A row code is the store and the product: 4-124 is product 124 in store 4.
+for [a page](#the-page) on which a visitor runs one shelf. It plays the 12 rows of the
+[data file](../web/bundle/), chosen by a rule that is written in the file. The rule reads only the
+sales before the game and which weeks have no usable record, never a planner's result. The study had
+already run its planners on all 599 rows over these weeks. A row code is the store and the product:
+4-124 is product 124 in store 4.
 
 - The page's shop holds only these rows. So the season factors come from these 12 rows alone. So does
   the level of `share`: it is one level, worked out from the shelves of all rows in the shop. A
   planner here need not order what the same planner orders among all 599.
-- The page opens with one of the 12 products: the middle one of the three that sold fastest before the
-  game, by their mean over the last 13 weeks. That is 4-124 with 12.5 a week, between 60-23 with 30.5
-  and 61-39 with 3. Eight of the others sold about one a week or less, and such a shelf shows little.
-  This rule was written down before the page showed any cost. It looks at past sales alone, but the
-  study had already run its planners on this row, as on all 599.
 - The visitor and the three planners start alike on 17 October 2022, with the study's opening stock
   and the real history before. The 26 weeks up to 10 April 2023 are played.
 - The planners are the moving average of 26 weeks under the views `none` and `floor`, and the same
@@ -282,6 +278,36 @@ rows of numbers in the order that NumPy does.
 uv run shelffog fetch vn2
 cd web && npm ci && npx playwright install chromium && npm test
 ```
+
+### The page
+
+On [the page](../web/src/page/) a visitor orders stock for one product over half a year, and sees what
+its shop would see. `cd web && npm ci && npm run dev` opens it. It is not online yet.
+
+- The page opens with one of the 12 products: the middle one of the three that sold fastest before the
+  game, by their mean over the last 13 weeks. That is 4-124 with 12.5 a week, between 60-23 with 30.5
+  and 61-39 with 3. Eight of the others sold about one a week or less, and such a shelf shows little.
+  This rule was written down before the page showed any cost. It looks at past sales alone, but the
+  study had already run its planners on this row, as on all 599.
+- **The page can't know.** A worker alone loads what people wanted. Until the visitor lifts the fog
+  after the last week, it sends the visitor's own row of the shop log. A test plays two games with the
+  same record, one of them with 40 more people behind each empty shelf. Up to the end they are equal in
+  every message, in the page's code and in every pixel of the picture.
+- **One shelf.** The visitor orders one product, and the other eleven get their past average, the mean of
+  the last 13 weeks. Only the visitor's product is compared. Orders for the last two weeks would arrive
+  after the end, so weeks 25 and 26 run by themselves.
+- **The same forecast, judged twice.** Each week the planner with view `none` reads the visitor's record
+  and forecasts the next three weeks together, as in the study. 24 of these forecasts have all their
+  weeks inside the game. Their mean error, in packs, is worked out by what was sold and by what was
+  wanted. The first one is what the study's own function gives, and a test compares the two.
+- **Three prices.** The visitor's orders are the same at each price of a missed sale. The planners aim at
+  another share of empty shelves for each price, so they order anew.
+- **"Wanted" is what the real shop sold.** Its own shelf may have been empty too, so even that number can
+  be too low. The page says so below its result.
+- **Every sentence at the end follows from the numbers.** A test plays all 12 products in six ways, reads
+  the page at each price and works out every number again from the ledgers.
+- **What it says about the study** is read from the files in [`docs/results/`](results/) when the page is
+  built. A file that says something else stops the build.
 
 ## Checked against known answers
 
