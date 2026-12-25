@@ -51,7 +51,7 @@ async function ask(orders: number[], lift = false): Promise<boolean> {
 
 const WRONG: Record<Trouble, string> = {
   "no worker": "The shop couldn’t open in this browser.",
-  "no data": "The sales file is missing, or it isn’t the one that this page was made for.",
+  "no data": "A data file is missing, or it isn’t the one that this page was made for.",
   "no answer": "The shop stopped answering.",
 };
 
