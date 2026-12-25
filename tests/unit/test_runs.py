@@ -97,10 +97,10 @@ COMMANDS = [
 ]
 
 
-KINDS = ("rounds", "tune", "grid", "alarms", "refits")
+KINDS = ("rounds", "tune", "grid", "look-back", "alarms", "refits")
 
 
-def test_it_starts_from_five_kinds_of_branches_only() -> None:
+def test_it_starts_from_six_kinds_of_branches_only() -> None:
     # YAML reads the word "on" as true.
     assert WORKFLOW[True] == {"push": {"branches": [f"runs/{kind}-*" for kind in KINDS]}}
     # Each kind has its own step, and packs what belongs to it.
@@ -127,9 +127,10 @@ def test_it_runs_these_commands_and_no_others() -> None:
         r"uv run python eval/tune\.py (time|rounds|spread|levels)",
         r"uv run python eval/grid\.py",
         r"echo \$PARTS \| xargs -n 1 -P 3 uv run python eval/(tune\.py levels|grid\.py) --only",
+        r"uv run python tests/support/look_back\.py",
         r"uv run python eval/(alarms|refits)\.py",
         r"echo 1/3 2/3 3/3 \| xargs -n 1 -P 3 uv run python eval/refits\.py --part",
-        r'uv run python eval/pack\.py (rounds|tune|grid|alarms|refits) "\$RUNNER_TEMP/out"',
+        rf'uv run python eval/pack\.py ({"|".join(KINDS)}) "\$RUNNER_TEMP/out"',
     ]
     strange = [line for line in COMMANDS if not any(re.fullmatch(one, line) for one in known)]
     assert strange == []

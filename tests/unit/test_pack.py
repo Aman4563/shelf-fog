@@ -14,6 +14,7 @@ from eval.pack import (
     alarms_files,
     check,
     grid_files,
+    look_back_files,
     put,
     refits_files,
     rounds_files,
@@ -48,11 +49,25 @@ def save(path: Path, content: dict[str, Any]) -> Path:
     return path
 
 
+def test_a_folder_can_be_held_against_a_record_of_its_own(tmp_path: Path) -> None:
+    """The manifest in a folder may have been changed together with its files."""
+    save(tmp_path / "in" / "cell.json", CELL)
+    put(tmp_path / "out", "grid", grid_files(tmp_path / "in"))
+    record = tmp_path / "record.json"
+    record.write_text((tmp_path / "out" / "manifest.json").read_text())
+    assert check(tmp_path / "out", record) == check(tmp_path / "out")
+    save(tmp_path / "in" / "cell.json", CELL | {"cost": [10, 21]})
+    put(tmp_path / "out", "grid", grid_files(tmp_path / "in"))
+    assert check(tmp_path / "out")["files"]
+    with pytest.raises(Refused, match=r"cell\.json"):
+        check(tmp_path / "out", record)
+
+
 def test_the_open_dates_are_written_out_here_too() -> None:
     """Not taken from periods.py: a slip there must not open this lock as well."""
     from eval.periods import TUNE, VALIDATE
 
-    early, late = {"rounds", "tune", "alarms"}, {"grid", "refits"}
+    early, late = {"rounds", "tune", "look-back", "alarms"}, {"grid", "refits"}
     assert set(SCORED) == early | late
     for step, scored in SCORED.items():
         span = TUNE if step in early else VALIDATE
@@ -189,6 +204,19 @@ def test_the_step_for_the_alarms_publishes_their_levels_and_how_they_were_found(
         alarms_files(tmp_path / "empty", settings)
 
 
+def test_the_step_for_the_look_back_publishes_trials_on_the_tuning_year_only(
+    tmp_path: Path,
+) -> None:
+    save(tmp_path / "look-back.json", LEVELS | {"tuning_year": [1]})
+    (name,) = files = look_back_files(tmp_path)
+    assert name == "look-back.json" and json.loads(files[name])["tuning_year"] == [1]
+    save(tmp_path / "look-back.json", LEVELS | {"span": "validate", "scored_to": "2023-04-10"})
+    with pytest.raises(Refused, match=r"^look-back\.json"):
+        look_back_files(tmp_path)
+    with pytest.raises(Refused, match="nothing"):
+        look_back_files(tmp_path / "empty")
+
+
 SIMULATED = {name: CELL[name] for name in CELL if name not in ("planner", "cost")} | {
     "what": "SIMULATED: made-up",
     "change": {"kind": "thinned", "draw": 1, "week": 60, "sales": "other"},
@@ -252,7 +280,9 @@ def test_too_much_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
 def test_the_printout_shows_no_result(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    save(tmp_path / "grid" / "one.json", CELL | {"cost": [7654, 3210], "lost_units": [987, 0]})
+    # Too long to be part of a run's number, which is in the printout, by chance.
+    cost, lost = [7_654_321_098_765, 3_210_987_654_321], 9_876_543_210_987
+    save(tmp_path / "grid" / "one.json", CELL | {"cost": cost, "lost_units": [lost, 0]})
     out = tmp_path / "out"
     monkeypatch.setattr(pack, "RESULTS", {"grid": tmp_path / "grid"})
     for words in (["grid", str(out)], ["check", str(out)]):
@@ -260,4 +290,4 @@ def test_the_printout_shows_no_result(
         assert pack.main() == 0
     said = capsys.readouterr().out
     assert "1 file" in said
-    assert not any(number in said for number in ("7654", "3210", "10864", "987"))
+    assert not any(str(number) in said for number in (*cost, sum(cost), lost))

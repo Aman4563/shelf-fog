@@ -2,8 +2,10 @@
 
 Usage: uv run python eval/gate_trigger.py [--results FOLDER]
 
-It reads the finished runs of eval/refits.py and plays nothing. docs/method.md holds the rule, which
-was written down before any of these runs existed:
+It reads the finished runs of eval/refits.py and plays nothing. The published ones are known by
+their hashes, because the code and the alarm levels have changed since. Any others have to come from
+the code and the settings of today. docs/method.md holds the rule, which was written down before any
+of these runs existed:
 
 - Judged are, on the real sales, the trees with "floor" under "share" that learn anew by alarms,
   against the same ones that learn every 13 weeks. The trigger ships only if from every starting
@@ -37,12 +39,13 @@ import numpy as np
 if __name__ == "__main__":  # so that this file can be run by its path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from eval import pack
 from eval.alarms import TUNER, VIEW, WATCHED
 from eval.changes import DRAWS, KINDS, Change
 from eval.follow import Follow, by_weeks, follow, rank_correlation
 from eval.gate_loop import CantJudge, Gap, Interval, compare, cost, interval
 from eval.gate_loss import starts_of
-from eval.measure import code_digest, read_result, settings_of
+from eval.measure import ROOT, code_digest, read_result, settings_of
 from eval.periods import VALIDATE
 from eval.refits import FASTER, RESULTS, SOON, YARDSTICKS, real_runs
 from shelffog.level import STARTS
@@ -71,6 +74,8 @@ SUSPECTED = {
     "shelf_hides": "the shelf hides demand",
 }
 RIGHT = {"thinned": "demand_fell", "raised": "demand_rose"}
+# The hashes of all results of the published run. The code and the alarm levels have changed since.
+PUBLISHED = ROOT / "docs/results/alarms/comparing-year.json"
 Result = Mapping[str, Any]
 Real = Mapping[str, Result]  # by the planner's name
 
@@ -81,12 +86,19 @@ Real = Mapping[str, Result]  # by the planner's name
 def read(
     folder: Path, draws: int = DRAWS
 ) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
-    """The results on the real sales by planner, and the SIMULATED ones."""
+    """The results on the real sales by planner, and the SIMULATED ones.
+
+    They must be those of today's code and settings, or the published ones.
+    """
+    known = published(folder)
+
+    def current(result: Result, settings: Mapping[str, Any]) -> bool:
+        return known or (result["code"], result["settings"]) == (code_digest(), settings)
+
     real = {}
     for key, run in real_runs():
         result = there(folder, key)
-        now = (run.planner, code_digest(), settings_of(run))
-        if (result["planner"], result["code"], result["settings"]) != now:
+        if result["planner"] != run.planner or not current(result, settings_of(run)):
             raise CantJudge(f"{key} is out of date: play the runs again")
         real[run.planner] = result
     changed, settings = [], json.loads(json.dumps(asdict(read_settings())))
@@ -94,12 +106,20 @@ def read(
         for kind in KINDS:
             change = Change(kind, draw)
             result = there(folder, change.key)
-            what = result["change"]
-            found = (what["kind"], what["draw"], what["week"], result["code"], result["settings"])
-            if found != (kind, draw, change.week, code_digest(), settings):
+            found = tuple(result["change"][name] for name in ("kind", "draw", "week"))
+            if found != (kind, draw, change.week) or not current(result, settings):
                 raise CantJudge(f"{change.key} is out of date: play the runs again")
             changed.append(result)
     return real, changed
+
+
+def published(folder: Path) -> bool:
+    """Whether these are the files of the published run and no others, each one by its hash."""
+    try:
+        pack.check(folder, PUBLISHED)
+    except (pack.Refused, OSError):
+        return False
+    return True
 
 
 def there(folder: Path, key: str) -> dict[str, Any]:

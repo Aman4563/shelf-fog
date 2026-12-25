@@ -48,20 +48,32 @@ it:
 
 ```sh
 uv run python eval/shop_log.py
-uv run shelffog run --until 2022-06-06
+uv run shelffog run --until 2022-04-11
 ```
 
 There is one file per week in `.cache/shop/weeks/`. It says what to order, whether the trees have learned
 anew, which rows raise an alarm and what the alarm suspects, and which version wrote it. A second call
 gives the same files again. If one would come out differently, the command stops and overwrites nothing.
-So a log with a new product needs a new folder. Only the form of a log is checked, not whether its weeks
-and units add up.
+So a log with a new product needs a new folder.
 
-The trees learn every 13 weeks. Alarms are for a person to read and change no order. One of the four
-numbers behind them is mute: `empty`, the share of weeks that sold out, can't raise an alarm here,
-because its level lies just out of reach. [Their page](docs/alarms.md) says why, and how little these
-alarms notice. With `--planner trees/floor/share/from-1.0/on-alarms`, the trees learn anew by alarms
-instead, which wasn't shown to be better.
+**The log is one JSON file.** It holds the date on which each week begins and the week of the first order,
+the rows, each one a product in a store, and a list for each row of what happened week by week: units sold
+and ordered, the stock, and marks of 0 or 1, for example for a shelf that ended the week empty.
+[`logfile.py`](src/shelffog/logfile.py) describes each part, and `eval/shop_log.py` writes an example.
+
+Everything in it is checked first: no week is missing, no two rows share a name or are the same product in
+one store, units and stock are whole numbers of 0 or more, and no row sold more than it had. A week in
+which a row sold all it had must be marked as one that ended empty, and if it had nothing, also as one with
+nothing to sell. Without the first mark, the next orders get too small, and without the second one too
+large. If something is wrong, the command names it, with the row and the week, and writes nothing. It
+doesn't check whether the stock of one week follows from that of the week before.
+
+The trees learn every 13 weeks. Alarms are for a person to read and change no order. They come from four
+numbers. One of them counts the weeks that sold out, and goes off after 18 such weeks in a row at the
+earliest. That is slow, and [such alarms noticed little](docs/alarms.md) when they were tested, with
+[older levels](docs/method.md#the-alarm-levels-that-ship) than those that ship now. With
+`--planner trees/floor/share/from-1.0/on-alarms`, the trees learn anew by alarms instead, which wasn't
+shown to be better.
 
 ## In the browser
 

@@ -11,92 +11,27 @@ no order.
 
 import hashlib
 import json
-from collections.abc import Mapping
-from dataclasses import asdict
-from datetime import date, timedelta
+from datetime import date
 from pathlib import Path
-from typing import Any
 
 import lightgbm
 import numpy as np
 
 from shelffog import __version__
-from shelffog.data import Row
 from shelffog.level import STARTS
-from shelffog.log import Observed, ShopLog
+from shelffog.log import ShopLog
 from shelffog.monitor import Watch
 from shelffog.planner import LevelPlanner
 from shelffog.registry import fingerprint, write_whole
 from shelffog.roster import REFITTED, ROSTER, name_of, watch_of
-from shelffog.rules import VN2, Stock
+from shelffog.rules import VN2
 from shelffog.settings import FILE, read_settings
 
 PLANNER = name_of(*REFITTED, STARTS[0])
-MARKS = ("open", "ended_empty", "not_observed", "nothing_to_sell")
-UNITS = ("sold", "ordered", "shelf", "transit")
 
 
 class BatchError(Exception):
     """The weeks can't be written as asked."""
-
-
-def save_log(path: Path, log: ShopLog, first: int, what: str) -> None:
-    """Write a log as JSON. ``first``: the period of the first order. ``what``: whose log it is."""
-    if log.all_sales_shown:
-        raise BatchError("this log shows all sales, so it is not a shop's own")
-    found = {
-        "what": what,
-        "start": str(log.start),
-        "days": log.every.days,
-        "first_order": first,
-        "rows": [asdict(row) for row in log.rows],
-    }
-    arrays = {name: getattr(log, name).astype(np.int64).tolist() for name in (*MARKS, *UNITS)}
-    write_whole(path, json.dumps(found | arrays) + "\n")
-
-
-def read_log(path: Path) -> tuple[ShopLog, int]:
-    """A log and the period of its first order. It is built up again week by week, and checked."""
-    try:
-        found = json.loads(path.read_text(encoding="utf-8"))
-        arrays = {name: np.array(found[name], np.int64) for name in UNITS}
-        arrays |= {name: np.array(found[name], np.int64) == 1 for name in MARKS}
-        return _rebuilt(found, arrays), int(found["first_order"])
-    except KeyError as error:
-        raise BatchError(f"{path.name} has no {error}") from error
-    except (ValueError, TypeError, IndexError) as error:
-        raise BatchError(f"{path.name} is not the log of a shop: {error}") from error
-
-
-def _rebuilt(found: Mapping[str, Any], arrays: Mapping[str, Any]) -> ShopLog:
-    first, now = int(found["first_order"]), arrays["sold"].shape[1]
-    if not 0 <= first <= now:
-        raise ValueError(f"first_order must lie between 0 and {now}")
-    for name in ("ordered", *MARKS[1:]):
-        if arrays[name].shape != arrays["sold"].shape:
-            raise ValueError(f"{name} doesn't have the same rows and periods as sold")
-    if arrays["ordered"][:, :first].any() or arrays["open"][:, :first].any():
-        raise ValueError("there are open rows or orders before the first order")
-
-    def seen(at: slice | int) -> Observed:
-        names = ("sold", "ended_empty", "not_observed", "nothing_to_sell")
-        return Observed(*(arrays[name][:, at] for name in names))
-
-    def stock(period: int) -> Stock:
-        return Stock(arrays["shelf"][:, period], arrays["transit"][:, period])
-
-    log = ShopLog.opening(
-        tuple(Row(**row) for row in found["rows"]),
-        date.fromisoformat(found["start"]),
-        timedelta(days=int(found["days"])),
-        seen(slice(first)),
-        stock(first),
-        arrays["open"][:, first],
-    )
-    for period in range(first, now):
-        after = (stock(period + 1), arrays["open"][:, period + 1])
-        log = log.append(arrays["ordered"][:, period], seen(period), *after)
-    return log
 
 
 def _hash(parts: list[bytes]) -> str:
