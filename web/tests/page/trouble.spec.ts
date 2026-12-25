@@ -15,6 +15,7 @@ async function neverEmpty(page: Page): Promise<void> {
   await expect(page.locator("#form")).toBeHidden();
 }
 
+const NO_DATA = "A data file is missing, or it isn’t the one that this page was made for.";
 const FILES: [string, string, Change, string][] = [
   ["the worker is missing", "/worker-", () => null, "The shop couldn’t open in this browser."],
   [
@@ -27,31 +28,31 @@ const FILES: [string, string, Change, string][] = [
     "the demand is missing",
     "/demand-",
     () => null,
-    "The sales file is missing, or it isn’t the one that this page was made for.",
+    NO_DATA,
   ],
   [
     "the demand has changed by one unit",
     "/demand-",
     (text) => text.replace(/,(\d+)\]\]/, (_, n: string) => `,${Number(n) + 1}]]`),
-    "The sales file is missing, or it isn’t the one that this page was made for.",
+    NO_DATA,
   ],
   [
     "the past sales have changed",
     "/shop-",
     (text) => text.replace('"weeksPlayed":26', '"weeksPlayed":25'),
-    "The sales file is missing, or it isn’t the one that this page was made for.",
+    NO_DATA,
   ],
   [
     "what the planners know is missing",
     "/study-",
     () => null,
-    "The sales file is missing, or it isn’t the one that this page was made for.",
+    NO_DATA,
   ],
   [
     "what the planners know has changed in one last digit",
     "/study-",
     (text) => text.replace(/\d(?=\],"levels")/, (n) => String(Number(n) ^ 1)),
-    "The sales file is missing, or it isn’t the one that this page was made for.",
+    NO_DATA,
   ],
 ];
 for (const [name, file, change, sentence] of FILES) {
