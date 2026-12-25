@@ -27,17 +27,9 @@ jobs:
       max-parallel: 6
       matrix:
         what:
-          - count products stores alike-products alike-stores
-          - count both rows zeros-products zeros-stores
-          - count uneven-0.5-products uneven-1.0-products
-          - count uneven-0.5-stores uneven-1.0-stores
-          - pairs products stores
-          - exact
           - power
-          - seeds
-          - time 100000
-          - time 400000
-          - time 1000000
+          - false stores 100000
+          - false products 100000
     env:
       GH_TOKEN: ${{ github.token }}
       OPENBLAS_NUM_THREADS: "1"
@@ -50,4 +42,4 @@ jobs:
           version: "0.13.9"
       - run: uv sync --locked
       - run: gh run download 51848398556 -D "$RUNNER_TEMP/second"
-      - run: .venv/bin/python check/bars.py "$RUNNER_TEMP/second/results" ${{ matrix.what }}
+      - run: .venv/bin/python check/judge_draws.py "$RUNNER_TEMP/second/results" 100000 ${{ matrix.what }}
