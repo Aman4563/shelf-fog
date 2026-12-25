@@ -1,14 +1,18 @@
 /** The real page at its end: every sentence and number, for every product and way to play. */
 import type { Page } from "@playwright/test";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 
+import { findings } from "../../findings";
 import { audit, facts, type Facts, type Shown } from "../auditor";
-import { bundledShop } from "../data";
+import { bundledShop, ROOT } from "../data";
 import { WAYS } from "../ways";
 import { bundledDemand, expect, liftFog, playAll, test } from "./site";
 
 const shop = bundledShop();
 const demand = bundledDemand();
 const PRICES = shop.settings.lostSaleCosts;
+const CODE = "https://github.com/Aman4563/shelf-fog";
 const button = (page: Page, price: number) =>
   page.getByRole("radio", { name: `€${(price / 10).toFixed(2)}` });
 
@@ -152,4 +156,28 @@ test("the sentences that never change fit the data file", async ({ open }) => {
   const { about } = shop as unknown as { about: { changes: string } };
   expect(text).toContain(`among the study’s ${about.changes.match(/of the (\d+) rows/)![1]} shelves`);
   expect(text).toContain("Run this shelf for half a year.");
+});
+
+test("the page shows what the study has published, with a way to all of it", async ({ open }) => {
+  const page = await open();
+  const published = findings(ROOT); // tests/findings.spec.ts holds these to the study's files
+  await expect(page.locator(".study h3")).toHaveText(published.map(({ question }) => question));
+  for (const { question, answer, link } of published) {
+    const said = page.locator(".study h3", { hasText: question }).locator("+ p");
+    await expect(said).toBeVisible();
+    expect(await said.innerText()).toBe(`${answer} The rule and the whole result`);
+    await expect(said.getByRole("link")).toHaveAttribute("href", `${CODE}/blob/main/${link}`);
+  }
+});
+
+test("each link into the code leads to a file that is there", async ({ open }) => {
+  const page = await open();
+  const links = await page
+    .locator(`a[href^="${CODE}"]`)
+    .evaluateAll((all) => all.map((one) => (one as HTMLAnchorElement).href));
+  expect(links.length).toBeGreaterThan(3);
+  for (const link of links) {
+    const [, file = ""] = link.slice(CODE.length).match(/^(?:\/blob\/main\/([^#]+))?$/) ?? [, "not a file"];
+    expect(existsSync(join(ROOT, file)), link).toBe(true);
+  }
 });

@@ -22,8 +22,15 @@ export function el<K extends keyof HTMLElementTagNameMap>(
   return made;
 }
 
-/** A text with its small packs. */
+/** A text with its small packs. No line ends between a pack and the word after it. */
 export const drawn = (text: readonly Piece[]): (Node | string)[] =>
-  text.map((piece) =>
-    typeof piece === "string" ? piece : el("i", { class: `unit ${piece.pack}` }),
-  );
+  text.flatMap((piece, i) => {
+    if (typeof piece !== "string") return []; // it comes with its word
+    const pack = text[i - 1];
+    if (pack === undefined || typeof pack === "string") return [piece];
+    const word = piece.split(" ", 1)[0]!;
+    return [
+      el("span", { class: "beside" }, el("i", { class: `unit ${pack.pack}` }), word),
+      piece.slice(word.length),
+    ];
+  });
