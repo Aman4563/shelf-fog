@@ -74,11 +74,10 @@ export function trainingLoss(printouts: string[]): Finding {
   return {
     question: "Can a forecast learn more if it knows what an empty shelf means?",
     answer:
-      `Not shown, in ${inWords[runs.length]} runs over ${runs[0]!.rows} such shelves. This was tried ` +
-      `with boosted trees, not with the planners of this page. The plans of trees that knew it cost ` +
-      `${Math.min(...less).toFixed(1)}% to ${Math.max(...less).toFixed(1)}% less than those of trees ` +
-      `that only correct sold-out weeks. But in each run, ${inWords[chance[0]!]} of three comparisons ` +
-      `could still be chance, and the rule written down before asked for all three.`,
+      `Not shown, in ${inWords[runs.length]} runs over ${runs[0]!.rows} such shelves. ` +
+      `Plans made with it cost ${Math.min(...less).toFixed(1)}% to ${Math.max(...less).toFixed(1)}% less ` +
+      `than plans that only correct sold-out weeks. But in each run, ${inWords[chance[0]!]} of three ` +
+      `comparisons could still be chance, and the rule written down before asked for all three.`,
     link: "docs/censored-loss.md",
   };
 }

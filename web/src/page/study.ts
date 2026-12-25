@@ -4,16 +4,12 @@
  */
 import type { Shared, ShopData, View } from "../engine/game";
 import { seasonFactors } from "../engine/planner";
-import type { Bill, Opened } from "./messages";
 
 /** `web/bundle/study.json`, without what it says about its source. */
 export interface StudyData {
   shelves: number;
   /** What a shelf sold in each week on record, on average, and the level of each order. */
   planners: Record<View, { averages: number[]; levels: number[] }>;
-  opened: Opened;
-  /** For each product: what its planners would have left over and missed, had they expected no season. */
-  withoutSeason: Record<string, Record<View, Bill>>;
 }
 
 /** The season of a shop is that of a shelf that sold the average. A morning knows the weeks before it. */

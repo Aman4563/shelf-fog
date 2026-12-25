@@ -24,16 +24,6 @@ export interface Bill {
   missed: number;
 }
 
-/** What each way to order came to on all shelves that opened on the first morning, added up. */
-export interface Opened {
-  shelves: number;
-  /** Each shelf orders its own past average, every week. */
-  sameOrder: Bill;
-  planners: Record<View, Bill>;
-  /** The same planners at the same levels, if they expected no season. */
-  withoutSeason: Record<View, Bill>;
-}
-
 /** What nobody in the shop could know. It is only given out after the last week. */
 export interface Ending {
   wanted: number[];
@@ -41,9 +31,6 @@ export interface Ending {
   forecast: number[];
   /** The same at each price of a missed sale, because nobody orders anything else then. */
   bills: Record<"you" | View, Bill>;
-  /** What the planners' bills on this shelf would be if they expected no season. */
-  withoutSeason: Record<View, Bill>;
-  opened: Opened;
 }
 
 /** The page always sends all orders so far. So a new worker can go on where another one stopped. */

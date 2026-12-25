@@ -2,7 +2,7 @@
 import { judged, type Judged } from "./account";
 import { $, el } from "./dom";
 import type { Ending, ShelfLog } from "./messages";
-import { answer, bills, euro, everywhere, seasonal, verdict, won } from "./words";
+import { answer, bills, euro, verdict } from "./words";
 
 export function showForecasts(log: ShelfLog, ending: Ending): void {
   const { reported, real, text } = verdict(log, ending);
@@ -13,9 +13,6 @@ export function showForecasts(log: ShelfLog, ending: Ending): void {
   const forecasts = judged(log, ending);
   bars($<SVGSVGElement>("bysales"), forecasts, "sold");
   bars($<SVGSVGElement>("bydemand"), forecasts, "wanted");
-  // The key names a sign only if it is there.
-  $("hatched").hidden = $("bysales").querySelector("[fill='url(#mist)']") === null;
-  $("orange").hidden = $("bydemand").querySelector("[fill='url(#missed)']") === null;
   $("forecasts").replaceChildren(
     ...forecasts.map(({ week, forecast, sold, wanted }) =>
       el(
@@ -88,16 +85,6 @@ function pattern(svg: SVGSVGElement, id: string, side: number, turned: string, c
   svg.append(tile);
 }
 
-/** Who, what they do, and what they paid. */
-const line = (name: string, about: string, cost: string, ...more: Node[]) =>
-  el(
-    "li",
-    {},
-    el("span", { class: "who" }, name, about ? el("small", {}, about) : null),
-    el("b", {}, cost),
-    ...more,
-  );
-
 /** All amounts are tenths of a euro. */
 export function showPrices(ending: Ending, prices: readonly number[], holdCost: number): void {
   // One scale for all prices, so that a bar that gets shorter stands for less money.
@@ -110,11 +97,12 @@ export function showPrices(ending: Ending, prices: readonly number[], holdCost: 
     const rows = bills(ending, price, holdCost);
     if ($("bars").children.length === 0) {
       $("bars").append(
-        ...rows.map(({ name, about, cost }) =>
-          line(
-            name,
-            about,
-            cost,
+        ...rows.map(({ name, about }) =>
+          el(
+            "li",
+            {},
+            el("span", { class: "who" }, name, about ? el("small", {}, about) : null),
+            el("b"),
             el("span", { class: "bar" }, el("i", { class: "held" }), el("i", { class: "lost" })),
             el("span", { class: "unseen" }),
           ),
@@ -128,13 +116,6 @@ export function showPrices(ending: Ending, prices: readonly number[], holdCost: 
       row.querySelector<HTMLElement>(".lost")!.style.width = `${(100 * missed) / most}%`;
       row.querySelector(".unseen")!.textContent = parts;
     });
-    $("won").textContent = won(ending, price, holdCost);
-
-    const all = everywhere(ending, price, holdCost);
-    $("all").textContent = all.title;
-    $("luck").textContent = all.text;
-    $("sums").replaceChildren(...all.rows.map(({ name, about, cost }) => line(name, about, cost)));
-    $("season").textContent = seasonal(ending, price, holdCost);
   };
   $("stops").replaceChildren(
     ...prices.map((price, i) => {

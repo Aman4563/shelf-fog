@@ -86,7 +86,7 @@ export function createPicture(): Picture {
         base: rails[i]!.offsetTop,
         rail: rails[i]!,
       })),
-      words: [...scene.querySelectorAll(".mark, .what, .banner, #head, .lead:not([hidden])")].map((part) => {
+      words: [...scene.querySelectorAll(".mark, .banner, #head, .lead:not([hidden])")].map((part) => {
         const box = part.getBoundingClientRect();
         return {
           left: box.left - left - 14,

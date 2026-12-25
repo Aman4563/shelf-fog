@@ -20,7 +20,6 @@
           <canvas id="view" aria-hidden="true"></canvas>
           <div class="top" id="top">
             <p class="mark">Shelf Fog</p>
-            <a class="what" href="#short">What is this?</a>
             <p class="banner">Real weekly sales from an anonymous retailer. Your stock, orders and costs are simulated.</p>
           </div>
           <div class="words" id="words">
@@ -58,7 +57,7 @@
             </div>
             <div class="rest">
               <button class="quiet" id="rush" type="button"></button>
-              <span class="anew"><button class="quiet" id="afresh" type="button" aria-describedby="same">Start again</button> <small id="same">the same half year</small></span>
+              <button class="quiet" id="afresh" type="button">Start again</button>
             </div>
           </form>
           <div class="money">
@@ -100,7 +99,6 @@
               <p class="line" aria-hidden="true">forecast</p>
             </div>
           </div>
-          <p class="legend signs" aria-hidden="true"><span>up: more than forecast</span><span>down: less</span><span id="hatched"><i class="mist"></i>hatched: the shelf ended empty, so more may have been wanted</span><span id="orange"><i class="lost"></i>orange: missed sales</span></p>
           <p class="verdict" id="verdict"></p>
           <details>
             <summary>The forecasts as a table</summary>
@@ -127,16 +125,8 @@
           <div>
             <ul class="bars" id="bars"></ul>
             <p class="legend"><span><i class="held"></i>stock left over</span><span><i class="lost"></i>missed sales</span></p>
-            <p class="won" id="won"></p>
+            <p class="note">The planners knew last year’s season from all 599 shelves of the study. You didn’t.</p>
             <p class="note">The orders are the same at every price, yours and the planners’. Only the bill changes.</p>
-          </div>
-          <div class="all">
-            <h3 id="all"></h3>
-            <p id="luck"></p>
-          </div>
-          <div>
-            <ul class="bars sums" id="sums"></ul>
-            <p class="note">The planners knew last year’s season from all 599 shelves of the study, which you didn’t, and expected it again. <span id="season"></span></p>
           </div>
         </section>
       </div>
@@ -146,7 +136,7 @@
         <p>The study behind this page runs hundreds of shelves like this one, for a year of real sales. Published&nbsp;so&nbsp;far:</p>
         <!-- findings -->
         <p>Still to come: the final test, on a later year of sales that stays closed until then.</p>
-        <nav class="ways"><a class="solid" id="replay" href="./">Run this shelf again</a> <span class="note">It is the same half year, so you can know what people will want.</span></nav>
+        <nav class="ways"><a class="solid" id="replay" href="./">Run this shelf again</a></nav>
         <p class="note">The idea is also played in classrooms: <a href="https://pubsonline.informs.org/doi/10.1287/ited.2024.0085">Where did the demand go?</a> by Gijsbrechts and Van Staden (2025).</p>
       </section>
 
