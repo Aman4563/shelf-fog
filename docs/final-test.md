@@ -21,10 +21,10 @@ about it. Question 1 asks about the trees themselves.
 | 5 | Does tuning by a replay of the shop's own log pay? | The middle, but tuned by `replay`, against the middle | −11.3%, −12.1%, −11.7% | −8.9%, −9.8%, −9.6% |
 
 **Why these five.** The numbers are what the one planner cost more than the other on the comparing year, 18
-April 2022 to 10 April 2023, from the starting levels 1, 1.5 and 2. The first three were known when the
-questions were chosen. A year that had a part in choosing a question can't answer it, so another one is
-asked. `replay` was cheaper there, but `share` stays in the middle, because it has been the judge since
-before any of these costs were known. The last three are from [the rehearsal](#the-rehearsal).
+April 2022 to 10 April 2023, from the starting levels 1, 1.5 and 2. The column "Known before" is what we
+knew when the questions were chosen. A year that had a part in choosing a question can't answer it, so
+another one is asked. `replay` was cheaper there, but `share` stays in the middle, because it has been the
+judge since before any of these costs were known. "Rehearsed" is from [the rehearsal](#the-rehearsal).
 
 ## What was seen before
 
@@ -74,8 +74,8 @@ cost of the planner in the middle by −7.3% to +2.9%, that of the moving averag
   recorded sales stand in for demand, so what the real shelves hid stays hidden.
 - **Small differences.** A true difference of exactly 3% can be claimed at most about half the time: it is
   measured below 3% as often as above. In years as noisy as the comparing one, 3% would seldom be claimed,
-  5% in less than half of them (for question 4 in all, but only if it is cheaper), and 10% in about half of
-  them or more, but for question 1 in less than a fifth.
+  5% in less than half of them (for question 4 it depends on how the calendars fall), and 10% in about half
+  of them or more, but for question 1 in less than a fifth.
 - **The competition.** Its eight weeks after 8 April 2024 are not part of this test.
 
 ## One door
@@ -86,5 +86,5 @@ trace of an earlier run. A second run takes a reason, and then both results are 
 
 **Changes of the rule** before it was merged, each with its reason. On 26 December 2026, between the two
 rehearsals: the judge's last section says how small a difference can be seen. It had given the smaller chance
-of two directions as the largest possible one, and had left out the twelve signs. Now it is right, so the rule
-names another digest. No question, limit or sentence changed, and none of the five answers.
+of two directions as the largest possible one, and had left out the twelve signs. Now it gives both and counts
+the signs, so the rule names another digest. No question, limit or sentence changed, and no answer.
