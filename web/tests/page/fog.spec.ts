@@ -37,6 +37,13 @@ function listen(): void {
 const heard = (page: Page) =>
   page.evaluate(() => (window as unknown as { heard: string[] }).heard);
 
+/** On a phone the page scrolls gently after an order. Waits until it stands still, and says where. */
+const standing = (page: Page) =>
+  page.evaluate(async () => {
+    for (let last = -1; scrollY !== last; await new Promise((done) => setTimeout(done, 100))) last = scrollY;
+    return scrollY;
+  });
+
 for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE })) {
   test(`on a ${name}, 40 more people behind each empty shelf change nothing until the end`, async ({
     browser,
@@ -72,6 +79,7 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
       await order(b, units);
       await same(week + 1);
     }
+    expect(await standing(b)).toBe(await standing(a));
     const [seenA, seenB] = [await a.screenshot({ fullPage: true }), await b.screenshot({ fullPage: true })];
     expect(seenB.equals(seenA)).toBe(true);
     // Only the shop's own log was ever sent, and it knows no demand.
