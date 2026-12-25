@@ -62,7 +62,7 @@ const FAULTS = [
   ["a page that was thrown away starts again", "src/page/main.ts",
     "  const orders = savedOrders(product);", "  const orders: number[] = [];"],
   ["the forecast corrects sold-out weeks although the page says it believes them", "src/page/halfyear.ts",
-    'let reader = newPlanner("none", { window, startLevel, target });', 'let reader = newPlanner("floor", { window, startLevel, target });'],
+    'let reader = newPlanner("none", ', 'let reader = newPlanner("floor", '],
   ["the script measures before the styles are there", "src/page/picture.ts",
     "    if (!styled) return { short: false };\n", ""],
   ["the words on a button are put in anew under the mouse", "src/page/main.ts",
@@ -83,10 +83,40 @@ const FAULTS = [
   ["no sentence comes up when the page's own script is missing", "src/page/style.css", ".opening .late { display: block; visibility: hidden; animation: late 0s 12s forwards; }\n", ""],
   ["without scripts the page says nothing", "index.html", "<noscript><p class=\"trouble\">", "<noscript><p class=\"trouble\" hidden>"],
   ["a browser that keeps nothing stops the shop", "src/page/saved.ts", "    return []; // storage can be switched off", "    throw new Error(\"no storage\");"],
-  ["another product's orders stand in the log", "src/page/halfyear.ts", "ordered: played(log.ordered),", "ordered: log.ordered[(row + 1) % shop.rows.length]!.slice(log.since),"],
-  ["the end can be asked for at any time", "src/engine/game.ts", "      if (week < weeks) throw new Error(\"the game isn't over: the fog stays\");\n", ""],
+  ["the visitor gets the next product's shelf", "src/page/halfyear.ts", "oneShelf(shop, demand, row)", "oneShelf(shop, demand, (row + 1) % shop.rows.length)"],
+  // Two guards hold the end back. With one of them gone nothing changes, so both go.
+  ["the end can be asked for at any time", "src/engine/game.ts", "      if (week < weeks) throw new Error(\"the game isn't over: the fog stays\");\n", "",
+    "src/engine/shop.ts", "      if (now < weeks) throw new Error(\"the game isn't over: the account stays closed\");\n", ""],
   ["a product that isn't there opens the first one", "src/page/halfyear.ts", "named < 0 ? openingRow(shop) : named", "Math.max(named, 0)"],
   ["the least that was sold is called the most", "src/page/words.ts", "Math.max(...log.before)", "Math.min(...log.before)"],
+  ["two planners know each other's season", "src/page/study.ts",
+    "none: of(planners.none), floor: of(planners.floor)", "none: of(planners.floor), floor: of(planners.none)"],
+  ["a planner knows the week that is still to come", "src/page/study.ts",
+    "averages.slice(0, before + week)", "averages.slice(0, before + week + 1)"],
+  ["a planner's season is a week late", "src/page/study.ts",
+    "averages.slice(0, before + week)", "averages.slice(0, before + week - 1)"],
+  ["the averages behind the season are rounded to six digits", "src/page/study.ts",
+    "averages.slice(0, before + week)", "averages.slice(0, before + week).map((one) => Number(one.toPrecision(6)))"],
+  ["the levels of the orders are a week early", "src/engine/planner.ts",
+    "shared ? shared.levels[asked]! : own()", "shared ? shared.levels[Math.min(asked + 1, 25)]! : own()"],
+  ["the planners learn the season from the one shelf alone", "src/page/halfyear.ts",
+    "oneShelf(shop, demand, row), price, known)", "oneShelf(shop, demand, row), price)"],
+  ["the forecast from the visitor's record expects the season of the planner shown everything", "src/page/halfyear.ts",
+    "}, known.none);", '}, known["all-sales"]);'],
+  ["the forecast from the visitor's record learns the season from this one shelf", "src/page/halfyear.ts",
+    "}, known.none);", "});"],
+  ["a changed file of what the planners know is taken for the right one", "src/page/worker.ts",
+    "load<StudyData>(studyFile, STUDY_INTEGRITY)", 'load<StudyData>(studyFile, "")'],
+  ["the page itself loads what the planners know", "src/page/main.ts",
+    "void start();\n", "void start();\nimport studyFile from \"../../bundle/study.json?url\";\nvoid fetch(studyFile);\n"],
+  ["the first picture comes only when the shop has answered", "src/page/main.ts",
+    "measure();\nnew ResizeObserver(() => requestAnimationFrame(measure)).observe($(\"scene\"));\nvoid document.fonts.ready.then(measure);\n", ""],
+  ["two equal bills are called about the same", "src/page/words.ts",
+    "  if (gap === 0) {\n", "  if (false as boolean) {\n"],
+  ["the heading promises that the price decides", "index.html",
+    "Does it matter what the record hides?", "Does it matter? That depends on what a missed sale costs."],
+  ["the page names another number of shelves", "index.html",
+    "from all 599 shelves of the study. You", "from all 12 shelves of the study. You"],
   ["a planner has a name that says the opposite", "src/page/words.ts", "\"Planner that corrects sold-out weeks\"", "\"Planner that believes sold-out weeks\""],
 ];
 
@@ -116,21 +146,33 @@ function test() {
   return { red, ran };
 }
 
+/** A fault is a list of edits: file, old text, new text, and so on. */
+const editsOf = ([, ...parts]) => Array.from({ length: parts.length / 3 }, (_, i) => parts.slice(3 * i, 3 * i + 3));
+const planted = FAULTS.filter(([name]) => !without.has(name));
+for (const fault of planted) {
+  for (const [file, from] of editsOf(fault)) {
+    if (readFileSync(file, "utf8").split(from).length !== 2) throw new Error(`${fault[0]}: not found once in ${file}`);
+  }
+}
+if (process.argv[2] === "check") {
+  console.log(`${planted.length} faults, each found once`);
+  process.exit();
+}
+
 // With nothing planted no test may fail, or "noticed" would mean nothing.
 const { red: control, ran } = test();
 lines.push(`CONTROL nothing planted: ${ran} tests, ${control.length} failed\n${control.map((one) => `          ${one}`).join("\n")}`);
 console.log(lines.at(-1));
 
-FAULTS.filter(([name]) => !without.has(name)).forEach(([name, file, from, to], i) => {
+planted.forEach((fault, i) => {
   if (i % of !== shard - 1) return;
-  const right = readFileSync(file, "utf8");
-  if (right.split(from).length !== 2) throw new Error(`${name}: not found once in ${file}`);
-  writeFileSync(file, right.replace(from, () => to));
+  const edits = editsOf(fault).map((edit) => [...edit, readFileSync(edit[0], "utf8")]);
+  for (const [file, from, to, right] of edits) writeFileSync(file, right.replace(from, () => to));
   try {
     const { red } = test();
-    lines.push(`${red.length ? "NOTICED" : "MISSED "} ${name}\n${red.map((one) => `          ${one}`).join("\n")}`);
+    lines.push(`${red.length ? "NOTICED" : "MISSED "} ${fault[0]}\n${red.map((one) => `          ${one}`).join("\n")}`);
   } finally {
-    writeFileSync(file, right);
+    for (const [file, , , right] of edits) writeFileSync(file, right);
   }
   console.log(lines.at(-1));
 });
