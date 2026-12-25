@@ -21,7 +21,12 @@ export function showShelves(shelves: readonly Shelf[], mine: string): void {
           here ? { "aria-current": "true" } : { href: `?product=${shelf.product}` },
           small(shelf),
           el("b", {}, `${average(shelf)} a\u00a0week`),
-          el("small", {}, `product ${name} in store ${store}${run ? ", you have run it" : ""}`),
+          el(
+            "small",
+            {},
+            `product ${name} in store ${store}`,
+            ...(run ? [", ", el("span", { class: "beside" }, "you have run it")] : []),
+          ),
         ),
       );
     }),

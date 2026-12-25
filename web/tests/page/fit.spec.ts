@@ -113,6 +113,22 @@ for (const viewport of [PHONE, { width: 320, height: 568 }]) {
   });
 }
 
+test("a space is as wide after one letter as after another, or words would run together", async ({ open }) => {
+  const page = await open();
+  const narrow = await page.evaluate(async () => {
+    await document.fonts.ready;
+    const probe = document.querySelector("#said")!.appendChild(document.createElement("span"));
+    probe.style.cssText = "position: absolute; white-space: pre; font-size: 100px";
+    const width = (text: string) => {
+      probe.textContent = text;
+      return probe.getBoundingClientRect().width;
+    };
+    const space = (letter: string) => width(`${letter} n`) - width(letter) - width("n");
+    return [..."abcdefghijklmnopqrstuvwxyz0123456789"].filter((one) => space(one) < space("n") - 1);
+  });
+  expect(narrow).toEqual([]);
+});
+
 test("where letters are four times as large, the order bar covers nothing", async ({ open, page }) => {
   await page.setViewportSize({ width: 320, height: 256 }); // what is left of 1280 by 1024
   await open();
@@ -124,6 +140,36 @@ test("where letters are four times as large, the order bar covers nothing", asyn
   });
   expect(covered).toBe(false);
 });
+
+for (const [width, height] of [[1440, 900], [1000, 700], [390, 664], [320, 568]] as const) {
+  test(`the buttons stay where they are from week to week in a window of ${width} by ${height}`, async ({
+    open,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height });
+    await open();
+    const places = (ids: string[]) =>
+      page.evaluate(
+        (ids) =>
+          ids.map((id) => {
+            const { left, top } = document.getElementById(id)!.getBoundingClientRect();
+            return `${id}: ${Math.round(left)}, ${Math.round(top)}`;
+          }),
+        ids,
+      );
+    const buttons = ["less", "units", "more", "go", "again", "rush"];
+    const first = await places(buttons);
+    // Words of all lengths: weeks with something left, sold out, and with nothing to sell.
+    for (const units of [12, 8, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 14, 14, 14]) {
+      await order(page, units);
+      await expect.poll(() => places(buttons), `after an order of ${units}`).toEqual(first);
+    }
+    const now = await places(["go"]);
+    await page.locator("#rush").click();
+    await expect(page.locator("#go")).toHaveText("Lift the fog");
+    await expect.poll(() => places(["go"]), "after the last week").toEqual(now);
+  });
+}
 
 for (const [width, height] of [[1440, 900], [1366, 657], [1280, 720], [960, 700]] as const) {
   test(`the first order needs no scrolling in a window of ${width} by ${height}`, async ({ open, page }) => {
@@ -362,6 +408,11 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
         }
       }).observe({ type: "layout-shift", buffered: true });
       Object.assign(window, { jumps });
+    });
+    // As on a slow line: the browser has painted the page before the script comes.
+    await page.route(/index-[^/]+\.js$/, async (route) => {
+      await new Promise((done) => setTimeout(done, 400));
+      await route.continue();
     });
     await open();
     await order(page, 12);

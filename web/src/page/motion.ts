@@ -14,7 +14,7 @@ export interface Film {
 }
 
 export interface Motion {
-  /** Something has changed. It is drawn at the end of this task, or as soon as the shelf can be seen. */
+  /** Something has changed. It is drawn at once, or as soon as the shelf can be seen. */
   redraw(): void;
   /** Shows films one after another and then calls `end`. Without movement that is at once. */
   show(films: Film[], end: () => void): void;
@@ -55,10 +55,9 @@ export function createMotion(
 
   const seen = () => inSight && !document.hidden;
 
-  /** One click can change many things, and all of them together get one picture. */
   function redraw(): void {
-    if (!changed) queueMicrotask(draw);
     changed = true;
+    draw();
     wake();
   }
   function draw(): void {

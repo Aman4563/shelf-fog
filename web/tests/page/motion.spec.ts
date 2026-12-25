@@ -204,7 +204,7 @@ test("a click ends the movement before it, and none is lost or counts twice", as
   expect(drawn.map((week) => week["#f6faf4"] ?? 0)).toEqual(weeks.slice(0, 11).map(({ sold }) => sold));
 });
 
-test("a click gets one picture, however much it changes", async ({ still }) => {
+test("a click gets one picture at once, and the next one comes when the weather needs it", async ({ still }) => {
   await still.locator("#rush").click();
   await expect(now(still)).toHaveText("week 2"); // the shop has answered, and the first week begins to pass
   await still.clock.runFor(600);
@@ -212,6 +212,21 @@ test("a click gets one picture, however much it changes", async ({ still }) => {
   await still.evaluate(() => document.getElementById("less")!.click());
   await expect(go(still)).toHaveText("Lift the fog");
   expect((await fogs(still)) - before).toBe(1);
+  await still.clock.runFor(30);
+  expect((await fogs(still)) - before).toBe(1);
+  await still.clock.runFor(30);
+  expect((await fogs(still)) - before).toBe(2);
+});
+
+test("whoever starts again sees the picture of the start again", async ({ still }) => {
+  const start = await pixels(still);
+  for (let week = 0; week < 8; week++) await order(still, 0);
+  await expect(still.locator("#marks span")).not.toHaveCount(0); // the shelf ended empty
+  expect(await pixels(still)).not.toEqual(start);
+  await still.locator("#afresh").click();
+  await expect(ask(still)).toContainText("Order for week 3");
+  await expect(still.locator("#marks span")).toHaveCount(0);
+  expect(await pixels(still)).toEqual(start);
 });
 
 test("a tap on a week ends the movement and says that week's numbers", async ({ still }) => {
@@ -247,6 +262,10 @@ test("a run passes eight weeks a second and stops at the first empty shelf", asy
   await expect(now(still)).toHaveText(`week ${first + 2}`);
   await still.locator("#game").click({ position: { x: 5, y: 300 } });
   await expect(go(still)).toHaveText("Lift the fog");
+  // And the numbers are those of the last week, although most of the weeks were left out.
+  await expect(still.locator("#facts dd")).toHaveText([String(weeks.at(-1)!.left)]);
+  const left = weeks.reduce((sum, week) => sum + week.left, 0);
+  await expect(still.locator("#money dd").first()).toHaveText(`€${(left / 5).toFixed(2)}`);
 });
 
 // ---- the fog lifts ----
