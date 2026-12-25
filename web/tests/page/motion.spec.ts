@@ -189,6 +189,17 @@ test("a click ends the movement before it, and none is lost or counts twice", as
   expect(drawn.map((week) => week["#f6faf4"] ?? 0)).toEqual(weeks.slice(0, 11).map(({ sold }) => sold));
 });
 
+test("a tap on a week ends the movement and says that week's numbers", async ({ still }) => {
+  const weeks = byHand(shop, demand, ROW, Array<number>(24).fill(12));
+  for (let week = 0; week < 3; week++) await order(still, 12);
+  await still.clock.runFor(100);
+  const box = (await still.locator(".rail span", { hasText: /^2$/ }).boundingBox())!;
+  await still.mouse.click(box.x + box.width / 2, box.y - 30);
+  await expect(said(still)).toHaveText(`Week 2: ${weeks[1]!.sold} sold, ${weeks[1]!.left} left over.`);
+  await expect(now(still)).toHaveText("week 4");
+  expect((await packs(still, 3))[2]).toEqual({ "#f6faf4": weeks[2]!.sold, "#a3c7b1": weeks[2]!.left });
+});
+
 test("a run passes eight weeks a second and stops at the first empty shelf", async ({ still }) => {
   const weeks = byHand(shop, demand, ROW, Array<number>(24).fill(12));
   const first = weeks.findIndex(({ left }) => left === 0) + 1;

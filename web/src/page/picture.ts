@@ -193,7 +193,7 @@ export function createPicture(): Picture {
       height,
       gap: Math.round(usual * screen) / screen,
       rows: Math.round(usual * dots),
-      step: wide ? 2 : 1.5,
+      step: wide ? 4 : 2,
       airs,
       words: free,
       margin: wide ? 90 : 34,
