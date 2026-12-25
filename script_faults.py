@@ -9,7 +9,8 @@ SCRIPT, FILE = ROOT / "scripts/make_bundle.py", ROOT / "web/bundle/study.json"
 FAULTS = [
     ("weeks without a record count as sold 0", "total / history.weight.sum(axis=0)", "total / len(study.rows)"),
     ("each planner reads its record as if it believed it", "planner.view, in_force", '"none", in_force'),
-    ("the averages come from the 12 rows", "learned_together(study)", "learned_together(mine)"),
+    ("the averages come from the 12 rows", "{view: kept for view, (kept, _) in found.items()}",
+     "{view: kept for view, (kept, _) in learned_together(subset(study, chosen)).items()}"),
     ("the averages lack the last week that a planner knew", '"averages": last.tolist()', '"averages": last[:-1].tolist()'),
     ("the levels are those of the first week", '"levels": planner.levels}, shop', '"levels": [START_LEVEL] * GAME.periods}, shop'),
     # The sums over all shelves of the first morning.
@@ -20,8 +21,7 @@ FAULTS = [
     ("the same order every week is one pack more than the average", "usual = np.where(shop.open_now, shop.stock.transit[:, 0], 0)",
      "usual = np.where(shop.open_now, shop.stock.transit[:, 0] + 1, 0)"),
     ("what was missed in the last week is left out", "ledger.lost[rows].sum()", "ledger.lost[:, :-1][rows].sum()"),
-    ("without the season, each planner has the levels of the one that believes its record",
-     'without_season(study, view, kept["levels"])', 'without_season(study, view, found["none"][0]["levels"])'),
+    ("without the season, the level stays where it started", "Noted(levels)", "Noted([START_LEVEL] * GAME.periods)"),
     ("without the season, each level comes an order late", "iter(levels[1:])", "iter(levels)"),
     ("without the season, the third planner isn't shown the missed sales", "        if log.all_sales_shown:\n", "        if False:\n"),
     ("a product gets the numbers of the row after it", "np.array([i])", "np.array([i + 1])"),
