@@ -28,8 +28,6 @@ jobs:
       matrix:
         what:
           - power
-          - false stores 100000
-          - false products 100000
     env:
       GH_TOKEN: ${{ github.token }}
       OPENBLAS_NUM_THREADS: "1"

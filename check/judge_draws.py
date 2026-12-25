@@ -1,7 +1,7 @@
 """False claims and power with the very draws that the judge makes: its seed, and as many as it is told.
 
 Usage: python check/judge_draws.py FOLDER DRAWS false KIND YEARS
-       python check/judge_draws.py FOLDER DRAWS power
+       python check/judge_draws.py FOLDER DRAWS power [QUESTION ...]
 
 Made by check/bars.py. "false": p is worked out for each year, and where it lies between 0.08% and 7%, it
 is made again from the judge's own draws. Prints rates, no cost.
@@ -82,7 +82,31 @@ def power_of(q):
                         rates += [np.mean((p <= step) & allowed) for step in (level / 5, level)]
                 cells.append(f"{100 * min(rates):.2f} to {100 * max(rates):.2f}")
             said.append(f"question {q + 1}, {way}, bar {level:.0%}: a true 3% {cells[0]}, 5% {cells[1]}, 10% {cells[2]}")
+    for way in ("scaled", "shifted"):
+        for sign, word in ((1, "dearer"), (-1, "cheaper")):
+            said.append(f"question {q + 1}, {way}, {word}, found four times in five at a bar of 1%: "
+                        f"{found_from(q, drawn, way, sign, (0.01,))} at the last step of Holm, "
+                        f"{found_from(q, drawn, way, sign, (0.002,))} at the first")  # fmt: skip
     return said
+
+
+def found_from(q, drawn, way, sign, steps):
+    """The smallest true difference, in steps of half a percent, that is claimed in 80% of the years by either luck."""
+
+    def often(true):
+        rates = []
+        for zero, allowed in bars.true_years(q, true, way, sign):
+            p = bars.p_from(drawn, zero)
+            rates += [np.mean((p <= step) & allowed) for step in steps]
+        return min(rates)
+
+    low, high = 6, 160  # half percents: 3% and 80%
+    if often(high / 200) < 0.8:
+        return "more than 80%"
+    while high - low > 1:
+        middle = (low + high) // 2
+        low, high = (low, middle) if often(middle / 200) >= 0.8 else (middle, high)
+    return f"{high / 2:g}% ({often(high / 200):.0%}, half a percent less {often(low / 200):.0%})"
 
 
 if __name__ == "__main__":
@@ -90,5 +114,5 @@ if __name__ == "__main__":
     if sys.argv[3] == "false":
         false(sys.argv[4], int(sys.argv[5]))
     else:
-        for number in range(5):
+        for number in [int(x) - 1 for x in sys.argv[4:]] or range(5):
             print("\n".join(power_of(number)), flush=True)
