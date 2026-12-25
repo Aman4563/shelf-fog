@@ -4,7 +4,7 @@
  */
 import type { View } from "../engine/game";
 import { judged, meanError, totals, weeksOf } from "./account";
-import type { Bill, Ending, ShelfLog } from "./messages";
+import type { Bill, Ending, Shelf, ShelfLog } from "./messages";
 
 /** A text with small packs between the words, drawn like those on the shelf. */
 export type Piece = string | { pack: "sold" | "left" | "missed" };
@@ -18,29 +18,37 @@ const missedSales = (n: number) => `${n} missed ${n === 1 ? "sale" : "sales"}`;
 /** Amounts are whole tenths of a euro. */
 export const euro = (tenths: number): string => `€${(tenths / 10).toFixed(2)}`;
 
-export const average = (log: ShelfLog): string => {
-  const mean = log.before.reduce((a, b) => a + b, 0) / log.before.length;
+export const average = ({ before }: Shelf): string => {
+  const mean = before.reduce((a, b) => a + b, 0) / before.length;
   return mean < 1 ? "less than one" : `about ${Math.round(mean)}`;
 };
 
 export const before = (log: ShelfLog): string =>
   `In the 13 weeks before you, it sold ${average(log)} a week, never more than ${Math.max(...log.before)}.`;
 
-/** One week, as the shop knows it. With the ending, as it was. */
+/** One week, as the shop knows it. With the ending, as it was. A pack and what it stands for stay on one line. */
 export function week(log: ShelfLog, t: number, ending?: Ending | null): Piece[] {
   const { sold, left, endedEmpty, nothingToSell } = weeksOf(log)[t]!;
   const name = `Week ${t + 1}: `;
   if (ending) {
     const missed = ending.wanted[t]! - sold;
     const rest: Piece[] =
-      missed > 0 ? [{ pack: "missed" }, `${missed} missed.`] : [{ pack: "left" }, `${left} left over.`];
-    return [`${name}people wanted ${ending.wanted[t]}. `, { pack: "sold" }, `${sold} sold, `, ...rest];
+      missed > 0
+        ? [{ pack: "missed" }, `${missed}\u00a0missed.`]
+        : [{ pack: "left" }, `${left}\u00a0left\u00a0over.`];
+    return [`${name}people wanted ${ending.wanted[t]}. `, { pack: "sold" }, `${sold}\u00a0sold, `, ...rest];
   }
   if (nothingToSell) return [`${name}nothing to sell, so nobody knows what was wanted.`];
   if (endedEmpty) {
-    return [name, { pack: "sold" }, `${sold} sold, then the shelf was empty. At least ${sold} wanted.`];
+    return [name, { pack: "sold" }, `${sold}\u00a0sold, then the shelf was empty. At least ${sold} wanted.`];
   }
-  return [name, { pack: "sold" }, `${sold} sold, `, { pack: "left" }, `${left} left over.`];
+  return [
+    name,
+    { pack: "sold" },
+    `${sold}\u00a0sold, `,
+    { pack: "left" },
+    `${left}\u00a0left\u00a0over.`,
+  ];
 }
 
 /** What the packs of the lifted picture stand for. */
@@ -49,7 +57,7 @@ export const KEY: readonly Piece[] = [
   { pack: "sold" },
   "sold, ",
   { pack: "left" },
-  "left over, ",
+  "left\u00a0over, ",
   { pack: "missed" },
   "missed.",
 ];

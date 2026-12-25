@@ -18,6 +18,17 @@ export interface Week {
   nothingToSell: boolean;
 }
 
+/** The log as it was after the first `weeks` weeks. */
+export const upTo = (log: ShelfLog, weeks: number): ShelfLog => ({
+  ...log,
+  sold: log.sold.slice(0, weeks),
+  endedEmpty: log.endedEmpty.slice(0, weeks),
+  nothingToSell: log.nothingToSell.slice(0, weeks),
+  ordered: log.ordered.slice(0, weeks),
+  shelf: log.shelf.slice(0, weeks + 1),
+  transit: log.transit.slice(0, weeks + 1),
+});
+
 export const weeksOf = (log: ShelfLog): Week[] =>
   log.sold.map((sold, t) => ({
     arrived: log.transit[t]![0],

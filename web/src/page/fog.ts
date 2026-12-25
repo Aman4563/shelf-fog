@@ -1,24 +1,11 @@
 /**
- * The fog: a screen of horizontal lines, as in an engraving. Thick lines are thick fog. It is told
- * which weeks it covers and from which height on, and knows nothing else of the game.
+ * The fog: a screen of horizontal lines, as in an engraving. Thick lines are thick fog. It is told which
+ * weeks it covers and from which height on, how far the wind has blown it, and nothing else of the game.
+ *
+ * A line changes slowly from left to right. So the fog is worked out pixel by pixel for a picture that is
+ * as high as the scene and has few columns, and the browser stretches it. That takes a tenth of the time
+ * that drawing each line as a shape takes, and the same weather always gives the same pixels.
  */
-
-/** One shelf of the picture, with the air above it. All lengths are CSS pixels. */
-export interface Air {
-  /** Where the fog may begin, and the board that it ends on. */
-  top: number;
-  bottom: number;
-  /** The left edge of the first week, and the width of each. */
-  left: number;
-  pitch: number;
-  /**
-   * For each week, the height above which nobody knows anything: `Infinity` for a week to come, and
-   * `-Infinity` for one with nothing hidden.
-   */
-  hiddenAbove: number[];
-  /** Fog that hangs over all weeks of the upper shelf: how far down, and how much that sways. */
-  bank: { low: number; sway: number } | null;
-}
 
 export interface Box {
   left: number;
@@ -27,20 +14,62 @@ export interface Box {
   bottom: number;
 }
 
-export interface Sky {
-  width: number;
-  colour: string;
-  /** Between two lines, and between two points of a line. */
-  gap: number;
-  step: number;
-  /** Words that must stay readable: the fog is even there, and this far around them. */
-  words: Box[];
-  margin: number;
-  /** Small marks inside the fog, without a margin. */
-  marks: Box[];
+/** The air above one board. All lengths are CSS pixels. */
+export interface Air {
+  /** The board that this fog ends on. */
+  bottom: number;
+  /** The first week above this board, its left edge, and the width of each week. */
+  from: number;
+  left: number;
+  pitch: number;
+  /** Fog that hangs over all weeks of this board: how far down, and how much that sways. */
+  bank: { low: number; sway: number } | null;
 }
 
-const smooth = (t: number) => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+/** All that stays as it is while the fog moves. */
+export interface Sky {
+  width: number;
+  height: number;
+  /** From one line to the next, and how many rows of pixels that is. */
+  gap: number;
+  rows: number;
+  /** The width of a column of pixels. */
+  step: number;
+  /** From the top one down. */
+  airs: Air[];
+  /** Words that must stay readable: fog lies still behind them, and this far around them. */
+  words: Box[];
+  margin: number;
+}
+
+export interface Weather {
+  /** So many weeks are known, the last one in part while it passes. Fog covers all others. */
+  known: number;
+  /** For each known week, the height above which nobody knows anything. `-Infinity`: nothing is hidden. */
+  hiddenAbove: readonly number[];
+  /** Small marks inside the fog, which is even there. `much` is 1, or less while the mark appears. */
+  marks: readonly (Box & { much: number })[];
+  /** How far the wind has blown, in pixels. */
+  wind: number;
+  /** How much of the fog has lifted, from the left to the right: from 0 to 1. */
+  lifted: number;
+}
+
+export interface Fog {
+  /** The size of the picture in its own pixels, and the height that it is shown at. */
+  columns: number;
+  rows: number;
+  height: number;
+  draw(pixels: Uint32Array, weather: Weather): void;
+}
+
+export const smooth = (t: number): number => (t <= 0 ? 0 : t >= 1 ? 1 : t * t * (3 - 2 * t));
+/**
+ * How much of the lifting fog is gone at a place, which goes from 0, the left end of the first board, to 1,
+ * the right end of the last one. Each line is a little earlier or later than the others.
+ */
+export const cleared = (lifted: number, place: number, ragged = 0.5): number =>
+  smooth((lifted * 1.37 - place * 0.85 - 0.12 * ragged) / 0.4);
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 const SIDE = 64;
@@ -53,100 +82,197 @@ const NOISE = (() => {
 })();
 const at = (i: number, j: number) => NOISE[(j & (SIDE - 1)) * SIDE + (i & (SIDE - 1))]!;
 
-/** Noise without corners. */
-function grain(x: number, y: number): number {
-  const [i, j] = [Math.floor(x), Math.floor(y)];
-  const [u, v] = [smooth(x - i), smooth(y - j)];
-  return mix(mix(at(i, j), at(i + 1, j), u), mix(at(i, j + 1), at(i + 1, j + 1), u), v);
+/** One layer of noise without corners, which the wind moves as a whole. */
+function layer(columns: number, step: number, wide: number, high: number, from: number) {
+  const cell = new Uint8Array(columns);
+  const part = new Float32Array(columns);
+  const row = new Float32Array(SIDE + 1);
+  return {
+    cell,
+    part,
+    row,
+    blow(wind: number): void {
+      for (let k = 0; k < columns; k++) {
+        const x = ((k + 0.5) * step - wind) / wide;
+        const i = Math.floor(x);
+        cell[k] = i & (SIDE - 1);
+        part[k] = smooth(x - i);
+      }
+    },
+    /** Gets the noise at one height ready, for all columns together. */
+    sink(y: number): void {
+      const place = y / high + from;
+      const j = Math.floor(place);
+      const v = smooth(place - j);
+      for (let i = 0; i < SIDE; i++) row[i] = mix(at(i, j), at(i, j + 1), v);
+      row[SIDE] = row[0]!;
+    },
+  };
 }
 
-/** Below this the air is clear. */
-const THINNEST = 0.07;
+/** The pixels of one line for each thickness: from 0, clear, to `FULL`, where lines touch. */
+const LEVELS = 256;
+const FULL = 1.1;
+const [RED, GREEN, BLUE] = [0xeb, 0xef, 0xe8];
 
-/** How thick the line at height `y` is at each of its points: 0 is clear, from 1 on lines touch. */
-function thickness(sky: Sky, air: Air, y: number, ragged: number): Float32Array {
-  const { bank, left, pitch } = air;
-  const covered = air.hiddenAbove.map((height) => smooth((height - y) / 7));
-  const near = (box: Box, margin: number) => y > box.top - margin && y < box.bottom + margin;
-  const words = sky.words.filter((box) => near(box, sky.margin / 1.6));
-  const marks = sky.marks.filter((box) => near(box, 0));
-  const reach = 0.07 + 0.2 * ragged; // the edge between two weeks is frayed, line by line
-
-  return Float32Array.from({ length: Math.ceil(sky.width / sky.step) + 3 }, (_, k) => {
-    const x = (k - 1) * sky.step;
-    const place = (x - left) / pitch;
-    const week = Math.min(Math.max(Math.floor(place), 0), covered.length - 1);
-    const inside = place - week;
-    let cover = covered[week]!;
-    if (inside >= 0 && inside < reach && week > 0) {
-      cover = mix(cover, covered[week - 1]!, 0.5 * (1 - inside / reach));
-    } else if (inside <= 1 && 1 - inside < reach && week < covered.length - 1) {
-      cover = mix(cover, covered[week + 1]!, 0.5 * (1 - (1 - inside) / reach));
+function inks(gap: number, rows: number): Uint32Array {
+  const table = new Uint32Array(rows * LEVELS);
+  const bytes = new DataView(table.buffer);
+  for (let level = 0; level < LEVELS; level++) {
+    const thick = (level / (LEVELS - 1)) * FULL;
+    /** How much of a row of pixels lies within so many pixels of the line's middle. */
+    const covered = (row: number, much: number) => {
+      const half = (gap / 2) * Math.min(1.05, thick * much);
+      const [top, bottom] = [row, row + 1].map((edge) => (edge / rows - 0.5) * gap) as [number, number];
+      return Math.max(0, Math.min(bottom, half) - Math.max(top, -half)) / (gap / rows);
+    };
+    for (let row = 0; row < rows; row++) {
+      // A soft veil lies under the lines: bare stripes would be hard on the eyes.
+      const alpha = 1 - (1 - 0.45 * covered(row, 2.4)) * (1 - covered(row, 1));
+      const place = 4 * (row * LEVELS + level);
+      [RED, GREEN, BLUE, Math.round(255 * alpha)].forEach((part, i) => bytes.setUint8(place + i, part));
     }
-    if (bank) {
-      const low = bank.low + bank.sway * (grain(x / 60, 3) - 0.5);
-      cover = Math.max(cover, smooth((low - y) / 30));
-    }
-    if (cover < 0.02) return 0;
+  }
+  return table;
+}
 
-    let even = marks.some((box) => x > box.left && x < box.right) ? 1 : 0;
-    for (const box of words) {
-      const across = Math.max(box.left - x, 0, x - box.right);
+export function createFog(sky: Sky): Fog {
+  const { width, gap, step, airs } = sky;
+  const lines = Math.ceil(sky.height / gap);
+  const columns = Math.ceil(width / step);
+  const ink = inks(gap, sky.rows);
+  const billows = [layer(columns, step, 190, 46, 5), layer(columns, step, 70, 19, 40)] as const;
+  const hem = layer(columns, step, 60, 1, 3);
+
+  /** Behind words the fog is thick and lies still: 1 there, and less and less around them. */
+  const calm = new Float32Array(lines * columns);
+  for (let j = 0; j < lines; j++) {
+    const y = (j + 0.5) * gap;
+    // Not equally far in each line, or the still part would show as a shape with an edge.
+    const wider = 1 + 1.2 * NOISE[(j * 23) % NOISE.length]!;
+    for (const box of sky.words) {
       const along = 1.6 * Math.max(box.top - y, 0, y - box.bottom);
-      even = Math.max(even, 1 - smooth(Math.hypot(across, along) / sky.margin));
+      if (along >= sky.margin) continue;
+      for (let k = 0; k < columns; k++) {
+        const x = (k + 0.5) * step;
+        const across = Math.max(box.left - x, 0, x - box.right) / wider;
+        if (across >= sky.margin) continue;
+        const much = 1 - smooth(Math.hypot(across, along) / sky.margin);
+        if (much > calm[j * columns + k]!) calm[j * columns + k] = much;
+      }
     }
-    const billow = 0.62 * grain(x / 190, y / 46 + 5) + 0.38 * grain(x / 70, y / 19 + 40);
-    return cover * mix(0.5 + 0.86 * billow, 1.1, even);
-  });
-}
+  }
 
-/** Draws the fog of one shelf. `shelf` is its number, so that no two shelves fray alike. */
-export function drawFog(pen: CanvasRenderingContext2D, sky: Sky, air: Air, shelf: number): void {
-  const { gap, step } = sky;
-  const lines: { y: number; thick: Float32Array }[] = [];
-  for (let j = 0; air.top + (j - 0.5) * gap < air.bottom; j++) {
-    const y = air.top + (j + 0.5) * gap;
-    const ragged = NOISE[(j * 37 + shelf * 11) % NOISE.length]!;
-    lines.push({ y, thick: thickness(sky, air, y, ragged) });
-  }
-  pen.save();
-  pen.beginPath();
-  pen.rect(0, air.top, sky.width, air.bottom - air.top);
-  pen.clip();
-  pen.fillStyle = sky.colour;
-  // A soft veil lies under the lines: bare stripes would be hard on the eyes.
-  for (const [much, alpha] of [
-    [2.4, 0.45],
-    [1, 1],
-  ] as const) {
-    pen.globalAlpha = alpha;
-    pen.beginPath();
-    for (const { y, thick } of lines) {
-      ribbons(pen, y, step, thick, (value) => (gap / 2) * Math.min(1.05, value * much));
-    }
-    pen.fill();
-  }
-  pen.restore();
-}
+  const cover = new Float32Array(columns);
+  const lift = new Float32Array(columns);
+  const level = new Uint8Array(columns);
+  const column = (x: number) => Math.min(Math.max(Math.round(x / step), 0), columns);
 
-/** One line as ribbons that swell and taper, broken wherever the air is clear. */
-function ribbons(
-  pen: CanvasRenderingContext2D,
-  y: number,
-  step: number,
-  thick: Float32Array,
-  half: (thickness: number) => number,
-): void {
-  for (let from = 0; from < thick.length; from++) {
-    let to = from;
-    while (to < thick.length && thick[to]! > THINNEST) to++;
-    if (to - from > 1) {
-      pen.moveTo((from - 1.7) * step, y);
-      for (let k = from; k < to; k++) pen.lineTo((k - 1) * step, y - half(thick[k]!));
-      pen.lineTo((to - 1.3) * step, y);
-      for (let k = to - 1; k >= from; k--) pen.lineTo((k - 1) * step, y + half(thick[k]!));
-      pen.closePath();
+  /** How much of the air at height `y` is covered in each column: 1 is fog, 0 is clear. */
+  function lie(air: Air, last: number, y: number, ragged: number, weather: Weather): void {
+    const { known, hiddenAbove } = weather;
+    const { from, left, pitch } = air;
+    const edge = (week: number) => left + (week - from) * pitch;
+    const passing = known % 1;
+    // While a week passes, each line draws back at its own pace.
+    const front = Math.min(Math.max(known, from), last);
+    const pace = 0.6 * pitch * (ragged - 0.5) * 4 * passing * (1 - passing);
+    const ends = front > from ? edge(front) + pace : -Infinity;
+    cover.fill(1, front > from ? column(ends) : 0);
+    if (front <= from) return;
+
+    /** The edge between two weeks is frayed, line by line. */
+    const reach = (0.07 + 0.2 * ragged) * pitch;
+    const fray = (x: number, before: number, after: number) => {
+      if (before === after) return;
+      for (let k = column(x - reach); k < column(x + reach); k++) {
+        cover[k] = mix(before, after, ((k + 0.5) * step - x + reach) / (2 * reach));
+      }
+    };
+    /** Nothing is hidden in the weeks before the game. */
+    const hidden = (week: number) => (week < 0 ? 0 : smooth((hiddenAbove[week]! - y) / 7));
+    const weeks = Math.ceil(front);
+    for (let week = from; week < weeks; week++) {
+      const start = week === from ? 0 : column(edge(week));
+      cover.fill(hidden(week), start, column(Math.min(edge(week + 1), ends)));
     }
-    from = to;
+    for (let week = from + 1; week < weeks; week++) fray(edge(week), hidden(week - 1), hidden(week));
+    if (front < last || passing) fray(ends, hidden(weeks - 1), 1);
   }
+
+  return {
+    columns,
+    rows: lines * sky.rows,
+    height: lines * gap,
+    draw(pixels, weather) {
+      const { wind, lifted, marks } = weather;
+      // Large billows are near and small ones are far, so they don't move alike and the fog changes shape.
+      billows[0].blow(wind);
+      billows[1].blow(0.63 * wind);
+      hem.blow(0.8 * wind);
+      hem.sink(0);
+      const [{ cell: i1, part: u1, row: r1 }, { cell: i2, part: u2, row: r2 }] = billows;
+
+      for (let j = 0; j < lines; j++) {
+        const y = (j + 0.5) * gap;
+        const board = Math.max(airs.findIndex((air) => y < air.bottom), 0);
+        const air = airs[board]!;
+        const last = airs[board + 1]?.from ?? Infinity;
+        const ragged = NOISE[(j * 37) % NOISE.length]!;
+        lie(air, last, y, ragged, weather);
+        billows[0].sink(y);
+        billows[1].sink(y - 0.12 * wind); // it rises a little, too
+
+        const { bank } = air;
+        if (bank && y < bank.low + bank.sway) {
+          const { cell, part, row } = hem;
+          for (let k = 0; k < columns; k++) {
+            const i = cell[k]!;
+            const low = bank.low + bank.sway * (mix(row[i]!, row[i + 1]!, part[k]!) - 0.5);
+            const much = smooth((low - y) / 30);
+            if (much > cover[k]!) cover[k] = much;
+          }
+        }
+        if (lifted > 0) {
+          for (let k = 0; k < columns; k++) {
+            lift[k] = 1 - cleared(lifted, (board + ((k + 0.5) * step) / width) / airs.length, ragged);
+          }
+        }
+
+        const o = j * columns;
+        for (let k = 0; k < columns; k++) {
+          const [a, b] = [i1[k]!, i2[k]!];
+          const billow =
+            0.62 * (r1[a]! + (r1[a + 1]! - r1[a]!) * u1[k]!) + 0.38 * (r2[b]! + (r2[b + 1]! - r2[b]!) * u2[k]!);
+          const free = cover[k]! * (0.5 + 0.86 * billow);
+          cover[k] = free + (FULL - free) * calm[o + k]!;
+        }
+        for (const mark of marks) {
+          if (y < mark.top || y > mark.bottom) continue;
+          for (let k = column(mark.left); k < column(mark.right); k++) {
+            cover[k] = mix(cover[k]!, FULL, mark.much);
+          }
+        }
+        const scale = (LEVELS - 1) / FULL;
+        for (let k = 0; k < columns; k++) {
+          const thick = lifted > 0 ? cover[k]! * lift[k]! : cover[k]!;
+          level[k] = Math.min(LEVELS - 1, thick * scale + 0.5);
+        }
+
+        // A line is the same above and below its middle, so half of its rows are copies.
+        const { rows } = sky;
+        const first = o * rows;
+        for (let row = 0; row < rows; row++) {
+          const start = first + row * columns;
+          const twin = rows - 1 - row;
+          if (twin < row) {
+            pixels.copyWithin(start, first + twin * columns, first + (twin + 1) * columns);
+            continue;
+          }
+          const inkRow = row * LEVELS;
+          for (let k = 0; k < columns; k++) pixels[start + k] = ink[inkRow + level[k]!]!;
+        }
+      }
+    },
+  };
 }

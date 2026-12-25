@@ -17,16 +17,21 @@
     <main id="main">
       <div class="game" id="game">
         <header class="scene" id="scene">
+          <!-- From the back: the packs, the fog, and the stock that the shop knows of. -->
           <canvas id="view" aria-hidden="true"></canvas>
-          <div class="top" id="top">
-            <p class="mark">Shelf Fog</p>
-            <a class="what" href="#short">What is this?</a>
-            <p class="banner">Real weekly sales from an anonymous retailer. Your stock, orders and costs are simulated.</p>
-          </div>
-          <div class="words" id="words">
-            <h1 id="head" tabindex="-1">An empty shelf can’t tell you how many people wanted more.</h1>
-            <p class="lead" id="lead">Run this shelf for half a year. You see only what the shop sees.</p>
-            <p class="lead limit" id="limit" hidden></p>
+          <canvas id="mist" aria-hidden="true"></canvas>
+          <canvas id="plan" aria-hidden="true"></canvas>
+          <div class="title" id="title">
+            <div class="top">
+              <p class="mark">Shelf Fog</p>
+              <a class="what" href="#short">What is this?</a>
+              <p class="banner">Real weekly sales from an anonymous retailer. Your stock, orders and costs are simulated.</p>
+            </div>
+            <div class="words" id="words">
+              <h1 id="head" tabindex="-1">An empty shelf can’t tell you how many people wanted more.</h1>
+              <p class="lead" id="lead">Run this shelf for half a year. You see only what the shop sees.</p>
+              <p class="lead limit" id="limit" hidden></p>
+            </div>
           </div>
           <div class="boards" id="boards" aria-hidden="true">
             <div class="room"></div>
@@ -39,28 +44,31 @@
 
         <section class="desk opening" id="desk" aria-label="Your order">
           <noscript><p class="trouble">The shop of this page runs in your browser, so it needs JavaScript. <a href="https://github.com/Aman4563/shelf-fog/blob/main/docs/method.md">How it works</a> can be read without.</p></noscript>
-          <div class="know">
+          <div class="know" id="know">
             <p class="key" id="key" aria-hidden="true"></p>
             <p class="said" id="said" role="status">The shop is opening.</p>
             <p class="late">It takes longer than it should. <a href="">Load the page again</a>, or read <a href="https://github.com/Aman4563/shelf-fog/blob/main/docs/method.md">how it works</a>.</p>
-            <dl class="facts" id="facts"></dl>
           </div>
-          <form id="form">
-            <div class="amount">
-              <label for="units" id="ask"></label>
-              <button type="button" id="less" aria-label="One less">−</button>
-              <input id="units" type="number" inputmode="numeric" min="0" max="999">
-              <button type="button" id="more" aria-label="One more">+</button>
-            </div>
-            <div class="acts">
-              <button class="go" id="go"></button>
-              <button class="again" id="again" type="button"></button>
-            </div>
-            <div class="rest">
-              <button class="quiet" id="rush" type="button"></button>
-              <span class="anew"><button class="quiet" id="afresh" type="button" aria-describedby="same">Start again</button> <small id="same">the same half year</small></span>
-            </div>
-          </form>
+          <div class="till" id="till">
+            <dl class="facts" id="facts"></dl>
+            <p class="early" id="prices">A pack left over costs €0.20 a week, a missed sale €1.</p>
+            <form id="form">
+              <div class="amount">
+                <label for="units" id="ask"></label>
+                <button type="button" id="less" aria-label="One less">−</button>
+                <input id="units" type="number" inputmode="numeric" min="0" max="999">
+                <button type="button" id="more" aria-label="One more">+</button>
+              </div>
+              <div class="acts">
+                <button class="go" id="go"></button>
+                <button class="again" id="again" type="button"></button>
+              </div>
+              <div class="rest">
+                <button class="quiet" id="rush" type="button"></button>
+                <span class="anew"><button class="quiet" id="afresh" type="button" aria-describedby="same">Start again</button> <small id="same">the same half year</small></span>
+              </div>
+            </form>
+          </div>
           <div class="money">
             <dl class="facts" id="money"></dl>
             <p class="rules">A pack left over costs €0.20 a week. A missed sale costs €1, but nobody will tell you about it.</p>
@@ -139,14 +147,22 @@
             <p class="note">The planners knew last year’s season from all 599 shelves of the study, which you didn’t, and expected it again. <span id="season"></span></p>
           </div>
         </section>
+
+        <section class="after others" aria-labelledby="others">
+          <h2 id="others">Run another shelf</h2>
+          <p>Each of them shows what it sold in the 13 weeks before the game. The fast ones come first. On a slow one a week moves a pack or two, or none, so there is less to see.</p>
+          <ul class="shelves" id="shelves"></ul>
+          <p class="ways"><button class="again" id="replay" type="button">Run this shelf again</button> <span class="note">It is the same half year, so you can know what people will want.</span></p>
+        </section>
       </div>
 
       <section class="study" aria-labelledby="proof">
         <h2 id="proof">One shelf is a story, not a proof.</h2>
         <p>The study behind this page runs hundreds of shelves like this one, for a year of real sales. Published&nbsp;so&nbsp;far:</p>
-        <!-- findings -->
+        <div class="findings">
+          <!-- findings -->
+        </div>
         <p>Still to come: the final test, on a later year of sales. No planner of this project has played it yet, but part of that year was seen in an early private trial.</p>
-        <nav class="ways"><a class="solid" id="replay" href="./">Run this shelf again</a> <span class="note">It is the same half year, so you can know what people will want.</span></nav>
         <p class="note">The idea is also played in classrooms: <a href="https://pubsonline.informs.org/doi/10.1287/ited.2024.0085">Where did the demand go?</a> by Gijsbrechts and Van Staden (2025).</p>
       </section>
 

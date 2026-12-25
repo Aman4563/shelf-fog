@@ -1,13 +1,17 @@
 /** What the page and its worker say to each other. */
 import type { View } from "../engine/game";
 
-/** One product's row of the visitor's shop log. Weeks count from the first played one. */
-export interface ShelfLog {
+/** What everybody knows of a shelf on the first morning. */
+export interface Shelf {
   product: string;
-  /** How many weeks the game has. */
-  weeks: number;
   /** Sold in the 13 weeks before the game. */
   before: number[];
+}
+
+/** One product's row of the visitor's shop log. Weeks count from the first played one. */
+export interface ShelfLog extends Shelf {
+  /** How many weeks the game has. */
+  weeks: number;
   sold: number[];
   endedEmpty: boolean[];
   nothingToSell: boolean[];
@@ -44,6 +48,8 @@ export interface Ending {
   /** What the planners' bills on this shelf would be if they expected no season. */
   withoutSeason: Record<View, Bill>;
   opened: Opened;
+  /** All that can be run, the fast ones first. */
+  shelves: Shelf[];
 }
 
 /** The page always sends all orders so far. So a new worker can go on where another one stopped. */
