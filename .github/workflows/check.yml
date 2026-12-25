@@ -27,7 +27,7 @@ jobs:
       max-parallel: 6
       matrix:
         what:
-          - stores 400000
+          - stores 400000 average/all-sales/share trees/none/share
     env:
       GH_TOKEN: ${{ github.token }}
       OPENBLAS_NUM_THREADS: "1"
