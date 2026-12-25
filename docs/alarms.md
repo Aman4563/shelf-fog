@@ -1,0 +1,232 @@
+# Alarms, refits and the numbers to watch
+
+**The alarm hardly went off, so this says nothing about refitting on alarms.** From the lowest of three
+starting levels, alarms had the trees learn anew only once in time to change a cost. The rule asks for
+two such refits from every start. Nothing ships as a trigger, and `shelffog run` goes on learning every
+13 weeks. That is not because these dates were shown to be enough.
+
+**No number is shown to be worth watching.** None of the four that were tried was shown to follow the
+true extra cost of even one planner from every start.
+
+[The rule](method.md#learning-anew-by-the-calendar-or-by-alarms) was pushed on 25 December 2026 at 11:19
+UTC. The one run on the comparing year began at 11:33 UTC, from the same commit, `2f3e8a1`. Where nothing
+else is said, the numbers here are from [the judge's printout](results/alarms/judge.txt), or counted and
+rounded from it.
+
+All of this is about 599 rows of one dataset and one year, 18 April 2022 to 10 April 2023, with a lost
+sale at €1. **That year had been played three times before, for other questions.** An interval by product
+or by store is the middle 95% when whole products, or whole stores, are drawn again. No interval shows
+how another year would differ.
+
+## The judged pair: by alarms, or every 13 weeks
+
+This is what the trees with `floor` under `share` cost when they learn anew by alarms, against the same
+trees on the usual dates:
+
+| Start | By product | By store | Measured | By alarms | Every 13 weeks |
+|---|---|---|---|---|---|
+| 1 | −3.3% to −0.8% | −4.0% to −1.0% | −2.1% | €45,476.6, 1 refit | €46,469.0, 4 refits |
+| 1.5 | −2.2% to +0.2% | −2.8% to −0.1% | −1.1% | €45,598.8, 2 refits | €46,091.2, 4 refits |
+| 2 | −1.3% to −0.5% | −1.4% to −0.5% | −0.9% | €47,730.2, 2 refits | €48,175.8, 4 refits |
+
+- **The trigger learned anew too rarely.** It did so on 31 October 2022 from start 1, on 14 November and
+  13 March from 1.5, and on 11 July and 6 March from 2. It waits for as many new alarms as 13 quiet weeks
+  bring. That was 6 to 8 here, because 519 of the 599 rows could be watched on average. By their levels,
+  about 26 alarms a year would go off. There were 13 to 15. (The dates and these alarms are counted from
+  the result files.)
+- **It would not have shipped anyway.** It was measured to cost 0.9% to 2.1% less, and the rule asks for
+  3% from every start.
+- **Its lower cost doesn't speak for alarms.** Other dates for the same calendar do as much, as
+  [shown below](#the-dates-alone-move-the-cost).
+
+## Refits every 4 weeks
+
+They stand beside the trigger, and no rule judges them.
+
+| Against | Start | By product | By store | Measured | Every 4 weeks | The other |
+|---|---|---|---|---|---|---|
+| Every 13 weeks | 1 | −10.2% to −3.9% | −11.1% to −5.5% | −7.3% | €43,090.8, 13 refits | €46,469.0, 4 refits |
+| | 1.5 | −3.0% to −0.5% | −3.3% to −1.0% | −1.8% | €45,266.4, 13 refits | €46,091.2, 4 refits |
+| | 2 | −2.9% to −1.2% | −2.8% to −1.8% | −2.2% | €47,132.0, 13 refits | €48,175.8, 4 refits |
+| By alarms | 1 | −7.5% to −2.8% | −7.8% to −4.4% | −5.2% | €43,090.8, 13 refits | €45,476.6, 1 refit |
+| | 1.5 | −1.8% to +0.1% | −1.2% to +0.1% | −0.7% | €45,266.4, 13 refits | €45,598.8, 2 refits |
+| | 2 | −1.8% to −0.5% | −1.9% to −0.6% | −1.3% | €47,132.0, 13 refits | €47,730.2, 2 refits |
+
+They were measured to cost less than both from every start, and all intervals against the usual dates lie
+below zero. That is worth a rule of its own, written before a year that nobody has looked at. It is not a
+result yet, also because of what comes next.
+
+## The dates alone move the cost
+
+The usual calendar could have begun 1 to 12 weeks later. Each of these 13 calendars learns anew 4 times
+in the year:
+
+| Start | The usual dates | Begun 1 to 12 weeks later | Of the 13, cost more than the trigger | Cost more than every 4 weeks |
+|---|---|---|---|---|
+| 1 | €46,469.0 | −4.4% to +1.0%, €44,407.2 to €46,951.6 | 7 | 13 |
+| 1.5 | €46,091.2 | −3.7% to +0.6%, €44,363.0 to €46,349.0 | 7 | 8 |
+| 2 | €48,175.8 | −2.4% to +0.1%, €47,034.6 to €48,239.4 | 6 | 12 |
+
+The usual dates were among the dearer ones: only 2, 4 and 1 of the 13 cost more. So a gain of two points
+against them can come from their choice alone, and the intervals by product and by store don't hold this
+kind of luck. (The last column and the ranks were counted from the result files after the verdict.)
+
+**A refit at every alarm** is no test of alarms either. It came to 11 to 14 refits, about as many as
+every 4 weeks:
+
+| Start | By product | By store | Measured | At every alarm | Every 13 weeks |
+|---|---|---|---|---|---|
+| 1 | −5.4% to −1.5% | −4.9% to −2.6% | −3.5% | €44,836.0, 14 refits | €46,469.0, 4 refits |
+| 1.5 | −3.3% to −1.0% | −3.4% to −1.7% | −2.2% | €45,068.0, 13 refits | €46,091.2, 4 refits |
+| 2 | −1.2% to −0.4% | −1.2% to +0.0% | −0.8% | €47,777.6, 11 refits | €48,175.8, 4 refits |
+
+## Which number follows the true extra cost?
+
+The extra cost is what a planner costs more than the same one shown all sales. No shop can know it. These
+are rank correlations with it over 50 spans of three weeks: the 95% interval by week, and the measured
+value in brackets. **Bold** means that the intervals by product and by store lie above zero too.
+
+| Planner | Start | `sales` | `in-stock` | `empty` | `censored` | Plain score, not judged |
+|---|---|---|---|---|---|---|
+| `trees/none` | 1 | −0.40 to +0.25 (−0.08) | −0.40 to +0.65 (+0.17) | −0.92 to +0.53 (−0.47) | −0.73 to +0.40 (−0.24) | −0.61 to +0.96 (+0.54) |
+| `trees/none` | 1.5 | −0.22 to +0.99 (+0.83) | −0.42 to +0.82 (+0.34) | −0.92 to +0.06 (−0.65) | −0.23 to +0.60 (+0.23) | −0.14 to +1.00 (+0.92) |
+| `trees/none` | 2 | −0.02 to +0.97 (+0.76) | −0.94 to +0.27 (−0.63) | −0.94 to +0.07 (−0.67) | −0.10 to +0.57 (+0.27) | −0.07 to +0.99 (+0.86) |
+| `trees/floor` | 1 | −0.27 to +0.96 (+0.69) | −0.88 to +0.39 (−0.45) | −0.92 to +0.09 (−0.63) | −0.19 to +0.36 (+0.09) | **+0.08 to +1.00 (+0.91)** |
+| `trees/floor` | 1.5 | −0.21 to +0.87 (+0.50) | −0.89 to +0.36 (−0.49) | −0.82 to +0.37 (−0.37) | −0.14 to +0.55 (+0.24) | −0.45 to +0.98 (+0.69) |
+| `trees/floor` | 2 | −0.56 to +0.65 (+0.08) | −0.84 to +0.32 (−0.41) | −0.91 to +0.08 (−0.62) | −0.24 to +0.70 (+0.30) | −0.19 to +0.92 (+0.60) |
+| `average/none` | 1 | −0.70 to +0.40 (−0.22) | **+0.17 to +0.88 (+0.65)** | **+0.02 to +0.89 (+0.62)** | **+0.06 to +0.83 (+0.56)** | −0.85 to +0.14 (−0.51) |
+| `average/none` | 1.5 | −0.25 to +0.74 (+0.33) | −0.14 to +0.72 (+0.37) | −0.30 to +0.71 (+0.28) | **+0.18 to +0.86 (+0.63)** | −0.57 to +0.49 (−0.06) |
+| `average/none` | 2 | −0.23 to +0.81 (+0.41) | −0.53 to +0.57 (+0.03) | −0.57 to +0.67 (+0.08) | −0.16 to +0.75 (+0.38) | −0.55 to +0.77 (+0.20) |
+| `average/floor` | 1 | −0.26 to +0.72 (+0.31) | −0.41 to +0.62 (+0.14) | −0.43 to +0.65 (+0.16) | **+0.13 to +0.82 (+0.56)** | −0.44 to +0.63 (+0.14) |
+| `average/floor` | 1.5 | −0.13 to +0.79 (+0.43) | −0.53 to +0.55 (+0.01) | −0.58 to +0.58 (+0.01) | −0.00 to +0.78 (+0.48) | −0.36 to +0.74 (+0.27) |
+| `average/floor` | 2 | −0.42 to +0.68 (+0.19) | −0.62 to +0.59 (−0.02) | −0.73 to +0.52 (−0.17) | −0.13 to +0.71 (+0.36) | −0.36 to +0.79 (+0.34) |
+
+By the rule, a number follows a planner's extra cost only if it does so from every start. **None of the
+four does that for any planner.**
+
+- `sales`, the error that most shops report, follows from no start of any planner.
+- `censored` follows in 3 of the 6 runs of the moving average, `in-stock` and `empty` in 1 each. In the 6
+  runs of the trees, no number does.
+- **For the trees, `empty` pointed the wrong way.** Their extra cost was measured higher when fewer
+  shelves emptied, in all 6 runs. By product and by store, the intervals of these links lie below zero.
+  By week, they reach above it. It fits how these trees lose money: in all 6 runs, holding more goods
+  made up at least 74% of their extra cost, counted from the result files. An empty shelf can't show
+  that.
+- "Not shown" doesn't mean that there is no link. The 50 spans are worth between 5 and 50 separate weeks,
+  and for half of the 48 links of the four numbers it is 12 or fewer.
+
+### The plain score is a trap
+
+It reads a sold-out week as "at least this many" and looks better when it is lower. In all 12 runs, it
+was measured lower when more shelves were empty, with correlations of −0.59 to −0.88. The interval by
+week lies below zero in 4 of them.
+
+For these trees it would have looked like a good number: +0.54 to +0.92 with their extra cost. But full
+shelves raise that score, and full shelves are what these trees lose money on. The moving average with
+`none` from start 1 lost sales instead, and there the plain score was measured at −0.51: it looked better
+in the weeks that cost more.
+
+## How often the alarms went off
+
+These are alarms per 100 watched rows and year. The levels allowed 5 on the tuning year.
+
+| Watched | Trees, 1 | 1.5 | 2 | Moving average, 1 | 1.5 | 2 |
+|---|---|---|---|---|---|---|
+| `sales` | 1.9 | 2.3 | 2.5 | 5.0 | 5.6 | 4.2 |
+| `in-stock` | 2.5 | 3.1 | 3.5 | 6.0 | 6.0 | 5.4 |
+| `empty` | 0.8 | 1.0 | 1.5 | 1.7 | 1.3 | 0.4 |
+| `censored` | 2.5 | 2.9 | 2.3 | 3.5 | 3.1 | 3.3 |
+| All four together | 2.9 | 2.9 | 2.9 | 5.0 | 5.4 | 4.4 |
+
+All planners here use `floor`, on the usual dates. Fewer of the trees' alarms went off than the levels
+allow. On 12 made-up shops with levels of their own, it had been 2.9 to 9.1.
+
+## SIMULATED changes
+
+In this section, a computer changed the real sales from a drawn week on. **Thinned** means that each unit
+stays with a chance of 70%, and **raised** that each brings another one with a chance of 30%. This
+happens in all rows at once. There are 150 draws of each kind, and they decide nothing.
+
+### SIMULATED: what the weeks after a change cost
+
+All are compared with refits every 13 weeks. Those come to 3.4 refits after the change, and the next one
+comes after 7.2 weeks, on average.
+
+| Change | Way | Start | By draw | By product | By store | Measured | Refits | Weeks to the next |
+|---|---|---|---|---|---|---|---|---|
+| Thinned | By alarms | 1 | −0.7% to −0.2% | −0.9% to +0.0% | −1.2% to +0.1% | −0.4% | 1.3 | 15.6 |
+| | | 1.5 | −0.6% to +0.1% | −0.9% to +0.5% | −0.9% to +0.1% | −0.3% | 1.9 | 10.3 |
+| | | 2 | +0.4% to +0.8% | +0.0% to +0.9% | +0.3% to +1.2% | +0.6% | 1.5 | 14.3 |
+| | Every 4 weeks | 1 | +0.4% to +1.0% | −0.2% to +1.7% | +0.2% to +1.0% | +0.7% | 9.9 | 2.7 |
+| | | 1.5 | +0.6% to +1.6% | −0.1% to +2.5% | +0.7% to +1.3% | +1.1% | 9.9 | 2.7 |
+| | | 2 | −0.2% to +0.2% | −0.6% to +0.5% | −0.8% to +0.5% | −0.0% | 9.9 | 2.7 |
+| | At every alarm | 1 | −0.4% to +0.2% | −0.8% to +0.5% | −0.5% to +0.4% | −0.1% | 8.0 | 5.9 |
+| | | 1.5 | +0.7% to +1.5% | +0.2% to +1.9% | +0.8% to +1.4% | +1.1% | 9.1 | 4.4 |
+| | | 2 | −0.2% to +0.3% | −0.4% to +0.5% | −0.3% to +0.2% | +0.0% | 9.1 | 4.0 |
+| Raised | By alarms | 1 | −0.5% to +0.1% | −1.0% to +0.7% | −1.5% to +0.5% | −0.2% | 2.9 | 12.6 |
+| | | 1.5 | −1.7% to −1.1% | −2.5% to −0.0% | −3.6% to −0.4% | −1.4% | 2.3 | 10.6 |
+| | | 2 | −1.5% to −1.3% | −2.3% to −0.3% | −2.9% to −0.6% | −1.4% | 1.4 | 17.4 |
+| | Every 4 weeks | 1 | −5.9% to −5.0% | −7.7% to −2.7% | −8.0% to −4.5% | −5.5% | 9.9 | 2.7 |
+| | | 1.5 | −4.1% to −3.4% | −5.6% to −1.6% | −6.1% to −2.8% | −3.7% | 9.9 | 2.7 |
+| | | 2 | −0.4% to −0.3% | −0.7% to +0.1% | −0.9% to +0.4% | −0.3% | 9.9 | 2.7 |
+| | At every alarm | 1 | −4.1% to −3.0% | −5.2% to −1.5% | −5.3% to −2.7% | −3.5% | 13.3 | 4.1 |
+| | | 1.5 | −3.4% to −2.7% | −4.3% to −1.4% | −4.4% to −2.4% | −3.0% | 11.9 | 4.6 |
+| | | 2 | −0.8% to −0.6% | −1.4% to −0.1% | −1.3% to +0.3% | −0.7% | 9.5 | 4.1 |
+
+- **After a change, the trigger learned anew later than the calendar**: after 10.3 to 17.4 weeks on
+  average, not 7.2.
+- From the starts 1 and 1.5, refits every 4 weeks were measured 5.5% and 3.7% cheaper after a rise, and
+  0.7% and 1.1% dearer after a fall. From start 2 there was little between them.
+- By draw, the widest interval is 1.1 points wide. So 150 draws were enough for about half a point to
+  either side.
+
+### SIMULATED: which rows raise an alarm
+
+These are watched rows with an alarm within 13 weeks of the change, beyond those that would have had one
+without it. All four numbers are watched together.
+
+| Change | Forecasts | Start | By draw | By product | By store | Measured | Their share of the units sold | The same without the change |
+|---|---|---|---|---|---|---|---|---|
+| Thinned | Trees | 1 | +0.0% to +0.1% | −0.3% to +0.3% | −0.1% to +0.3% | +0.0% | 0.6% | 5.8% |
+| | | 1.5 | +0.3% to +0.4% | +0.1% to +0.5% | +0.2% to +0.6% | +0.3% | 0.4% | 0.6% |
+| | | 2 | +0.3% to +0.3% | +0.1% to +0.5% | +0.2% to +0.6% | +0.3% | 0.4% | 0.3% |
+| | Moving average | 1 | +0.3% to +0.4% | +0.1% to +0.8% | +0.2% to +0.7% | +0.4% | 3.9% | 1.2% |
+| | | 1.5 | +0.3% to +0.4% | +0.2% to +0.7% | +0.3% to +0.7% | +0.4% | 4.4% | 2.4% |
+| | | 2 | +0.8% to +0.9% | +0.4% to +1.3% | +0.6% to +1.3% | +0.8% | 10.3% | 3.8% |
+| Raised | Trees | 1 | +0.3% to +0.4% | +0.0% to +0.9% | +0.0% to +0.8% | +0.3% | 15.6% | 5.8% |
+| | | 1.5 | +0.3% to +0.3% | +0.0% to +0.7% | +0.0% to +0.4% | +0.3% | 9.8% | 0.6% |
+| | | 2 | +0.0% to +0.1% | −0.0% to +0.1% | +0.0% to +0.1% | +0.0% | 1.0% | 0.3% |
+| | Moving average | 1 | −0.0% to +0.0% | −0.1% to +0.1% | −0.2% to +0.1% | +0.0% | 3.4% | 1.2% |
+| | | 1.5 | −0.2% to −0.2% | −0.5% to +0.0% | −0.6% to −0.0% | −0.2% | 1.2% | 2.4% |
+| | | 2 | −0.3% to −0.3% | −0.8% to +0.0% | −0.9% to +0.0% | −0.3% | 1.0% | 3.8% |
+
+- **A change of 30% in the whole shop is hardly noticed.** It adds alarms in fewer than 1 of 100 rows,
+  also when a number is watched alone. In some cases fewer rows raise one than without it.
+- **What the alarm suspects says little.** After a fall, "demand fell" was right in 62% of the trees'
+  alarms and 75% of the moving average's. In the same weeks without the change, 59% and 71% of the alarms
+  said so too. After a rise, "demand rose" was right in 9% and 8%, against 2% and 8% without it. (The
+  figures without the change were counted from the result files after the verdict.)
+
+## What this doesn't show
+
+- **That alarms are useless.** These looked at each row by itself, with levels that let few go off, and
+  the trigger waited for six to eight of them. Other alarms may do better.
+- **That fixed dates are enough,** or that refits every 4 weeks are better. The one couldn't be judged,
+  and the other wasn't.
+- **What an alarm can't see.** All four numbers come from the shop's own log and forecasts. So they can't
+  know what people wanted at an empty shelf. A forecast that has learned from low sales agrees with them,
+  and nothing goes off. Most single rows sell so little that chance hides a change. And no alarm here
+  looks at the whole shop at once.
+- **What the real shelves hid.** Recorded sales stand in for demand.
+
+## Where the numbers come from
+
+- The run took one free machine 97 minutes. [Its record](results/alarms/comparing-year.json) names the
+  commit, the machine, the libraries and the hash of all 363 result files. They take up 44 MB and aren't
+  in this repository. To make them again, push commit `2f3e8a1` to a branch `runs/refits-<name>`.
+- What refits every 13 weeks cost was known from an earlier run. This one gave the same to the last digit
+  from all three starts.
+- [The alarm levels](results/alarms/alarms.json) are from the tuning year alone. That step ran before the
+  rule was written. It was repeated with the final code, at commit `2f3e8a1`, and gave the same files.
+- All numbers are worked out from the VN2 sales, published by SupChains under CC BY 4.0
+  ([terms](DATA_TERMS.md)).
