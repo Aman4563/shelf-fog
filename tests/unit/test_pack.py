@@ -7,7 +7,18 @@ from typing import Any
 import pytest
 
 from eval import pack
-from eval.pack import OPEN, SCORED, Refused, check, grid_files, put, rounds_files, tune_files
+from eval.pack import (
+    OPEN,
+    SCORED,
+    Refused,
+    alarms_files,
+    check,
+    grid_files,
+    put,
+    refits_files,
+    rounds_files,
+    tune_files,
+)
 
 CELL = {
     "stamp": "made-up",
@@ -41,9 +52,11 @@ def test_the_open_dates_are_written_out_here_too() -> None:
     """Not taken from periods.py: a slip there must not open this lock as well."""
     from eval.periods import TUNE, VALIDATE
 
-    assert set(SCORED) == {"rounds", "tune", "grid"}
-    for step, span in (("rounds", TUNE), ("tune", TUNE), ("grid", VALIDATE)):
-        assert SCORED[step] == (span.name, str(span.score_from), str(span.end))
+    early, late = {"rounds", "tune", "alarms"}, {"grid", "refits"}
+    assert set(SCORED) == early | late
+    for step, scored in SCORED.items():
+        span = TUNE if step in early else VALIDATE
+        assert scored == (span.name, str(span.score_from), str(span.end))
     assert max(end for _, _, end in SCORED.values()) == "2023-04-10"
 
 
@@ -153,6 +166,59 @@ def test_a_tuning_run_publishes_what_was_chosen_and_the_totals_behind_it(tmp_pat
 def test_a_tuning_run_publishes_nothing_about_a_later_year(tmp_path: Path) -> None:
     with pytest.raises(Refused, match=r"^a\.json"):
         chosen(tmp_path, CELL)
+
+
+LEVELS = {name: RUN[name] for name in ("study", "sales", "span", "scored_from", "scored_to")}
+
+
+def test_the_step_for_the_alarms_publishes_their_levels_and_how_they_were_found(
+    tmp_path: Path,
+) -> None:
+    settings = save(tmp_path / "settings.json", {"alarms": {"trees": 1}})
+    folder = tmp_path / "alarms"
+    save(folder / "alarms.json", LEVELS | {"found": 2})
+    files = alarms_files(folder, settings)
+    assert set(files) == {"alarms.json", "settings.json"}
+    assert json.loads(files["settings.json"]) == {"alarms": {"trees": 1}}
+    assert json.loads(files["alarms.json"])["found"] == 2
+    # Levels from the comparing year would know its answer.
+    save(folder / "alarms.json", LEVELS | {"span": "validate", "scored_to": "2023-04-10"})
+    with pytest.raises(Refused, match=r"^alarms\.json"):
+        alarms_files(folder, settings)
+    with pytest.raises(Refused, match="nothing"):
+        alarms_files(tmp_path / "empty", settings)
+
+
+SIMULATED = {name: CELL[name] for name in CELL if name not in ("planner", "cost")} | {
+    "what": "SIMULATED: made-up",
+    "change": {"kind": "thinned", "draw": 1, "week": 60, "sales": "other"},
+}
+
+
+def test_the_step_for_the_refits_publishes_both_kinds_of_results(tmp_path: Path) -> None:
+    save(tmp_path / "trees.json", CELL | {"what": "planner"})
+    save(tmp_path / "SIMULATED.thinned.draw-001.json", SIMULATED)
+    assert set(refits_files(tmp_path)) == {"trees.json", "SIMULATED.thinned.draw-001.json"}
+
+
+@pytest.mark.parametrize(
+    ("name", "result", "why"),
+    [
+        # A simulated result must say so, in its name and inside, or it could pass for a real one.
+        ("trees.json", SIMULATED, "SIMULATED"),
+        ("SIMULATED.one.json", CELL | {"what": "planner"}, "SIMULATED"),
+        ("SIMULATED.one.json", SIMULATED | {"sales": "changed"}, "open sales"),
+        ("SIMULATED.one.json", SIMULATED | {"scored_to": "2023-04-17"}, "2023-04-17"),
+        ("SIMULATED.one.json", SIMULATED | {"commit": "def"}, "commit"),
+        ("trees.json", RUN | {"what": "planner"}, "tune"),
+    ],
+)
+def test_a_refit_result_that_may_not_get_out(
+    tmp_path: Path, name: str, result: dict[str, Any], why: str
+) -> None:
+    save(tmp_path / name, result)
+    with pytest.raises(Refused, match=why):
+        refits_files(tmp_path)
 
 
 def test_a_folder_that_was_touched_after_the_run_is_noticed(tmp_path: Path) -> None:

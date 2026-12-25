@@ -19,6 +19,7 @@ from eval.grid import run_all
 from eval.measure import Run
 from eval.pack import OPEN, Refused, grid_files, put
 from eval.periods import ClosedError, Span
+from eval.refits import real_runs, share_of
 from eval.studies import StudyError, load_study
 from eval.tune import sweep
 from shelffog.data import DataError, load_lt
@@ -96,12 +97,14 @@ COMMANDS = [
 ]
 
 
-def test_it_starts_from_three_kinds_of_branches_only() -> None:
+KINDS = ("rounds", "tune", "grid", "alarms", "refits")
+
+
+def test_it_starts_from_five_kinds_of_branches_only() -> None:
     # YAML reads the word "on" as true.
-    kinds = ["runs/rounds-*", "runs/tune-*", "runs/grid-*"]
-    assert WORKFLOW[True] == {"push": {"branches": kinds}}
+    assert WORKFLOW[True] == {"push": {"branches": [f"runs/{kind}-*" for kind in KINDS]}}
     # Each kind has its own step, and packs what belongs to it.
-    for kind in ("rounds", "tune", "grid"):
+    for kind in KINDS:
         (step,) = [one for one in JOB["steps"] if one.get("if") == STARTS.format(kind)]
         assert (
             step["run"].splitlines()[-1] == f'uv run python eval/pack.py {kind} "$RUNNER_TEMP/out"'
@@ -124,7 +127,9 @@ def test_it_runs_these_commands_and_no_others() -> None:
         r"uv run python eval/tune\.py (time|rounds|spread|levels)",
         r"uv run python eval/grid\.py",
         r"echo \$PARTS \| xargs -n 1 -P 3 uv run python eval/(tune\.py levels|grid\.py) --only",
-        r'uv run python eval/pack\.py (rounds|tune|grid) "\$RUNNER_TEMP/out"',
+        r"uv run python eval/(alarms|refits)\.py",
+        r"echo 1/3 2/3 3/3 \| xargs -n 1 -P 3 uv run python eval/refits\.py --part",
+        r'uv run python eval/pack\.py (rounds|tune|grid|alarms|refits) "\$RUNNER_TEMP/out"',
     ]
     strange = [line for line in COMMANDS if not any(re.fullmatch(one, line) for one in known)]
     assert strange == []
@@ -156,6 +161,16 @@ def test_its_actions_are_pinned_and_keep_no_login() -> None:
     assert all(re.fullmatch(r"[\w./-]+@[0-9a-f]{40}", step["uses"]) for step in used)
     (checkout,) = [step for step in used if step["uses"].startswith("actions/checkout@")]
     assert checkout["with"] == {"persist-credentials": False}
+
+
+def test_the_three_parts_of_the_refits_cover_every_run_once() -> None:
+    jobs = list(range(len(real_runs())))
+    (line,) = [line for line in COMMANDS if line.startswith("echo 1/3")]
+    parts = line.partition(" | ")[0].split()[1:]
+    found = [job for part in parts for job in share_of(jobs, part)]
+    assert sorted(found) == jobs
+    # Then one process goes through all of them, and does what is missing.
+    assert COMMANDS[COMMANDS.index(line) + 1] == "uv run python eval/refits.py"
 
 
 def test_its_parts_cover_every_run_once() -> None:
