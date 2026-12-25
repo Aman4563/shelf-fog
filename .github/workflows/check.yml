@@ -1,7 +1,8 @@
 name: Check
 
-# A second look at the rule of the final test and its judge, on the older, known year. Runs on throwaway
-# branches only. The logs show counts and rates, and no cost.
+# How often is something claimed where nothing differs, and how often is a true difference seen, with
+# another bar? On years made from the older, known one. Runs on throwaway branches only. The logs show
+# rates and no cost.
 on:
   push:
     branches: ["runs/check-*"]
@@ -18,19 +19,28 @@ env:
   PYTHONDONTWRITEBYTECODE: "1"
 
 jobs:
-  more:
+  bar:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 40
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        what:
+          - false vn2 products
+          - false vn2 stores
+          - false vn2 both rows
+          - false vn2-zeros products stores
+          - power
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
           version: "0.13.9"
       - run: uv sync --locked
       - run: gh run download 51848398556 -D "$RUNNER_TEMP/second"
-      - run: .venv/bin/python check/power.py "$RUNNER_TEMP/second/results"
+      - run: .venv/bin/python check/bar.py "$RUNNER_TEMP/second/results" ${{ matrix.what }}
