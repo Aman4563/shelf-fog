@@ -8,6 +8,7 @@ import {
   DESK,
   ended,
   expect,
+  fogs,
   openStill,
   order,
   packs,
@@ -201,6 +202,16 @@ test("a click ends the movement before it, and none is lost or counts twice", as
   await expect(now(still)).toHaveText("week 12");
   const drawn = await packs(still, 11);
   expect(drawn.map((week) => week["#f6faf4"] ?? 0)).toEqual(weeks.slice(0, 11).map(({ sold }) => sold));
+});
+
+test("a click gets one picture, however much it changes", async ({ still }) => {
+  await still.locator("#rush").click();
+  await expect(now(still)).toHaveText("week 2"); // the shop has answered, and the first week begins to pass
+  await still.clock.runFor(600);
+  const before = await fogs(still);
+  await still.evaluate(() => document.getElementById("less")!.click());
+  await expect(go(still)).toHaveText("Lift the fog");
+  expect((await fogs(still)) - before).toBe(1);
 });
 
 test("a tap on a week ends the movement and says that week's numbers", async ({ still }) => {

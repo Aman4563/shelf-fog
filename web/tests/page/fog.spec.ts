@@ -121,6 +121,9 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
     await both((page) => page.clock.runFor(1000));
     await both((page) => expect(page.locator("#go")).toHaveText("Lift the fog"));
     await same("when the half year is over");
+    // A phone scrolls gently, in its own time and not in the test's. Each such step counts as a touch, so the
+    // fog can't come to rest before the page stands still.
+    await both(standing);
     await both((page) => page.clock.fastForward(70_000));
     await both((page) => page.clock.runFor(100));
     await same("a minute later, at rest");

@@ -14,7 +14,7 @@ export interface Film {
 }
 
 export interface Motion {
-  /** Draws what has changed: now, or as soon as the shelf can be seen. */
+  /** Something has changed. It is drawn at the end of this task, or as soon as the shelf can be seen. */
   redraw(): void;
   /** Shows films one after another and then calls `end`. Without movement that is at once. */
   show(films: Film[], end: () => void): void;
@@ -40,7 +40,7 @@ export function createMotion(
 ): Motion {
   const still = matchMedia("(prefers-reduced-motion: reduce)");
   let inSight = true;
-  /** Something has changed that couldn't be drawn. */
+  /** Something has changed since the last picture. */
   let changed = false;
   /** How far the wind has blown the fog, in pixels, and how fast it blows. */
   let wind = 0;
@@ -55,10 +55,31 @@ export function createMotion(
 
   const seen = () => inSight && !document.hidden;
 
+  /** One click can change many things, and all of them together get one picture. */
   function redraw(): void {
-    changed = !seen();
-    if (!changed) paint(wind);
+    if (!changed) queueMicrotask(draw);
+    changed = true;
     wake();
+  }
+  function draw(): void {
+    if (changed && seen()) picture(performance.now());
+  }
+
+  /**
+   * Lets time pass until now, for the wind and the films, and draws all that is new. So a picture that a
+   * click asked for is also the next one of the weather, and the frame after it has nothing left to do.
+   */
+  function picture(now: number): void {
+    if (last !== null) {
+      const passed = Math.max(now - last, 0);
+      last = now;
+      const aim = (now - touched < REST ? breeze() : 0) + (films[0]?.gust ?? 0);
+      speed += (aim - speed) * (1 - Math.exp(-passed / INERTIA));
+      wind += (speed * passed) / 1000;
+      roll(passed);
+    }
+    changed = false;
+    paint(wind);
   }
 
   /** Asks for the next picture, if there will be anything new on it. */
@@ -71,17 +92,10 @@ export function createMotion(
 
   function step(now: number): void {
     frame = 0;
-    const passed = last === null ? 0 : Math.max(now - last, 0);
     const pace = films.length > 0 ? PACE.film : PACE.weather;
+    last ??= now;
     // A screen isn't exact to the millisecond.
-    if (last === null || passed > pace - 5) {
-      last = now;
-      const aim = (now - touched < REST ? breeze() : 0) + (films[0]?.gust ?? 0);
-      speed += (aim - speed) * (1 - Math.exp(-passed / INERTIA));
-      wind += (speed * passed) / 1000;
-      roll(passed);
-      redraw();
-    }
+    if (now - last > pace - 5) picture(now);
     wake();
   }
 
@@ -105,8 +119,8 @@ export function createMotion(
     cancelAnimationFrame(frame);
     frame = 0;
     last = null;
-    if (changed) redraw();
-    else wake();
+    draw(); // what has changed meanwhile
+    wake();
   }
   new IntersectionObserver((entries) => {
     inSight = entries.at(-1)!.isIntersecting;

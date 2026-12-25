@@ -4,14 +4,14 @@ import { $, el } from "./dom";
 import type { ShelfLog } from "./messages";
 
 const DAY = 86_400_000;
+/** Made once, because making them takes longer than all the dates of a table. */
+const [SHORT, LONG] = [
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }),
+  new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }),
+];
 /** The Monday that a week begins with. Weeks before the game count down from -1. */
 export const monday = (first: string, week: number, year = false): string =>
-  new Date(Date.parse(first) + 7 * week * DAY).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-    ...(year && { month: "long", year: "numeric" }),
-  });
+  (year ? LONG : SHORT).format(Date.parse(first) + 7 * week * DAY);
 
 /** As many as a wide picture shows. */
 const WEEKS_BEFORE = 6;

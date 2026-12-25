@@ -89,9 +89,8 @@ function layer(columns: number, step: number, wide: number, high: number, from: 
   const part = new Float32Array(columns);
   const row = new Float32Array(SIDE + 1);
   return {
-    cell,
-    part,
-    row,
+    /** The noise in a column, at the height that `sink` got ready. */
+    at: (k: number): number => mix(row[cell[k]!]!, row[cell[k]! + 1]!, part[k]!),
     blow(wind: number): void {
       for (let k = 0; k < columns; k++) {
         const x = ((k + 0.5) * step - wind) / wide;
@@ -164,8 +163,8 @@ export function createFog(sky: Sky): Fog {
     }
   }
 
+  /** How thick the fog is in each column of the line that is worked out. */
   const cover = new Float32Array(columns);
-  const lift = new Float32Array(columns);
   const level = new Uint8Array(columns);
   const column = (x: number) => Math.min(Math.max(Math.round(x / step), 0), columns);
 
@@ -205,13 +204,51 @@ export function createFog(sky: Sky): Fog {
   /** Fog hangs over all weeks of a board. Its lower edge sways, and each strand ends somewhere else. */
   function hang({ low, sway }: { low: number; sway: number }, y: number, ragged: number): void {
     if (y > low + sway) return;
-    const [{ cell: i1, part: u1, row: r1 }, { cell: i2, part: u2, row: r2 }] = hems;
     for (let k = 0; k < columns; k++) {
-      const [a, b] = [i1[k]!, i2[k]!];
-      const wave = 0.65 * mix(r1[a]!, r1[a + 1]!, u1[k]!) + 0.35 * mix(r2[b]!, r2[b + 1]!, u2[k]!);
+      const wave = 0.65 * hems[0].at(k) + 0.35 * hems[1].at(k);
       const much = smooth((low + sway * (2 * wave - 1 + 0.5 * (ragged - 0.5)) - y) / (3 * gap));
       if (much > cover[k]!) cover[k] = much;
     }
+  }
+
+  // Each loop over the columns is a small function of its own. A browser soon has fast code for such a one,
+  // and it keeps that code when something new happens elsewhere, for example when the half year is over.
+
+  /** Billows give the fog its shape. Behind the words themselves it is thick, and around them it gets calmer. */
+  function billow(line: number): void {
+    const first = line * columns;
+    for (let k = 0; k < columns; k++) {
+      const there = cover[k]!;
+      const still = calm[first + k]!;
+      const free = there * (0.5 + 0.86 * (0.62 * billows[0].at(k) + 0.38 * billows[1].at(k)));
+      cover[k] = free + ((still === 1 ? FULL : FULL * there) - free) * still;
+    }
+  }
+
+  function thicken({ left, right, much }: Box & { much: number }): void {
+    for (let k = column(left); k < column(right); k++) cover[k] = mix(cover[k]!, FULL, much);
+  }
+
+  /** The fog lifts from the left to the right, and from one board to the next. */
+  function thin(lifted: number, board: number, ragged: number): void {
+    for (let k = 0; k < columns; k++) {
+      cover[k]! *= 1 - cleared(lifted, (board + ((k + 0.5) * step) / width) / airs.length, ragged);
+    }
+  }
+
+  function print(pixels: Uint32Array, line: number): void {
+    for (let k = 0; k < columns; k++) level[k] = Math.min(LEVELS - 1, (cover[k]! * (LEVELS - 1)) / FULL + 0.5);
+    const first = line * sky.rows * columns;
+    // A line is the same above and below its middle, so half of its rows are copies.
+    for (let row = 0; row < sky.rows; row++) {
+      const twin = first + (sky.rows - 1 - row) * columns;
+      const start = first + row * columns;
+      if (twin < start) pixels.copyWithin(start, twin, twin + columns);
+      else fill(pixels, start, row * LEVELS);
+    }
+  }
+  function fill(pixels: Uint32Array, start: number, inks: number): void {
+    for (let k = 0; k < columns; k++) pixels[start + k] = ink[inks + level[k]!]!;
   }
 
   return {
@@ -226,59 +263,21 @@ export function createFog(sky: Sky): Fog {
       hems[0].blow(0.8 * wind);
       hems[1].blow(0.5 * wind);
       for (const hem of hems) hem.sink(0);
-      const [{ cell: i1, part: u1, row: r1 }, { cell: i2, part: u2, row: r2 }] = billows;
 
-      for (let j = 0; j < lines; j++) {
-        const y = (j + 0.5) * gap;
+      for (let line = 0; line < lines; line++) {
+        const y = (line + 0.5) * gap;
         // A line that lies across a board belongs to the air above it.
         const board = Math.max(airs.findIndex((air) => y - gap / 2 < air.bottom), 0);
         const air = airs[board]!;
-        const ragged = NOISE[(j * 37) % NOISE.length]!;
+        const ragged = NOISE[(line * 37) % NOISE.length]!;
         lie(air, y, ragged, weather);
         if (air.bank) hang(air.bank, y, ragged);
         billows[0].sink(y);
         billows[1].sink(y - 0.12 * wind); // it rises a little, too
-        if (lifted > 0) {
-          for (let k = 0; k < columns; k++) {
-            lift[k] = 1 - cleared(lifted, (board + ((k + 0.5) * step) / width) / airs.length, ragged);
-          }
-        }
-
-        const o = j * columns;
-        for (let k = 0; k < columns; k++) {
-          const [a, b] = [i1[k]!, i2[k]!];
-          const billow =
-            0.62 * (r1[a]! + (r1[a + 1]! - r1[a]!) * u1[k]!) + 0.38 * (r2[b]! + (r2[b + 1]! - r2[b]!) * u2[k]!);
-          const [there, still] = [cover[k]!, calm[o + k]!];
-          const free = there * (0.5 + 0.86 * billow);
-          // Behind the words themselves there is fog in any case. Around them it only gets calmer.
-          cover[k] = free + ((still === 1 ? FULL : FULL * there) - free) * still;
-        }
-        for (const mark of marks) {
-          if (y < mark.top || y > mark.bottom) continue;
-          for (let k = column(mark.left); k < column(mark.right); k++) {
-            cover[k] = mix(cover[k]!, FULL, mark.much);
-          }
-        }
-        const scale = (LEVELS - 1) / FULL;
-        for (let k = 0; k < columns; k++) {
-          const thick = lifted > 0 ? cover[k]! * lift[k]! : cover[k]!;
-          level[k] = Math.min(LEVELS - 1, thick * scale + 0.5);
-        }
-
-        // A line is the same above and below its middle, so half of its rows are copies.
-        const { rows } = sky;
-        const first = o * rows;
-        for (let row = 0; row < rows; row++) {
-          const start = first + row * columns;
-          const twin = rows - 1 - row;
-          if (twin < row) {
-            pixels.copyWithin(start, first + twin * columns, first + (twin + 1) * columns);
-            continue;
-          }
-          const inkRow = row * LEVELS;
-          for (let k = 0; k < columns; k++) pixels[start + k] = ink[inkRow + level[k]!]!;
-        }
+        billow(line);
+        for (const mark of marks) if (y >= mark.top && y <= mark.bottom) thicken(mark);
+        if (lifted > 0) thin(lifted, board, ragged);
+        print(pixels, line);
       }
     },
   };

@@ -197,7 +197,7 @@ interface Drawn {
 }
 /** Keeps a list of the packs that are to be seen now, and counts all that is drawn on any layer. */
 export function watch(): void {
-  const watched = { packs: [] as Drawn[], strokes: 0 };
+  const watched = { packs: [] as Drawn[], strokes: 0, fogs: 0 };
   let open: { x: number; y: number }[] = [];
   const pen = CanvasRenderingContext2D.prototype;
   const { beginPath, clearRect, fill, fillRect, putImageData, roundRect, stroke } = pen;
@@ -242,14 +242,18 @@ export function watch(): void {
   };
   pen.putImageData = function (...all: unknown[]) {
     watched.strokes++;
+    watched.fogs++;
     (putImageData as (...all: unknown[]) => void).apply(this, all);
   };
   Object.assign(window, { watched });
 }
-type Watched = { watched: { packs: Drawn[]; strokes: number } };
+type Watched = { watched: { packs: Drawn[]; strokes: number; fogs: number } };
 
 export const strokes = (page: Page): Promise<number> =>
   page.evaluate(() => (window as unknown as Watched).watched.strokes);
+/** How many pictures of the fog were drawn so far. */
+export const fogs = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as unknown as Watched).watched.fogs);
 
 /** For each of the first `weeks` weeks of a wide page: how many packs are to be seen in each paint. */
 export async function packs(page: Page, weeks: number): Promise<Record<string, number>[]> {
