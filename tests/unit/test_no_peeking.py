@@ -31,14 +31,15 @@ from shelffog.forecast import CensoredTrees, CountTrees, Trees
 from shelffog.log import ShopLog
 from shelffog.planner import LevelPlanner
 from shelffog.repair import repair
-from shelffog.roster import ROSTER, entries
+from shelffog.roster import BY_ALARM, ROSTER, entries
 from shelffog.settings import LOST
 from shelffog.shop import Demand
+from shelffog.trigger import Trigger
 
 HISTORIES = 50
 WEEKLY = 78  # each of the 37 fixed levels plays two of them or three
 TREE_ROWS = 25  # enough sales for trees that want up to 200 examples in a leaf
-LONG = 80  # weeks. The ways to learn anew part after the first 52.
+LONG = 80  # weeks. The ways to learn anew part after 52, and demand jumps around then.
 
 
 @pytest.fixture(scope="module")
@@ -65,7 +66,7 @@ def tree_cases() -> list[Case]:
 
 @pytest.fixture(scope="module")
 def long_cases() -> list[Case]:
-    return random_cases(WEEKLY, seed=6, weekly_only=True, rows=TREE_ROWS, weeks=LONG)
+    return random_cases(WEEKLY, seed=6, weekly_only=True, rows=TREE_ROWS, weeks=LONG, jumps=True)
 
 
 def test_every_planner_plays_in_the_test(cases: list[Case], weekly_cases: list[Case]) -> None:
@@ -225,15 +226,18 @@ def test_the_planners_do_their_work_in_these_shops(tree_cases: list[Case]) -> No
 
 def test_alarms_lead_to_refits_in_these_shops(long_cases: list[Case]) -> None:
     """A trigger that never fires after its first year couldn't be caught peeking."""
-    for way, fewest in (("on-alarms", 10), ("at-every-alarm", 10)):
-        fired = 0
+    for way in BY_ALARM:
+        fired, suspected = 0, set()
         for case in affordable(f"trees/floor/share/{way}", long_cases[:12]):
             planner = ROSTER[f"trees/floor/share/from-1.0/{way}"].make(case.rules)
             assert isinstance(planner, LevelPlanner)
             record(case, lambda world, planner=planner: planner)
             assert planner.refitted[:5] == [0, 13, 26, 39, 52]
             fired += len(planner.refitted) > 5
-        assert fired >= fewest
+            assert isinstance(planner.refits, Trigger)
+            suspected |= {alarm.kind for alarm in planner.refits.alarms}
+        assert fired == 12
+        assert suspected == {"demand_fell", "demand_rose", "shelf_hides"}
 
 
 def test_the_marks_are_read_in_these_shops(tree_cases: list[Case]) -> None:

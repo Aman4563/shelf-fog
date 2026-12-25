@@ -1,6 +1,7 @@
 """The weekly run from a shop's own log. The shops here are made up."""
 
 import json
+import re
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -221,4 +222,5 @@ def test_the_command_says_how_to_get_a_log(tmp_path: Path) -> None:
     result = CliRunner().invoke(app, words)
     assert result.exit_code == 1 and "eval/shop_log.py" in result.output
     result = CliRunner().invoke(app, ["run"])
-    assert result.exit_code == 2 and "--until" in result.output
+    # On GitHub's machines the text is coloured, in the middle of the option too.
+    assert result.exit_code == 2 and "--until" in re.sub(r"\x1b\[[\d;]*m", "", result.output)

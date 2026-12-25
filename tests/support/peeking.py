@@ -91,15 +91,26 @@ class Recorder:
 
 
 def random_case(
-    rng: np.random.Generator, daily: bool, lost: int = 10, rows: int = ROWS, weeks: int = WEEKS
+    rng: np.random.Generator,
+    daily: bool,
+    lost: int = 10,
+    rows: int = ROWS,
+    weeks: int = WEEKS,
+    jumps: bool = False,
 ) -> Case:
-    """Long enough for a tuner that acts every 13 weeks, or every 28 days and looks back 56."""
+    """Long enough for a tuner that acts every 13 weeks, or every 28 days and looks back 56.
+
+    With ``jumps``, each row stops to sell or sells six times as much from a week of its own.
+    """
     past, periods = (15, 70) if daily else (15, weeks)
     shape = (rows, past + periods)
     sales = rng.poisson(rng.uniform(0.5, 6, (rows, 1)), shape)
     # Two rows start to sell late, so that some open during the replay.
     for row in range(2):
         sales[row, : rng.integers(1, past + periods // 2)] = 0
+    if jumps:
+        for row, start in enumerate(rng.integers(45, 70, rows)):
+            sales[row, past + start :] *= rng.choice((0, 6))
     hidden = rng.random(shape) < 0.1
     sales[hidden] = 0
     rules = replace(FRESH if daily else VN2, lost=lost)
@@ -107,12 +118,17 @@ def random_case(
 
 
 def random_cases(
-    count: int, seed: int, weekly_only: bool = False, rows: int = ROWS, weeks: int = WEEKS
+    count: int,
+    seed: int,
+    weekly_only: bool = False,
+    rows: int = ROWS,
+    weeks: int = WEEKS,
+    jumps: bool = False,
 ) -> list[Case]:
     """One in three is a daily shop. Each cost of a lost sale comes up in both kinds."""
     rng = np.random.default_rng(seed)
     return [
-        random_case(rng, not weekly_only and i % 3 == 2, LOST[(i + i // 3) % 3], rows, weeks)
+        random_case(rng, not weekly_only and i % 3 == 2, LOST[(i + i // 3) % 3], rows, weeks, jumps)
         for i in range(count)
     ]
 
