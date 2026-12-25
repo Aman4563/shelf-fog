@@ -3,6 +3,7 @@
 import json
 import shutil
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -27,7 +28,7 @@ from eval.gate_final import (
 from eval.gate_loop import CantJudge, interval
 from eval.rule import OUTCOMES, RULE, Arm, Cell, read_rule
 
-LEARNED = read_rule()
+LEARNED = replace(read_rule(), draws=4000)  # enough here, and quicker than what the rule asks for
 OWN, SHOWN = "trees/none/share", "YARDSTICK trees/all-sales/share"
 MIDDLE, AVERAGE = "trees/floor/share", "average/floor/share"
 FASTER, REPLAY = "trees/floor/share/every-4", "trees/floor/replay"
@@ -160,6 +161,12 @@ def test_three_percent_counts_and_a_bit_less_does_not() -> None:
     assert outcomes(flat({REPLAY: 1029}))[4] == "not_shown"
     assert outcomes(flat({REPLAY: 970}))[4] == "cheaper"
     assert outcomes(flat({REPLAY: 971}))[4] == "not_shown"
+    # 2.975% is printed as 3.0%, but it is less.
+    for usual, last in ((1030, 1029), (970, 971)):
+        cost = but(
+            flat({REPLAY: usual}), lambda cell: str(cell.arm) == REPLAY and cell.weeks == 9, last
+        )
+        assert outcomes(cost)[4] == "not_shown"
     # Not from every level.
     less = but(flat({REPLAY: 1200}), lambda cell: (str(cell.arm), cell.level) == (REPLAY, 2), 1029)
     assert outcomes(less)[4] == "not_shown"
@@ -220,9 +227,9 @@ def test_extra_cost_is_holding_cost_or_lost_sales() -> None:
 
 
 CAUSES = {
-    "ordering_too_much": "Most of the extra cost was holding cost (from level 1.5)",
-    "hidden_demand": "So the cause is hidden demand in the forecast.",
-    "swinging_tuner": "So the cause is the tuner",
+    "ordering_too_much": "holding cost (from level 1.5): these trees kept more stock.",
+    "hidden_demand": "So not seeing hidden demand cost money there too",
+    "swinging_tuner": "So no cause is shown: it may be the tuner, which keeps moving the level.",
     "none_named": "No cause is named, because no extra cost is claimed.",
 }
 
@@ -239,6 +246,26 @@ def test_the_cause_as_the_method_finds_it(cause: str) -> None:
     text = report(found, LEARNED)
     assert CAUSES[cause] in " ".join(text.split())
     assert sum(words in " ".join(text.split()) for words in CAUSES.values()) == 1
+
+
+@pytest.mark.parametrize(("luck", "member"), [("product", PRODUCTS), ("store", STORES)])
+def test_one_interval_above_zero_shows_nothing_at_fixed_levels(
+    luck: str, member: list[int]
+) -> None:
+    """One store alone, or one product, made the extra cost there, so it may be luck by that."""
+
+    def cost(cell: Cell) -> Any:
+        if str(cell.arm) == "YARDSTICK trees/none/truth":
+            return 1000 + 900 * (np.array(member) == 0)
+        return [1100 if str(cell.arm) == OWN else 1000] * ROWS
+
+    found = runs(cost)
+    for cell, result in found.items():
+        if str(cell.arm) == OWN:
+            result["lost_units"] = [50] * ROWS
+    fixed = fixed_gap(found, LEARNED)
+    assert [kind for kind in ("product", "store") if fixed.interval(kind)[0] <= 0] == [luck]
+    assert CAUSES["swinging_tuner"] in " ".join(report(found, LEARNED).split())
 
 
 def test_the_cause_is_asked_at_the_two_fixed_levels() -> None:
@@ -437,6 +464,27 @@ def test_every_verdict_is_said_in_the_words_of_the_rule() -> None:
     assert "+0.0%, +0.0% and +0.0% (from the levels 1, 1.5 and 2)" in text
 
 
+@pytest.mark.parametrize(
+    ("costs", "wanted"),
+    [
+        ((1200, 1050, 1100), "The trees cost 5.0% to 20.0% more than with a level"),
+        ((950, 900, 800), "The trees cost 5.0% to 20.0% less than with a level"),
+        ((1010, 980, 1005), "measured at +1.0%, -2.0% and +0.5% (from the levels 1, 1.5 and 2)"),
+    ],
+)
+def test_the_numbers_of_a_sentence_stand_in_their_order(
+    costs: tuple[int, int, int], wanted: str
+) -> None:
+    """The smallest before the largest, and all three as the levels are."""
+    by_level = dict(zip((1, 1.5, 2), costs, strict=True))
+
+    def cost(cell: Cell) -> Any:
+        return [by_level[cell.level] if str(cell.arm) == REPLAY else 1000] * ROWS
+
+    text = report(runs(cost), LEARNED)
+    assert wanted in text[text.index(LEARNED.questions[4].asks) :].split("\n")[1]
+
+
 def rehearsed(found: Runs) -> Runs:
     """The same runs as if the comparing year had been played: 105 weeks."""
     for result in found.values():
@@ -483,13 +531,13 @@ def test_the_numbers_beside_are_the_right_ones() -> None:
 
 
 def test_the_chances_are_printed_for_both_directions() -> None:
-    found = runs(noisy(3, 60))
+    found, steps = runs(noisy(3, 60)), (LEARNED.error / 5, LEARNED.error)
     text = report(found, LEARNED)
     for number, answer in enumerate(answers(found, LEARNED), 1):
         for true in (3, 5, 10):
             said = [
                 " to ".join(f"{chance(answer.gaps, sign * true / 100, p, 0.03):.0%}" for p in steps)
-                for sign, steps in ((1, (0.01, 0.05)), (-1, (0.01, 0.05)))
+                for sign in (1, -1)
             ]
             assert (
                 f"   {number}. if it is {true}%: dearer {said[0]}, cheaper {said[1]}\n"

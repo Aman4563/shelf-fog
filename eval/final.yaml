@@ -99,18 +99,20 @@ questions:
       against a level that aims at a share of empty shelves. That is no finding that the two cost the
       same.
 
-# Said after the first question, and only if its answer is "dearer". As in docs/method.md, the first of
-# these that holds is taken. {levels} are the starts from which most of the extra cost is holding cost.
+# Said after the first question: the last one if its answer isn't "dearer", and otherwise the first that
+# holds, as in docs/method.md. Each says what was measured and no more. {levels} are the starts from which
+# most of the extra cost is holding cost. "Surely more" means that both 95% intervals, by product and by
+# store, lie above zero.
 causes:
   ordering_too_much: >-
-    Most of the extra cost was holding cost (from level {levels}): these trees ordered too much. So it
+    Most of the extra cost was holding cost (from level {levels}): these trees kept more stock. So it
     is not shown that hidden demand is the cause.
   hidden_demand: >-
-    The same trees also cost surely more at fixed order levels. So the cause is hidden demand in the
-    forecast.
+    The same trees also cost surely more at fixed order levels. So not seeing hidden demand cost money
+    there too, where no tuner moves the level.
   swinging_tuner: >-
-    At fixed order levels no extra cost is clear. So the cause is the tuner, which keeps moving the
-    level.
+    At fixed order levels no extra cost is shown. So no cause is shown: it may be the tuner, which
+    keeps moving the level.
   none_named: >-
     No cause is named, because no extra cost is claimed.
 

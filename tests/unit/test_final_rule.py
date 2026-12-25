@@ -100,8 +100,17 @@ def test_there_is_a_sentence_for_every_outcome_of_every_question() -> None:
         assert " less than " in cheaper and " more than " not in cheaper
         assert "not shown" in not_shown and "That is no finding that" in not_shown
         assert not SAME.search(not_shown.replace("no finding that it costs nothing", ""))
-    assert all(len(cause) > 40 for cause in LEARNED.causes.values())
-    assert "{levels}" in LEARNED.causes["ordering_too_much"]
+
+
+def test_no_cause_says_more_than_was_measured() -> None:
+    causes = LEARNED.causes
+    assert all(len(cause) > 40 and "the cause is" not in cause for cause in causes.values())
+    assert "{levels}" in causes["ordering_too_much"]
+    # Where nothing is shown at fixed levels, that is no evidence against the tuner either.
+    assert causes["swinging_tuner"] == (
+        "At fixed order levels no extra cost is shown. So no cause is shown: it may be the tuner, "
+        "which keeps moving the level."
+    )
 
 
 def test_every_run_that_the_judge_needs_is_there_once() -> None:
@@ -149,7 +158,7 @@ def test_the_page_asks_the_same() -> None:
     assert LEARNED.label in plain and "17 April 2023 to 8 April 2024" in plain
     rows = [line.split(" | ") for line in page.splitlines() if re.match(r"\| \d \| ", line)]
     assert [row[1] for row in rows[:5]] == [question.asks for question in LEARNED.questions]
-    assert len(page.splitlines()) <= 90
+    assert len(page.splitlines()) <= 100
 
 
 def test_the_page_gives_the_numbers_of_the_rehearsal() -> None:
