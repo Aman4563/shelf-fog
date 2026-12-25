@@ -1,7 +1,8 @@
 """The sales that are replayed.
 
 This module alone reads the files and builds a ``Shop``. It asks for no date after the last open
-one, and ``periods.seal`` checks that again.
+one, and ``periods.seal`` checks that again. Only with the key of the final test does it read the
+year that is kept for it, and nothing after that year.
 """
 
 import hashlib
@@ -12,7 +13,7 @@ from pathlib import Path
 import numpy as np
 
 from eval.opening import one_by_one
-from eval.periods import LAST_OPEN, WEEK, Span, seal
+from eval.periods import WEEK, Span, last_day, seal
 from shelffog.data import Row, Vn2, load_vn2
 from shelffog.log import AllSalesLog, Observed, ShopLog
 from shelffog.rules import VN2, Flags, Rules, Units
@@ -66,13 +67,13 @@ class Study:
         return shop, log
 
 
-def weekly_study(vn2: Vn2, flagged_as_zero: bool = False) -> Study:
+def weekly_study(vn2: Vn2, flagged_as_zero: bool = False, key: object = None) -> Study:
     """Recorded sales stand in for demand. A week marked as out of stock has no usable record.
 
     With ``flagged_as_zero``, nobody wanted anything in those weeks instead. The same rows join on
     the same mornings.
     """
-    if vn2.weeks[-1] > LAST_OPEN:
+    if vn2.weeks[-1] > last_day(key):
         raise StudyError(f"these sales go on until {vn2.weeks[-1]}")
     no_record = ~vn2.in_stock
     # Before the first sale a mark mostly means "not sold here yet", and nothing counts there.
@@ -87,8 +88,8 @@ def weekly_study(vn2: Vn2, flagged_as_zero: bool = False) -> Study:
     )
 
 
-def load_study(name: str, cache: Path) -> Study:
+def load_study(name: str, cache: Path, key: object = None) -> Study:
     if name in ("vn2", "vn2-zeros"):
-        vn2 = load_vn2(cache, last=LAST_OPEN)
-        return weekly_study(vn2, flagged_as_zero=name == "vn2-zeros")
+        vn2 = load_vn2(cache, last=last_day(key))
+        return weekly_study(vn2, name == "vn2-zeros", key)
     raise StudyError(f"no study is called {name!r}")

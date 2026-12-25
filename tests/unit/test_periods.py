@@ -1,9 +1,21 @@
+from dataclasses import replace
 from datetime import date, timedelta
 
 import numpy as np
 import pytest
 
-from eval.periods import LAST_OPEN, TUNE, VALIDATE, ClosedError, Span, scored_cost, seal
+from eval.periods import (
+    LAST,
+    LAST_OPEN,
+    TUNE,
+    VALIDATE,
+    ClosedError,
+    Key,
+    Span,
+    last_day,
+    scored_cost,
+    seal,
+)
 from shelffog.rules import VN2, Stock
 from shelffog.shop import Shop
 
@@ -12,6 +24,7 @@ WEEK, DAY = timedelta(weeks=1), timedelta(days=1)
 
 def test_the_closed_dates() -> None:
     assert date(2023, 4, 10) == LAST_OPEN
+    assert date(2024, 4, 8) == LAST
 
 
 @pytest.mark.parametrize("day", [date(2023, 4, 17), date(2024, 4, 8), date(2024, 6, 3)])
@@ -20,6 +33,62 @@ def test_no_span_reaches_a_closed_date(day: date) -> None:
     for dates in ((start, start, day), (start, day, day), (day, day, day)):
         with pytest.raises(ClosedError):
             Span("test", *dates)
+
+
+THE_YEAR = (date(2021, 4, 12), date(2023, 4, 17), date(2024, 4, 8))
+
+
+def test_only_the_key_opens_the_year_of_the_final_test() -> None:
+    span = Span("final", *THE_YEAR, Key())
+    assert (span.periods, span.scored) == (157, slice(105, 157))
+    for other in (None, True, "key", object(), Key):
+        with pytest.raises(ClosedError, match="2023-04-17"):
+            Span("final", *THE_YEAR, other)  # type: ignore[arg-type]
+    with pytest.raises(ClosedError):
+        replace(VALIDATE, end=date(2023, 4, 17))
+
+
+def test_the_key_opens_nothing_after_that_year() -> None:
+    """The eight weeks of the official game stay out of reach."""
+    with pytest.raises(ClosedError, match="2024-04-15"):
+        Span("final", *THE_YEAR[:2], date(2024, 4, 15), Key())
+    assert last_day(Key()) == LAST and last_day(None) == last_day("key") == LAST_OPEN
+
+
+def test_a_span_is_not_printed_with_its_key() -> None:
+    """What a result is known by contains the span in words."""
+    assert repr(VALIDATE) == (
+        "Span(name='validate', play_from=datetime.date(2021, 4, 12), "
+        "score_from=datetime.date(2022, 4, 18), end=datetime.date(2023, 4, 10))"
+    )
+    assert "ey" not in repr(Span("final", *THE_YEAR, Key()))
+
+
+class Unchecked(Span):
+    """It doesn't look at its dates."""
+
+    def __post_init__(self) -> None:
+        pass
+
+
+def without_a_check() -> Span:
+    span = object.__new__(Span)
+    for name, value in zip(("play_from", "score_from", "end"), THE_YEAR, strict=True):
+        object.__setattr__(span, name, value)
+    object.__setattr__(span, "name", "final")
+    return span
+
+
+@pytest.mark.parametrize("span", [Unchecked("final", *THE_YEAR), without_a_check()])
+def test_no_demand_is_made_for_a_span_without_the_key(span: Span) -> None:
+    """However it was made, and even if somebody holds the sales."""
+    wanted, hidden = np.ones((1, 157), np.int64), np.zeros((1, 157), np.bool_)
+    with pytest.raises(ClosedError, match="2024-04-08"):
+        seal(span, wanted, hidden, span.play_from, WEEK)
+    assert seal(Span("final", *THE_YEAR, Key()), wanted, hidden, span.play_from, WEEK).shape == (
+        1,
+        157,
+    )
 
 
 def test_the_last_open_date_is_allowed() -> None:

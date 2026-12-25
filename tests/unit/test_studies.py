@@ -7,7 +7,7 @@ import pytest
 from support.build import rows
 from support.studies import SHORT, made_up
 
-from eval.periods import LAST_OPEN, TUNE, WEEK
+from eval.periods import LAST, LAST_OPEN, TUNE, WEEK, Key
 from eval.studies import StudyError, load_study, weekly_study
 from shelffog.data import Vn2
 
@@ -55,6 +55,15 @@ def test_flagged_weeks_as_zero_change_the_demand_and_nothing_else() -> None:
 def test_files_that_reach_the_closed_weeks_are_refused() -> None:
     with pytest.raises(StudyError, match="2023-04-17"):
         weekly_study(files(date(2023, 4, 17)))
+    for key in (True, "key"):
+        with pytest.raises(StudyError, match="2024-04-08"):
+            weekly_study(files(LAST), key=key)
+
+
+def test_with_the_key_they_end_before_the_official_weeks() -> None:
+    assert weekly_study(files(LAST), key=Key()).sold.shape == (2, 157)
+    with pytest.raises(StudyError, match="2024-04-15"):
+        weekly_study(files(date(2024, 4, 15)), key=Key())
 
 
 def test_the_reader_is_asked_for_open_weeks_only(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -68,6 +77,9 @@ def test_the_reader_is_asked_for_open_weeks_only(monkeypatch: pytest.MonkeyPatch
     assert load_study("vn2", Path()).name == "vn2"
     assert load_study("vn2-zeros", Path()).name == "vn2-zeros"
     assert asked == [date(2023, 4, 10)] * 2
+    assert load_study("vn2", Path(), Key()).sold.shape == (2, 157)
+    assert load_study("vn2", Path(), "key").sold.shape == (2, 105)
+    assert asked[2:] == [date(2024, 4, 8), date(2023, 4, 10)]
     with pytest.raises(StudyError, match="no study"):
         load_study("lt", Path())
 

@@ -6,6 +6,7 @@ from collections.abc import Iterator
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from datetime import date, timedelta
+from itertools import combinations
 
 import numpy as np
 import pytest
@@ -39,7 +40,7 @@ from shelffog.trigger import Trigger
 HISTORIES = 50
 WEEKLY = 78  # each of the 37 fixed levels plays two of them or three
 TREE_ROWS = 25  # enough sales for trees that want up to 200 examples in a leaf
-LONG = 80  # weeks. The ways to learn anew part after 52, and demand jumps around then.
+LONG = 80  # weeks. Planners that differ in their dates part after 52, and demand jumps around then.
 
 
 @pytest.fixture(scope="module")
@@ -238,6 +239,21 @@ def test_alarms_lead_to_refits_in_these_shops(long_cases: list[Case]) -> None:
             suspected |= {alarm.kind for alarm in planner.refits.alarms}
         assert fired == 12
         assert suspected == {"demand_fell", "demand_rose", "shelf_hides"}
+
+
+@pytest.mark.parametrize("planner", ["trees/floor/share", "average/floor/share"])
+def test_the_four_calendars_part_after_a_year_in_these_shops(
+    long_cases: list[Case], planner: str
+) -> None:
+    """If they ordered alike, only one of them would have been tested for peeking."""
+    for case in affordable(f"{planner}/late", long_cases[:2]):
+        lives = []
+        for way in ("", "/late-3", "/late-6", "/late-9"):
+            fresh = ROSTER[f"{planner}/from-1.0{way}"].make(case.rules)
+            recorder, _, _ = record(case, lambda world, fresh=fresh: fresh)
+            lives.append(np.stack(recorder.orders))
+        for one, two in combinations(lives, 2):
+            assert (one[:53] == two[:53]).all() and (one[53:] != two[53:]).any()
 
 
 def test_the_marks_are_read_in_these_shops(tree_cases: list[Case]) -> None:

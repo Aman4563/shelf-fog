@@ -1,0 +1,134 @@
+# The rule of the final test, written before any planner of this repository had played its year.
+# docs/final-test.md explains it and tells what was seen of that year before. eval/final.py plays the
+# year only if this file is the one on main. eval/gate_final.py judges by it: what is compared, what
+# counts, and what is said in each case.
+
+label: >-
+  Exploratory. Part of this year was seen while the project was designed, and no second dataset has
+  confirmed it.
+
+# Of all that a cost or a verdict depends on. This file and eval/final.py are not in it: they have to
+# be the ones on main, and each result holds their hashes. "eval/final.py digest" works it out.
+digest: 8b4a0d6f6255a46833a39b1ff12fc8edce9208d0e9c7fec5c9166c6ff613b651
+
+# The Mondays. The stock is never restarted, and only the last 52 weeks are scored.
+played_from: 2021-04-12
+scored_from: 2023-04-17
+scored_to: 2024-04-08
+
+lost_sale: 10 # tenths of a euro
+starts: [1, 1.5, 2] # the levels that a tuner begins with
+calendars: [0, 3, 6, 9] # weeks by which all that a planner does at intervals comes later
+draws: 4000 # of whole products, and as many of whole stores
+seed: 1
+error: 0.05 # for the five questions together, by Holm's method
+least: 3 # percent. No smaller difference is claimed, from any start
+
+# A planner is named forecaster/view/tuner, and "every-4" if it learns anew every 4 weeks.
+# {range} is the smallest and the largest of the three differences, one for each start. {each} is all
+# three, with their signs. {year} is the day from which the weeks are scored.
+questions:
+  - asks: Does believing the record cost money?
+    arm: trees/none/share
+    against: trees/all-sales/share
+    dearer: >-
+      Exploratory: in a simulated shop, on the sales of the year from {year}, trees that take what a
+      sold-out shelf sold for what people wanted cost {range} more than the same trees shown all sales.
+    cheaper: >-
+      Exploratory: in a simulated shop, on the sales of the year from {year}, trees that take what a
+      sold-out shelf sold for what people wanted cost {range} less than the same trees shown all sales.
+      So believing the record did not cost money there. This test doesn't say why.
+    not_shown: >-
+      Exploratory, and not shown: that believing the record costs money. In a simulated shop, on the
+      sales of the year from {year}, trees that do so were measured at {each} against the same trees
+      shown all sales. That is no finding that it costs nothing.
+  - asks: Does the simple repair pay?
+    arm: trees/floor/share
+    against: trees/none/share
+    dearer: >-
+      Exploratory: in a simulated shop, on the sales of the year from {year}, the simple repair did not
+      pay. With it, the trees cost {range} more than without it.
+    cheaper: >-
+      Exploratory: in a simulated shop, on the sales of the year from {year}, the simple repair paid.
+      With it, the trees cost {range} less than without it.
+    not_shown: >-
+      Exploratory, and not shown: that the simple repair pays, or that it costs. In a simulated shop, on
+      the sales of the year from {year}, trees with it were measured at {each} against the same trees
+      without it. That is no finding that the repair does nothing.
+  - asks: Are trees worth it?
+    arm: trees/floor/share
+    against: average/floor/share
+    dearer: >-
+      Exploratory: in a simulated shop, on the sales of the year from {year}, the trees were not worth
+      it. With the same repair and the same tuner, they cost {range} more than the moving average.
+    cheaper: >-
+      Exploratory: in a simulated shop, on the sales of the year from {year}, the trees were worth it.
+      With the same repair and the same tuner, they cost {range} less than the moving average.
+    not_shown: >-
+      Exploratory, and not shown: that the trees are worth it, or that they are not. In a simulated
+      shop, on the sales of the year from {year}, they were measured at {each} against the moving
+      average with the same repair and the same tuner. That is no finding that the two cost the same.
+  - asks: Does learning anew every 4 weeks pay?
+    arm: trees/floor/share/every-4
+    against: trees/floor/share
+    dearer: >-
+      Exploratory: in a simulated shop, on the sales of the year from {year}, learning anew every 4
+      weeks did not pay. The shop paid {range} more than with trees that learn anew every 13 weeks.
+    cheaper: >-
+      Exploratory: in a simulated shop, on the sales of the year from {year}, learning anew every 4
+      weeks paid. The shop paid {range} less than with trees that learn anew every 13 weeks. The work
+      of learning more often is not in this figure.
+    not_shown: >-
+      Exploratory, and not shown: that learning anew every 4 weeks pays, or that it costs. In a
+      simulated shop, on the sales of the year from {year}, it was measured at {each} against learning
+      anew every 13 weeks. That is no finding that it does nothing.
+  - asks: Does tuning by a replay of the shop's own log pay?
+    arm: trees/floor/replay
+    against: trees/floor/share
+    dearer: >-
+      Exploratory: in a simulated shop, on the sales of the year from {year}, tuning by a replay of the
+      shop's own log did not pay. The trees cost {range} more than with a level that aims at a share of
+      empty shelves.
+    cheaper: >-
+      Exploratory: in a simulated shop, on the sales of the year from {year}, tuning by a replay of the
+      shop's own log paid. The trees cost {range} less than with a level that aims at a share of empty
+      shelves.
+    not_shown: >-
+      Exploratory, and not shown: that tuning by a replay of the shop's own log pays, or that it costs.
+      In a simulated shop, on the sales of the year from {year}, trees tuned so were measured at {each}
+      against a level that aims at a share of empty shelves. That is no finding that the two cost the
+      same.
+
+# Said after the first question: the last one if its answer isn't "dearer", and otherwise the first that
+# holds, as in docs/method.md. Each says what was measured and no more. {levels} are the starts from which
+# most of the extra cost is holding cost. "Surely more" means that both 95% intervals, by product and by
+# store, lie above zero.
+causes:
+  ordering_too_much: >-
+    Most of the extra cost was holding cost (from level {levels}): these trees kept more stock. So it
+    is not shown that hidden demand is the cause.
+  hidden_demand: >-
+    The same trees also cost surely more at fixed order levels. So not seeing hidden demand cost money
+    there too, where no tuner moves the level.
+  swinging_tuner: >-
+    At fixed order levels no extra cost is shown. So no cause is shown: it may be the tuner, which
+    keeps moving the level.
+  none_named: >-
+    No cause is named, because no extra cost is claimed.
+
+# The yardsticks at fixed levels, for the cause: the cheapest levels of the tuning year, as in
+# eval/truth.json.
+fixed:
+  trees/none: 1.375
+  trees/all-sales: 0.875
+
+# Printed beside, and never claimed. The numbers are those of the questions above.
+beside:
+  other_tuners: # the same questions, with this tuner in both planners
+    questions: [1, 2, 3]
+    tuners: [replay, adaptive]
+  seen_before: # the same questions with the moving average, which was partly seen on this year
+    questions: [1, 2]
+    forecaster: average
+  dashboard: [trees, average] # which view it would pick by the forecast error on own sales
+  flagged_weeks_as_zero: [1, 2, 3, 4, 5] # if nobody had wanted anything in weeks marked out of stock

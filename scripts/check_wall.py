@@ -9,8 +9,13 @@ usual ways around an import statement are refused too.
 
 In the folder eval, which may open both, a shop is only run by ``replay``. So nothing is measured
 that is not in the roster, whose planners are all tested for peeking. There, only periods.py makes a
-``Demand``, and it refuses the dates that are kept for a final test. Only studies.py reads the files
-and makes a ``Shop``.
+``Demand``, and it refuses the dates that are kept for a final test, unless it is shown the ``Key``.
+Only final.py may take that key, and nobody may import final.py. Only studies.py reads the files and
+makes a ``Shop``.
+
+Of the scripts and tests, only the ones named below read files of sales, and fewer may play what
+they read. The key and final.py are for the tests of these two, which make up their sales. This
+refuses the plain ways around final.py, not all of them.
 
 Exit 0 when the wall holds, 1 with one line per problem, 2 when a file can't be read. Standard
 library only.
@@ -26,6 +31,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE = ROOT / "src" / "shelffog"
 EVALUATION = ROOT / "eval"
+OTHERS = (ROOT / "scripts", ROOT / "tests")
 TRUTH = "shop.py"
 LOADS_DATA = "cli.py"
 # Modules of this package that need care, and the names that every module may take from them.
@@ -33,6 +39,7 @@ GUARDED: dict[str, set[str]] = {
     "shelffog.shop": set(),
     "shelffog.data": {"Row"},
     "shelffog.cli": set(),
+    "eval.periods": set(),
 }
 OUTSIDE = {"eval", "tests", "support", "scripts"}
 BACK_DOORS = {
@@ -52,9 +59,37 @@ CALLS = {"__import__", "compile", "eval", "exec"}
 # In the folder eval: the names that only one module may take.
 KEEPERS = {
     "Demand": "periods.py",
+    "Key": "final.py",
+    "opened_by": "periods.py",
     "Shop": "studies.py",
     "load_vn2": "studies.py",
     "load_lt": "studies.py",
+}
+DOOR = "eval.final"  # run by hand or by the workflow, never by another module
+# In scripts and tests: who may read files of sales. The tests in tests/unit write small ones first.
+READS = {"load_vn2", "load_lt"}
+# Who may also play what it reads. The bundle's game ends before the year of the final test, and the
+# organiser's begins after it.
+PLAYERS = {
+    "scripts/make_bundle.py",
+    "scripts/make_reference.py",
+    "tests/data/test_bundle.py",
+    "tests/data/test_official_game.py",
+}
+READERS = PLAYERS | {
+    "scripts/profile_fresh.py",
+    "tests/data/test_fresh.py",
+    "tests/data/test_open_sales.py",
+    "tests/data/test_vn2.py",
+    "tests/unit/test_data.py",
+    "tests/unit/test_lt.py",
+    "tests/unit/test_profile_fresh.py",
+    "tests/unit/test_runs.py",
+}
+TRY_THE_DOOR = {
+    "tests/unit/test_final.py",
+    "tests/unit/test_periods.py",
+    "tests/unit/test_studies.py",
 }
 PRIVATE = {"_demand", "_entries", "_not_observed", "_opens", "_roster", "_start", "_wanted"}
 FRAMES = {
@@ -141,7 +176,10 @@ def evaluation_refusal(node: ast.AST, name: str) -> str | None:
                 return f"{taken}: {roster}"
             if KEEPERS.get(taken, name) != name:
                 return f"{taken} is for {KEEPERS[taken]} only"
-            if module in ("shelffog.shop", "shelffog.data") and taken in ("", "*"):
+            if DOOR in (module, f"{module}.{taken}"):
+                return f"{DOOR} is run, not imported"
+            whole = ("shelffog.shop", "shelffog.data", "eval.periods")
+            if module in whole and taken in ("", "*"):
                 return f"{module}: import names, not the whole module"
     return None
 
@@ -154,6 +192,40 @@ def evaluation_problems(name: str, text: str) -> list[str]:
         if isinstance(node, ast.expr | ast.stmt) and (reason := evaluation_refusal(node, name))
     ]
     return [f"eval/{name}:{line}: {reason}" for line, reason in sorted(found)]
+
+
+def taken_by(node: ast.AST, name: str) -> Iterator[str]:
+    """The names and modules that a script or a test takes with this."""
+    if isinstance(node, ast.Attribute):
+        yield node.attr
+    elif isinstance(node, ast.Name) and node.id in READS:  # after an import of everything
+        yield node.id
+    elif isinstance(node, ast.Import | ast.ImportFrom):
+        for module, taken in imported(node, name):
+            yield from (module, taken, f"{module}.{taken}")
+
+
+def other_refusal(taken: str, name: str) -> str | None:
+    """Why a script or a test may not take this, or None."""
+    if taken in ("Key", "opened_by", DOOR) and name not in TRY_THE_DOOR:
+        return f"{taken} is for the final test, and for tests that make up their sales"
+    if taken in READS and name not in READERS:
+        return f"{taken} reads files of sales, and this file is not in READERS"
+    if taken in SEALED and name in READERS - PLAYERS:
+        return f"{taken}: this file reads sales, so it may not play them"
+    return None
+
+
+def other_problems(name: str, text: str) -> list[str]:
+    """One line per way around final.py in a script or a test, given its path."""
+    found = {
+        (node.lineno, reason)
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, ast.expr | ast.stmt)
+        for taken in taken_by(node, name)
+        if (reason := other_refusal(taken, name))
+    }
+    return [f"{name}:{line}: {reason}" for line, reason in sorted(found)]
 
 
 def main() -> int:
@@ -171,6 +243,10 @@ def main() -> int:
         for path in sorted(EVALUATION.rglob("*.py")):
             name = path.relative_to(EVALUATION).as_posix()
             found += evaluation_problems(name, path.read_text(encoding="utf-8"))
+        for folder in OTHERS:
+            for path in sorted(folder.rglob("*.py")):
+                name = path.relative_to(folder.parent).as_posix()
+                found += other_problems(name, path.read_text(encoding="utf-8"))
     except (OSError, SyntaxError, ValueError) as error:
         print(f"check-wall: {error}", file=sys.stderr)
         return 2

@@ -5,10 +5,11 @@ planner can be measured without being tested. A setting is part of the entry: th
 another setting is another entry.
 
 A name reads ``forecaster/view/tuner``, then the level it starts from or keeps, and at the end how
-it learns anew if that isn't the usual calendar. Two kinds of
-entries are yardsticks: one is shown all sales, the other has a level that the evaluation picks
-with the true cost. No real shop could run them. Their names begin with ``YARDSTICK``, and no entry
-can have one without the other.
+it learns anew if that isn't the usual calendar, or by how many weeks all its dates come later.
+
+Two kinds of entries are yardsticks: one is shown all sales, the other has a level that the
+evaluation picks with the true cost. No real shop could run them. Their names begin with
+``YARDSTICK``, and no entry can have one without the other.
 """
 
 from collections.abc import Callable, Iterator, Mapping
@@ -52,6 +53,23 @@ REFITTED: tuple[str, View, str] = ("trees", "floor", "share")
 CALENDARS = {"every-4": (4, 0)} | {f"shifted-{weeks}": (USUAL, weeks) for weeks in range(1, USUAL)}
 BY_ALARM = {"on-alarms": USUAL, "at-every-alarm": 0}  # quiet weeks whose alarms it waits for
 WAYS = (*CALENDARS, *BY_ALARM)
+# The final test runs each of its planners on four calendars: the usual one and one of these three.
+# From the end of the first year on, all that a planner does at intervals comes so many weeks later:
+# learning anew, and moving its level. ("shifted" moves the refits alone.) Below are the weeks
+# between two refits, and the weeks later.
+LATE = {f"late-{weeks}": (USUAL, weeks) for weeks in (3, 6, 9)} | {
+    f"every-4-late-{weeks}": (4, weeks) for weeks in (3, 6, 9)
+}
+# The planners of the final test: the views, by forecaster and tuner.
+FINAL: Mapping[tuple[str, str], tuple[View, ...]] = {
+    ("trees", "share"): ("none", "drop", "floor", "all-sales"),
+    ("trees", "replay"): ("none", "floor", "all-sales"),
+    ("trees", "adaptive"): ("none", "floor", "all-sales"),
+    ("trees", "truth"): ("none", "all-sales"),
+    ("average", "share"): ("none", "drop", "floor", "all-sales"),
+    ("average", "replay"): ("floor",),
+    ("average", "adaptive"): ("floor",),
+}
 
 
 def views_of(forecaster: str) -> tuple[View, ...]:
@@ -72,8 +90,8 @@ class Entry:
     the true cost. Either makes it a yardstick, not a real planner.
     ``every``: the time between two periods it is made for. None: any.
     ``lost``: the costs of a lost sale that it has settings for. Empty: any.
-    ``family``: entries that differ in the first or fixed level only. The no-peeking tests share
-    their made-up shops among the members of a family.
+    ``family``: entries that differ only in the first or fixed level, or in the dates on which they
+    learn and move it. The no-peeking tests share their made-up shops among the members of a family.
     """
 
     make: Callable[[Rules], Planner]
@@ -130,6 +148,9 @@ def watch_of(settings: Settings, name: str, cover: int) -> Watch:
 def _refits(settings: Settings, name: str, way: str, cover: int) -> Refits | None:
     if way in BY_ALARM:
         return Trigger(watch_of(settings, name, cover), BY_ALARM[way])
+    if way in LATE:
+        every, weeks = LATE[way]
+        return Calendar(every, weeks % every)
     return Calendar(*CALENDARS[way]) if way else None
 
 
@@ -158,7 +179,8 @@ def _planner(
     if forecaster is None:
         raise ValueError(f"the settings of {name} are missing")
     shown, refits = view == "all-sales", _refits(settings, name, way, cover)
-    return LevelPlanner(forecaster, how, tunes, rules, times, level, shown, refits)
+    late = LATE[way][1] if way in LATE else 0
+    return LevelPlanner(forecaster, how, tunes, rules, times, level, shown, refits, late)
 
 
 def entries(settings: Settings) -> Iterator[tuple[str, Entry]]:
@@ -185,6 +207,8 @@ def entries(settings: Settings) -> Iterator[tuple[str, Entry]]:
                 yield name_of(name, view, tuner, level), entry
                 if (name, view, tuner) == REFITTED and LOST[0] in costs:
                     yield from _other_ways(settings, level, entry)
+                if view in FINAL.get((name, tuner), ()) and LOST[0] in costs:
+                    yield from _later(settings, (name, view, tuner), level, entry)
 
 
 def _other_ways(settings: Settings, level: float, usual: Entry) -> Iterator[tuple[str, Entry]]:
@@ -194,6 +218,23 @@ def _other_ways(settings: Settings, level: float, usual: Entry) -> Iterator[tupl
     for way in WAYS if known else CALENDARS:
         make = partial(_planner, settings, name, view, tuner, level, way)
         family = f"{usual.family}/{'calendars' if way in CALENDARS else way}"
+        yield (
+            name_of(name, view, tuner, level, way),
+            replace(usual, make=make, lost=LOST[:1], family=family),
+        )
+
+
+def _later(
+    settings: Settings, planner: tuple[str, View, str], level: float, usual: Entry
+) -> Iterator[tuple[str, Entry]]:
+    """The same planner on the other calendars of the final test."""
+    name, view, tuner = planner
+    for way, (every, _) in LATE.items():
+        if every != USUAL and planner != REFITTED:
+            continue
+        # There are few first levels, but so many fixed ones that each calendar is a family.
+        family = f"{usual.family}/{way if tuner == 'truth' else 'late'}"
+        make = partial(_planner, settings, name, view, tuner, level, way)
         yield (
             name_of(name, view, tuner, level, way),
             replace(usual, make=make, lost=LOST[:1], family=family),

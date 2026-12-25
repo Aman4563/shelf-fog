@@ -16,6 +16,15 @@ YEAR = 52
 USUAL = WEEKLY.refit
 
 
+def falls_due(asked: int, every: int, late: int = 0) -> bool:
+    """Whether a thing done every ``every`` weeks is due before this order.
+
+    From the end of the first year on, all its dates come ``late`` weeks later. The first of them is
+    moved by the remainder only, so there is never a longer wait than ``every`` weeks.
+    """
+    return (asked - (late if asked > YEAR else 0)) % every == 0
+
+
 class Refits(Protocol):
     def due(self, log: ShopLog, issued: Floats, asked: int) -> bool:
         """Whether to learn anew before this morning's order. It must be asked on every morning.

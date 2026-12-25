@@ -1,0 +1,222 @@
+REHEARSAL. It plays the comparing year once more, by the same code. That year was
+known when the questions were chosen, so nothing below is a finding.
+
+Dataset: the weekly sales of VN2 alone. Recorded sales stand in for demand, and the shelves are simulated.
+Scored: 2022-04-18 to 2023-04-10, 599 rows, lost sale at €1. The year is one draw, and nothing here shows how another would differ.
+Each cost is the mean over the calendars begun 0, 3, 6 and 9 weeks later. Drawn again 4,000 times each: 297 products and 67 stores.
+Rule f1940e6d0053621376cbcc4eefb82db66119e80220f7e9ba43e9fab431ca3d97
+Door 53dd48fd3f6d74c1af613ef01d0ade3248004acffdf0e2183ea6c0362f9521df
+Digest 8b4a0d6f6255a46833a39b1ff12fc8edce9208d0e9c7fec5c9166c6ff613b651
+Commit e75be5a8dab8d25e52f0c0c706d169121b648b5e, not one of main
+Machine Linux aarch64 0x41 0xd84
+
+1. THE FIVE QUESTIONS, held together at 5% by Holm's method
+   1. Does believing the record cost money? DEARER
+      Exploratory: in a simulated shop, on the sales of the year from 18 April 2022, trees that take what a sold-out shelf sold for what people wanted cost 15.1% to 53.5% more than the same trees shown all sales.
+      p 0.0005, by Holm's method 0.0025: yes; at least 3% from every level: yes (smallest 15.07%); one sign in all pairs: yes (dearer in 12, cheaper in 0)
+   2. Does the simple repair pay? CHEAPER
+      Exploratory: in a simulated shop, on the sales of the year from 18 April 2022, the simple repair paid. With it, the trees cost 8.3% to 29.5% less than without it.
+      p 0.0005, by Holm's method 0.0025: yes; at least 3% from every level: yes (smallest 8.28%); one sign in all pairs: yes (dearer in 0, cheaper in 12)
+   3. Are trees worth it? NOT SHOWN
+      Exploratory, and not shown: that the trees are worth it, or that they are not. In a simulated shop, on the sales of the year from 18 April 2022, they were measured at -1.2%, +0.4% and +4.6% (from the levels 1, 1.5 and 2) against the moving average with the same repair and the same tuner. That is no finding that the two cost the same.
+      p 0.9258, by Holm's method 1.0000: no; at least 3% from every level: no (smallest 0.41%); one sign in all pairs: no (dearer in 8, cheaper in 4)
+   4. Does learning anew every 4 weeks pay? NOT SHOWN
+      Exploratory, and not shown: that learning anew every 4 weeks pays, or that it costs. In a simulated shop, on the sales of the year from 18 April 2022, it was measured at -1.3%, +0.1% and -1.2% (from the levels 1, 1.5 and 2) against learning anew every 13 weeks. That is no finding that it does nothing.
+      p 0.5889, by Holm's method 1.0000: no; at least 3% from every level: no (smallest 0.13%); one sign in all pairs: no (dearer in 6, cheaper in 6)
+   5. Does tuning by a replay of the shop's own log pay? CHEAPER
+      Exploratory: in a simulated shop, on the sales of the year from 18 April 2022, tuning by a replay of the shop's own log paid. The trees cost 8.9% to 9.8% less than with a level that aims at a share of empty shelves.
+      p 0.0005, by Holm's method 0.0025: yes; at least 3% from every level: yes (smallest 8.91%); one sign in all pairs: yes (dearer in 0, cheaper in 12)
+
+2. THE NUMBERS BEHIND THEM, with 95% intervals
+   Does believing the record cost money? trees/none/share against YARDSTICK trees/all-sales/share
+      from level 1: by product +37.9% to +65.9%, by store +45.6% to +71.9%; measured +53.5%: €64,149.0 against €41,787.1
+      from level 1.5: by product +9.2% to +20.8%, by store +10.5% to +26.6%; measured +15.1%: €50,100.1 against €43,539.4
+      from level 2: by product +13.0% to +22.8%, by store +14.1% to +23.5%; measured +18.4%: €51,697.8 against €43,653.5
+   Does the simple repair pay? trees/floor/share against trees/none/share
+      from level 1: by product -33.8% to -22.9%, by store -35.5% to -26.6%; measured -29.5%: €45,219.2 against €64,149.0
+      from level 1.5: by product -11.9% to -5.9%, by store -14.3% to -7.1%; measured -9.1%: €45,521.8 against €50,100.1
+      from level 2: by product -9.7% to -6.2%, by store -9.4% to -6.7%; measured -8.3%: €47,416.3 against €51,697.8
+   Are trees worth it? trees/floor/share against average/floor/share
+      from level 1: by product -7.1% to +5.7%, by store -6.9% to +1.8%; measured -1.2%: €45,219.2 against €45,772.5
+      from level 1.5: by product -4.8% to +6.7%, by store -5.4% to +3.5%; measured +0.4%: €45,521.8 against €45,335.4
+      from level 2: by product -1.9% to +12.2%, by store -2.4% to +9.1%; measured +4.6%: €47,416.3 against €45,344.7
+   Does learning anew every 4 weeks pay? trees/floor/share/every-4 against trees/floor/share
+      from level 1: by product -2.1% to -0.3%, by store -1.6% to -1.1%; measured -1.3%: €44,643.8 against €45,219.2
+      from level 1.5: by product -0.4% to +0.5%, by store -0.3% to +0.4%; measured +0.1%: €45,580.1 against €45,521.8
+      from level 2: by product -1.9% to -0.4%, by store -1.8% to -0.9%; measured -1.2%: €46,860.8 against €47,416.3
+   Does tuning by a replay of the shop's own log pay? trees/floor/replay against trees/floor/share
+      from level 1: by product -13.1% to -4.5%, by store -13.5% to -7.0%; measured -8.9%: €41,189.6 against €45,219.2
+      from level 1.5: by product -13.7% to -5.2%, by store -13.4% to -8.1%; measured -9.8%: €41,059.6 against €45,521.8
+      from level 2: by product -14.0% to -4.5%, by store -13.8% to -6.1%; measured -9.6%: €42,862.9 against €47,416.3
+
+3. WHERE THE EXTRA COST OF THE FIRST QUESTION LIES, AND ITS CAUSE
+   from level 1: extra holding €22,450.9, lost sales -€89.0; lost units 26,528 against 26,616
+   from level 1.5: extra holding €12,765.1, lost sales -€6,204.5; lost units 23,194 against 29,399
+   from level 2: extra holding €661.3, lost sales €7,383.0; lost units 36,662 against 29,279
+   YARDSTICK, fixed levels, none at 1.375 and all-sales at 0.875: by product +0.7% to +6.9%, by store -1.4% to +11.5%; measured +3.9%: €43,114.9 against €41,496.4
+   YARDSTICK, fixed levels: extra holding €1,181.8, lost sales €436.8; lost units 29,437 against 29,000
+   Cause: Most of the extra cost was holding cost (from level 1 and 1.5): these trees ordered too much. So it is not shown that hidden demand is the cause.
+
+4. EACH CALENDAR, the five questions. Of these, only the signs count above
+   1. from level 1: +63.2%, +52.2%, +56.2%, +42.7%
+   1. from level 1.5: +23.0%, +9.8%, +11.6%, +16.0%
+   1. from level 2: +16.6%, +11.3%, +21.9%, +23.9%
+   2. from level 1: -30.9%, -32.5%, -33.3%, -20.8%
+   2. from level 1.5: -13.2%, -6.3%, -7.7%, -9.0%
+   2. from level 2: -4.5%, -3.0%, -11.0%, -13.8%
+   3. from level 1: +1.8%, -6.1%, -4.2%, +3.5%
+   3. from level 1.5: +1.8%, -1.2%, -1.0%, +2.0%
+   3. from level 2: +5.6%, +6.7%, +5.9%, +0.3%
+   4. from level 1: -7.3%, +1.6%, +0.5%, +0.3%
+   4. from level 1.5: -1.8%, +1.1%, +1.5%, -0.3%
+   4. from level 2: -2.2%, -1.1%, -1.4%, +0.0%
+   5. from level 1: -11.3%, -4.2%, -5.5%, -13.8%
+   5. from level 1.5: -12.1%, -7.7%, -7.9%, -11.3%
+   5. from level 2: -11.7%, -10.3%, -8.7%, -7.6%
+
+5. NOT CLAIMED: what the later calendars alone change in the cost of a planner
+   trees/none/share: at level 1 -5.2%, -2.9%, -10.2%; at level 1.5 -9.5%, -8.6%, -4.3%; at level 2 -3.2%, +5.3%, +7.9%
+   YARDSTICK trees/all-sales/share: at level 1 +1.7%, +1.4%, +2.7%; at level 1.5 +1.4%, +0.8%, +1.5%; at level 2 +1.3%, +0.8%, +1.5%
+   trees/floor/share: at level 1 -7.3%, -6.3%, +2.9%; at level 1.5 -2.4%, -2.9%, +0.4%; at level 2 -1.8%, -1.9%, -2.7%
+   average/floor/share: at level 1 +0.5%, -0.5%, +1.2%; at level 1.5 +0.6%, -0.1%, +0.2%; at level 2 -2.7%, -2.1%, +2.5%
+   trees/floor/share/every-4: at level 1 +1.5%, +1.6%, +11.4%; at level 1.5 +0.5%, +0.4%, +1.9%; at level 2 -0.7%, -1.1%, -0.5%
+   trees/floor/replay: at level 1 +0.1%, -0.2%, +0.0%; at level 1.5 +2.5%, +1.8%, +1.3%; at level 2 -0.2%, +1.5%, +1.9%
+   trees/none/replay: at level 1 -0.1%, -0.1%, +0.1%; at level 1.5 +1.5%, +1.2%, +0.5%; at level 2 +15.6%, +12.6%, +12.0%
+   YARDSTICK trees/all-sales/replay: at level 1 -0.1%, -1.0%, -0.6%; at level 1.5 -0.1%, -1.0%, -0.6%; at level 2 -0.1%, +0.7%, -0.6%
+   average/floor/replay: at level 1 +0.0%, +0.0%, +0.0%; at level 1.5 +0.7%, +0.7%, +0.1%; at level 2 +0.8%, +0.6%, +0.2%
+   trees/none/adaptive: at level 1 -4.9%, -3.9%, -0.6%; at level 1.5 -3.0%, -2.7%, -0.8%; at level 2 -1.8%, -1.8%, -1.1%
+   YARDSTICK trees/all-sales/adaptive: at level 1 +0.4%, +0.2%, +0.4%; at level 1.5 +0.4%, +0.2%, +0.4%; at level 2 +0.4%, +0.2%, +0.4%
+   trees/floor/adaptive: at level 1 -0.4%, -0.5%, +0.0%; at level 1.5 -0.7%, -0.7%, -0.9%; at level 2 +0.0%, +0.2%, +0.2%
+   average/floor/adaptive: at level 1 +0.0%, +0.0%, +0.0%; at level 1.5 +0.0%, +0.0%, +0.0%; at level 2 +0.0%, +0.0%, +0.0%
+   average/none/share: at level 1 -0.0%, -0.5%, -0.6%; at level 1.5 +0.2%, -0.6%, -0.3%; at level 2 +1.1%, +1.1%, +1.9%
+   YARDSTICK average/all-sales/share: at level 1 +1.9%, +3.7%, +4.2%; at level 1.5 +1.9%, +3.7%, +4.2%; at level 2 +3.1%, +4.5%, +4.8%
+   trees/drop/share: at level 1 +0.4%, +1.1%, +1.7%; at level 1.5 -0.9%, +0.5%, +2.7%; at level 2 -0.2%, -0.0%, +2.4%
+   average/drop/share: at level 1 +0.4%, -0.1%, +1.6%; at level 1.5 +0.1%, +0.1%, +0.4%; at level 2 +0.4%, +0.2%, +1.0%
+   YARDSTICK trees/none/truth: at level 1.375 -0.9%, -0.6%, -0.2%
+   YARDSTICK trees/all-sales/truth: at level 0.875 +1.6%, +0.5%, +0.1%
+
+6. NOT CLAIMED: the first three questions under the other tuners
+   Does believing the record cost money? trees/none/replay against YARDSTICK trees/all-sales/replay
+      from level 1: by product +59.8% to +100.2%, by store +73.1% to +88.9%; measured +81.1%: €74,177.8 against €40,959.4
+      from level 1.5: by product +1.3% to +9.6%, by store -3.7% to +12.4%; measured +5.2%: €43,179.1 against €41,050.6
+      from level 2: by product +12.1% to +27.8%, by store +13.2% to +26.2%; measured +19.2%: €49,552.6 against €41,585.2
+   Does the simple repair pay? trees/floor/replay against trees/none/replay
+      from level 1: by product -50.1% to -36.4%, by store -49.1% to -41.2%; measured -44.5%: €41,189.6 against €74,177.8
+      from level 1.5: by product -6.4% to -3.2%, by store -7.6% to -2.6%; measured -4.9%: €41,059.6 against €43,179.1
+      from level 2: by product -16.3% to -10.3%, by store -15.3% to -12.4%; measured -13.5%: €42,862.9 against €49,552.6
+   Are trees worth it? trees/floor/replay against average/floor/replay
+      from level 1: by product -10.9% to +1.6%, by store -13.4% to -1.1%; measured -4.9%: €41,189.6 against €43,294.4
+      from level 1.5: by product -7.0% to +3.9%, by store -9.3% to +2.1%; measured -1.6%: €41,059.6 against €41,722.9
+      from level 2: by product -1.7% to +5.8%, by store -4.6% to +5.2%; measured +2.0%: €42,862.9 against €42,034.8
+   Does believing the record cost money? trees/none/adaptive against YARDSTICK trees/all-sales/adaptive
+      from level 1: by product +10.8% to +27.4%, by store +13.8% to +33.3%; measured +19.0%: €49,419.9 against €41,535.6
+      from level 1.5: by product +5.7% to +14.6%, by store +7.1% to +17.6%; measured +10.0%: €45,664.6 against €41,516.8
+      from level 2: by product +3.9% to +9.9%, by store +3.5% to +11.9%; measured +6.8%: €44,198.3 against €41,369.1
+   Does the simple repair pay? trees/floor/adaptive against trees/none/adaptive
+      from level 1: by product -19.8% to -8.0%, by store -23.3% to -10.5%; measured -14.2%: €42,402.3 against €49,419.9
+      from level 1.5: by product -11.5% to -4.4%, by store -13.2% to -6.3%; measured -8.0%: €42,002.1 against €45,664.6
+      from level 2: by product -8.0% to -3.2%, by store -8.0% to -4.8%; measured -5.7%: €41,678.1 against €44,198.3
+   Are trees worth it? trees/floor/adaptive against average/floor/adaptive
+      from level 1: by product -8.6% to +4.7%, by store -9.5% to +1.1%; measured -2.3%: €42,402.3 against €43,404.4
+      from level 1.5: by product -8.4% to +5.2%, by store -9.4% to +2.0%; measured -1.8%: €42,002.1 against €42,788.4
+      from level 2: by product -8.5% to +5.5%, by store -9.0% to +2.1%; measured -1.6%: €41,678.1 against €42,344.2
+
+7. NOT CLAIMED, SEEN BEFORE: the first two questions with the moving average
+   Does believing the record cost money? average/none/share against YARDSTICK average/all-sales/share
+      from level 1: by product +9.2% to +22.7%, by store +8.7% to +21.7%; measured +15.0%: €50,335.4 against €43,779.0
+      from level 1.5: by product +1.9% to +17.7%, by store +2.7% to +15.6%; measured +8.9%: €47,658.4 against €43,779.0
+      from level 2: by product -3.2% to +11.7%, by store -1.0% to +11.2%; measured +3.8%: €46,903.2 against €45,190.8
+   Does the simple repair pay? average/floor/share against average/none/share
+      from level 1: by product -10.2% to -7.8%, by store -10.9% to -7.3%; measured -9.1%: €45,772.5 against €50,335.4
+      from level 1.5: by product -6.2% to -3.2%, by store -6.0% to -3.7%; measured -4.9%: €45,335.4 against €47,658.4
+      from level 2: by product -5.2% to -0.8%, by store -5.3% to -2.6%; measured -3.3%: €45,344.7 against €46,903.2
+
+8. NOT CLAIMED: how much of the damage the repair "floor" takes away
+   trees, from the levels 1, 1.5 and 2: 85%, 70%, 53%
+   average (partly SEEN BEFORE), from the levels 1, 1.5 and 2: 70%, 60%, 91%
+
+9. NOT CLAIMED: which view a dashboard picks, by the forecast error on own sales
+   trees, from level 1: none 42.5% and €64,149.0, drop 39.9% and €83,433.9, floor 32.2% and €45,219.2; it picks floor, which costs +0.0% against the cheapest, floor
+   trees, from level 1.5: none 35.5% and €50,100.1, drop 41.1% and €77,111.8, floor 31.9% and €45,521.8; it picks floor, which costs +0.0% against the cheapest, floor
+   trees, from level 2: none 33.0% and €51,697.8, drop 35.5% and €60,548.9, floor 35.3% and €47,416.3; it picks none, which costs +9.0% against the cheapest, floor
+   average (partly SEEN BEFORE), from level 1: none 33.7% and €50,335.4, drop 37.0% and €56,117.0, floor 30.8% and €45,772.5; it picks floor, which costs +0.0% against the cheapest, floor
+   average (partly SEEN BEFORE), from level 1.5: none 31.1% and €47,658.4, drop 35.2% and €52,448.1, floor 31.1% and €45,335.4; it picks none, which costs +5.1% against the cheapest, floor
+   average (partly SEEN BEFORE), from level 2: none 31.5% and €46,903.2, drop 33.1% and €49,732.7, floor 34.3% and €45,344.7; it picks none, which costs +3.4% against the cheapest, floor
+
+10. NOT CLAIMED: dead rows at the end, and how many of them were still wanted
+   trees/none/share, from the levels 1, 1.5 and 2: 0 and 0; 0 and 0; 0 and 0
+   YARDSTICK trees/all-sales/share, from the levels 1, 1.5 and 2: 0 and 0; 0 and 0; 0 and 0
+   trees/floor/share, from the levels 1, 1.5 and 2: 0 and 0; 0 and 0; 0 and 0
+   average/floor/share, from the levels 1, 1.5 and 2: 5 and 5; 5 and 5; 5 and 5
+   trees/floor/share/every-4, from the levels 1, 1.5 and 2: 0 and 0; 0 and 0; 0 and 0
+   trees/floor/replay, from the levels 1, 1.5 and 2: 0 and 0; 0 and 0; 0 and 0
+   trees/none/replay, from the levels 1, 1.5 and 2: 0 and 0; 0 and 0; 0 and 0
+   YARDSTICK trees/all-sales/replay, from the levels 1, 1.5 and 2: 0 and 0; 0 and 0; 0 and 0
+   average/floor/replay, from the levels 1, 1.5 and 2: 5 and 5; 5 and 5; 5 and 5
+   trees/none/adaptive, from the levels 1, 1.5 and 2: 0 and 0; 0 and 0; 0 and 0
+   YARDSTICK trees/all-sales/adaptive, from the levels 1, 1.5 and 2: 0 and 0; 0 and 0; 0 and 0
+   trees/floor/adaptive, from the levels 1, 1.5 and 2: 0 and 0; 0 and 0; 0 and 0
+   average/floor/adaptive, from the levels 1, 1.5 and 2: 5 and 5; 5 and 5; 5 and 5
+   average/none/share, from the levels 1, 1.5 and 2: 31.75 and 31.75; 22.25 and 22.25; 16 and 16
+   YARDSTICK average/all-sales/share, from the levels 1, 1.5 and 2: 0 and 0; 0 and 0; 0 and 0
+   trees/drop/share, from the levels 1, 1.5 and 2: 227 and 227; 0 and 0; 0 and 0
+   average/drop/share, from the levels 1, 1.5 and 2: 13.75 and 13.75; 21.75 and 21.75; 17.5 and 17.5
+
+11. NOT CLAIMED: the five, if weeks marked as out of stock had been without demand
+   Does believing the record cost money? trees/none/share against YARDSTICK trees/all-sales/share
+      from level 1: by product +21.4% to +35.7%, by store +23.7% to +43.9%; measured +29.6%: €58,846.6 against €45,398.0
+      from level 1.5: by product +4.5% to +16.2%, by store +5.8% to +22.3%; measured +10.4%: €50,132.9 against €45,402.8
+      from level 2: by product +25.1% to +42.6%, by store +29.3% to +42.8%; measured +34.8%: €61,333.8 against €45,514.9
+   Does the simple repair pay? trees/floor/share against trees/none/share
+      from level 1: by product -21.6% to -13.7%, by store -24.5% to -15.5%; measured -18.3%: €48,086.1 against €58,846.6
+      from level 1.5: by product -5.7% to +1.9%, by store -8.7% to -0.0%; measured -2.3%: €48,984.1 against €50,132.9
+      from level 2: by product -21.4% to -14.5%, by store -20.8% to -16.9%; measured -18.6%: €49,921.9 against €61,333.8
+   Are trees worth it? trees/floor/share against average/floor/share
+      from level 1: by product -4.5% to +10.0%, by store -4.0% to +4.4%; measured +1.6%: €48,086.1 against €47,308.2
+      from level 1.5: by product -1.6% to +13.2%, by store -2.0% to +7.9%; measured +4.7%: €48,984.1 against €46,804.6
+      from level 2: by product -0.3% to +14.7%, by store -0.7% to +9.6%; measured +6.1%: €49,921.9 against €47,048.4
+   Does learning anew every 4 weeks pay? trees/floor/share/every-4 against trees/floor/share
+      from level 1: by product -0.5% to +0.2%, by store -0.4% to +0.1%; measured -0.2%: €47,996.2 against €48,086.1
+      from level 1.5: by product +0.2% to +0.8%, by store +0.3% to +1.0%; measured +0.5%: €49,253.5 against €48,984.1
+      from level 2: by product -0.8% to +0.2%, by store -0.7% to +0.2%; measured -0.3%: €49,759.3 against €49,921.9
+   Does tuning by a replay of the shop's own log pay? trees/floor/replay against trees/floor/share
+      from level 1: by product -13.6% to -6.4%, by store -15.4% to -8.1%; measured -10.2%: €43,173.8 against €48,086.1
+      from level 1.5: by product -13.9% to -5.5%, by store -15.2% to -6.9%; measured -10.2%: €44,009.2 against €48,984.1
+      from level 2: by product -12.6% to -3.7%, by store -12.0% to -3.9%; measured -8.3%: €45,767.9 against €49,921.9
+
+12. HOW SMALL A DIFFERENCE CAN A YEAR LIKE THIS SHOW? Half the width of each
+    interval, by product and by store. Then how often a true difference would be
+    claimed in a year as noisy as this one, with calendars as far apart: if the
+    question had to pass the first step of Holm's method, and if only the last. A
+    true one that is just as large as the least that is claimed is measured below it
+    about half the time.
+   1. from level 1: 14.0%, 13.2%
+   1. from level 1.5: 5.8%, 8.1%
+   1. from level 2: 4.9%, 4.7%
+   1. if it is 3%: dearer 0% to 1%, cheaper 0% to 0%
+   1. if it is 5%: dearer 0% to 4%, cheaper 0% to 0%
+   1. if it is 10%: dearer 6% to 19%, cheaper 0% to 2%
+   2. from level 1: 5.4%, 4.5%
+   2. from level 1.5: 3.0%, 3.6%
+   2. from level 2: 1.8%, 1.3%
+   2. if it is 3%: dearer 0% to 0%, cheaper 0% to 0%
+   2. if it is 5%: dearer 0% to 1%, cheaper 0% to 0%
+   2. if it is 10%: dearer 74% to 91%, cheaper 63% to 63%
+   3. from level 1: 6.4%, 4.4%
+   3. from level 1.5: 5.8%, 4.4%
+   3. from level 2: 7.1%, 5.8%
+   3. if it is 3%: dearer 0% to 2%, cheaper 2% to 7%
+   3. if it is 5%: dearer 1% to 22%, cheaper 7% to 18%
+   3. if it is 10%: dearer 48% to 78%, cheaper 56% to 74%
+   4. from level 1: 0.9%, 0.3%
+   4. from level 1.5: 0.5%, 0.4%
+   4. from level 2: 0.7%, 0.4%
+   4. if it is 3%: dearer 0% to 0%, cheaper 22% to 22%
+   4. if it is 5%: dearer 0% to 0%, cheaper 100% to 100%
+   4. if it is 10%: dearer 100% to 100%, cheaper 100% to 100%
+   5. from level 1: 4.3%, 3.3%
+   5. from level 1.5: 4.3%, 2.7%
+   5. from level 2: 4.8%, 3.8%
+   5. if it is 3%: dearer 0% to 2%, cheaper 2% to 7%
+   5. if it is 5%: dearer 5% to 40%, cheaper 12% to 29%
+   5. if it is 10%: dearer 92% to 98%, cheaper 87% to 96%

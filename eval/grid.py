@@ -60,13 +60,13 @@ def run_all(
     return left
 
 
-def loader(cache: Path) -> Callable[[str], Study]:
-    """Reads each study once."""
+def loader(cache: Path, key: object = None) -> Callable[[str], Study]:
+    """Reads each study once. Only the final test has a ``key``."""
     known: dict[str, Study] = {}
 
     def study_of(name: str) -> Study:
         if name not in known:
-            known[name] = load_study(name, cache)
+            known[name] = load_study(name, cache, key)
         return known[name]
 
     return study_of

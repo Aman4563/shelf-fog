@@ -74,7 +74,9 @@ shop could do, and no copy of the log loses the mark. There, `sold` is the deman
   and adjusts itself every 13 weeks. The shops cycle through the three costs of a lost sale. Entries
   that differ in the first or the fixed level only share the 78 shops. So each of the 37 fixed levels
   plays two or three, and each starting level meets all three costs. The trees play in shops of 25
-  rows: in one of 5, trees with up to 200 examples in a leaf would never split. Rows open by
+  rows: in one of 5, trees with up to 200 examples in a leaf would never split. The planners that do
+  things [on later dates](final-test.md#how-it-is-judged) get 78 shops of 80 weeks, because they part from
+  the others only after a year. Rows open by
   the rule above, the one that the evaluation uses. Sales and marks are then changed
   from a period *t* onwards, for four values of *t* in each shop. Every order up to and including *t*,
   and every log handed over by then, must stay the same.
@@ -85,7 +87,9 @@ shop could do, and no copy of the log loses the mark. There, `sold` is the deman
   one, a cache of true demand would give both worlds the same answers and hide itself. A cache must
   be keyed by the content of the log, never by row and period.
 - **Imports.** `scripts/check_wall.py` refuses a module of this package that imports the shop, the
-  evaluation or the recorded sales, or that uses common ways around an import.
+  evaluation or the recorded sales, or that uses common ways around an import. In the evaluation, the
+  scripts and the tests, it refuses the plain ways around
+  [the door of the final test](final-test.md#one-door).
 - **The log itself.** Its fields are a fixed list, and the tests follow every reference from it to
   make sure that it leads to no other data.
 
@@ -180,11 +184,12 @@ real planner with it.
 |---|---|
 | 2021-04-12 to 2022-04-11 | Choosing settings. Scored from 2021-10-18 |
 | 2022-04-18 to 2023-04-10 | Comparing planners |
-| 2023-04-17 to 2024-04-08 | Closed. Kept for a final test |
+| 2023-04-17 to 2024-04-08 | Kept for [the final test](final-test.md). [Part of it was seen before](final-test.md#what-was-seen-before) |
 
-`eval/periods.py` is the only module there that can hand demand to a shop, and it refuses a closed
-week. The replay starts on 2021-04-12 and its stock is never restarted, so by the time the comparison
-begins each planner has lived for a year with its own decisions.
+`eval/periods.py` is the only module there that can hand demand to a shop, and it refuses the last of
+these years to everything but [one door](final-test.md#one-door). The replay starts on 2021-04-12 and its
+stock is never restarted, so by the time the comparison begins each planner has lived for a year with its
+own decisions.
 
 Forecast settings are chosen by their error on recorded sales, with all sales shown and no shop
 involved, so every view gets the same ones. The target of `share` is learned with all sales shown
@@ -192,18 +197,19 @@ too. **Both favour the yardstick that is shown all sales**, so part of the damag
 
 **Heavy runs** use the free machines that GitHub lends to public projects, one machine for all that is
 compared. A push to a branch `runs/rounds-*`, `runs/tune-*`, `runs/grid-*`, `runs/alarms-*` or
-`runs/refits-*` starts one. Anyone can read its log and download its files, so there is a second lock. A
-result is kept only if it was made from the sales up to the week of 10 April 2023, which `eval/pack.py`
-knows by their hash. The tests ask for the closed year, and for the closed days of the fresh-food sales,
-and check that both are refused.
+`runs/refits-*` starts one, and so does one to `runs/rehearsal-*` or `runs/final-*`. Anyone can read its
+log and download its files, so there is a second lock. A result is kept only if it was made from the sales
+up to the week of 10 April 2023, which `eval/pack.py` knows by their hash. For the final test alone it
+knows those up to 8 April 2024. The tests ask for that year in many ways without its door, and for the
+closed days of the fresh-food sales, and check that all are refused.
 
 The grid in `eval/arms.yaml` is run cell by cell. A
 finished cell is reused only if the sales, the code, its settings, the libraries, the kind of machine
 and the commit are the same. The grid doesn't run with changes that are in no commit.
 
 If the cheapest level is 6, it is not used, because a cheaper one may lie beyond. Level 0 is a natural
-end: nobody can order less than nothing. The range was fixed before any cost was seen and won't be
-widened afterwards.
+end: nobody can order less than nothing. The range was fixed before any cost of this repository's
+planners was seen and won't be widened afterwards.
 
 A second, smaller table counts weeks marked as out of stock as weeks without demand. In the main one
 they have no usable record. The second table is printed, and nothing is judged by it.
@@ -216,7 +222,8 @@ evaluation prints how many.
 
 ### How damage is judged
 
-These rules were written down before any planner had run on the real sales.
+These rules were written down before any planner of this repository had run on the real sales;
+[an earlier private trial had](final-test.md#what-was-seen-before).
 
 **Damage** is the cost of a planner that learns from its own sales as they are, divided by the cost
 of the same planner shown all sales, minus 1. It is judged with a lost sale at €1, for the trees and
@@ -229,8 +236,10 @@ the moving average, under the tuner `share`. The other tuner is a cross-check.
 - **For this year and these shops.** The intervals draw products or stores again, 4,000 times. The
   year is one draw, and no interval shows how another year would differ.
 - **Harm from what?** The same two planners also run at their own cheapest fixed level of the tuning
-  period. That is a yardstick. If the damage is there too, hidden demand spoils the forecast. If it
-  isn't clear there, it comes from the swinging tuner.
+  period. That is a yardstick. If the damage is clear there too, not seeing hidden demand costs money
+  even where no tuner moves the level. If it isn't clear there, no cause is shown: it may be the
+  tuner, which keeps moving the level. (Until 26 December 2026 this said that the damage then comes
+  from the tuner, and the judge of the grid still prints that. But what isn't shown is no evidence.)
 - **Ordering too much is not hidden demand.** Extra holding cost, extra lost sales and lost units are
   shown apart. If most of the extra cost is holding cost from any start, the damage is not put down to
   hidden demand.

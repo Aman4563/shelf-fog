@@ -76,8 +76,11 @@ cost.
 | | 2 | −1.8% to −0.5% | −1.9% to −0.6% | −1.3% | €47,132.0, 13 refits | €47,730.2, 2 refits |
 
 They were measured to cost less than both from every start, and all intervals against the usual dates lie
-below zero. That is worth a rule of its own, written before a year that nobody has looked at. It is not a
-result yet, also because of what comes next.
+below zero. That is worth a rule of its own, written before another year is played. It is not a result yet,
+also because of what comes next. [The final test](final-test.md) asks it, on a year of which
+[part was seen before](final-test.md#what-was-seen-before). [Its rehearsal](final-test.md#the-rehearsal)
+played the comparing year on four calendars. There, learning every 4 weeks was measured at −1.3%, +0.1% and
+−1.2% against every 13 weeks, not at the −7.3%, −1.8% and −2.2% above.
 
 ## The dates alone move the cost
 

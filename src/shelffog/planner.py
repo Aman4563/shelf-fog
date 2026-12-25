@@ -11,7 +11,7 @@ from shelffog.level import Cadence, Tuner
 from shelffog.log import ShopLog
 from shelffog.repair import Floats, How, repair
 from shelffog.rules import Rules, Units, whole_units
-from shelffog.trigger import Calendar, Refits
+from shelffog.trigger import Calendar, Refits, falls_due
 
 
 class LevelPlanner:
@@ -24,7 +24,8 @@ class LevelPlanner:
     ``levels`` is the level of each period since then.
 
     ``refits`` says when the forecaster learns anew. By default, that is every ``cadence.refit``
-    periods. ``refitted`` lists these periods, counted from the first order.
+    periods. The tuner has its own interval. After the first year its dates come ``late`` periods
+    later. ``refitted`` and ``tuned`` list these periods, counted from the first order.
     """
 
     def __init__(
@@ -37,13 +38,16 @@ class LevelPlanner:
         level: float,
         all_sales_shown: bool = False,
         refits: Refits | None = None,
+        late: int = 0,
     ) -> None:
         self.forecaster, self.view, self.tuner = forecaster, view, tuner
         self.rules, self.cadence, self.level = rules, cadence, level
         self.all_sales_shown = all_sales_shown
         self.cover = rules.lead + 1
         self.refits: Refits = refits or Calendar(cadence.refit)
+        self.late = late
         self.refitted: list[int] = []
+        self.tuned: list[int] = []
         self.levels: list[float] = []
         self._first = 0
         self._totals: list[Floats] = []
@@ -64,8 +68,9 @@ class LevelPlanner:
             raise ValueError(f"expected period {self._first + asked}, not {t}")
         issued = self.issued if asked else np.full(log.sold.shape, np.nan)
         history = repair(log, self.view, issued / self.cover, self.cadence.window)
-        if asked and asked % self.tuner.every == 0:
+        if asked and falls_due(asked, self.tuner.every, self.late):
             self.level = self.tuner.next(log, self.level, issued, self.rules)
+            self.tuned.append(asked)
         if self.refits.due(log, issued, asked):
             self.forecaster.fit(history, t)
             self.refitted.append(asked)

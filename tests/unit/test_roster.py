@@ -8,10 +8,10 @@ from support.planners import SETTINGS
 
 from shelffog import roster
 from shelffog.forecast import CensoredTrees, CountTrees
-from shelffog.level import STARTS, STEP
+from shelffog.level import LEVELS, STARTS, STEP
 from shelffog.monitor import Usual
 from shelffog.planner import LevelPlanner
-from shelffog.roster import YARDSTICK, Entry, check_label, entries, name_of
+from shelffog.roster import CALENDARS, LATE, WAYS, YARDSTICK, Entry, check_label, entries, name_of
 from shelffog.rules import VN2, Stock
 from shelffog.settings import Settings, read_settings
 from shelffog.shop import Demand, Shop, replay
@@ -23,13 +23,16 @@ ALL = dict(entries(SETTINGS))
 def test_every_combination_is_an_entry() -> None:
     # 4 forecasters, 4 views each, and 3 visible tuners from 3 starting levels, or 37 fixed levels.
     # One of them also learns anew at other times: 13 other calendars and 2 ways to go by alarms.
-    assert len(ALL) == 4 * 4 * (3 * 3 + 37) + 3 * (13 + 2)
+    # The final test runs 18 of them on 3 more calendars: 16 tuned ones, and 2 at each fixed level.
+    # One of the tuned ones learns every 4 weeks as well.
+    later = 3 * (16 * 3 + 2 * 37 + 3)
+    assert len(ALL) == 4 * 4 * (3 * 3 + 37) + 3 * (13 + 2) + later
     assert {entry.every for entry in ALL.values()} == {WEEK}
 
 
 def test_the_ways_to_learn_anew() -> None:
     """Of the trees with "floor" under "share", with a lost sale at one cost. Of nothing else."""
-    found = {name: entry for name, entry in ALL.items() if name.count("/") == 4}
+    found = {name: entry for name, entry in ALL.items() if name.endswith((*WAYS,))}
     assert {name.rpartition("/")[0] for name in found} == {
         f"trees/floor/share/from-{start:.1f}" for start in STARTS
     }
@@ -63,7 +66,74 @@ def test_the_ways_to_learn_anew() -> None:
 def test_without_alarm_levels_only_the_calendars_are_there() -> None:
     for some in (replace(SETTINGS, alarms={}), replace(SETTINGS, spread=None)):
         ways = {name.rpartition("/")[2] for name in entries_of(some) if name.count("/") == 4}
-        assert len(ways) == 13 and not ways & {"on-alarms", "at-every-alarm"}
+        assert ways == {*CALENDARS, *LATE}
+
+
+def later_names() -> dict[str, Entry]:
+    return {name: entry for name, entry in ALL.items() if "late-" in name}
+
+
+def test_who_runs_on_the_later_calendars_of_the_final_test() -> None:
+    """Each of its planners, from each level, on all three. Nobody else."""
+    ways = {}
+    for name in later_names():
+        planner, _, way = name.rpartition("/")
+        assert planner in ALL
+        ways.setdefault(planner, set()).add(way)
+    usual = {"late-3", "late-6", "late-9"}
+    faster = {f"every-4-{way}" for way in usual}
+    tuned = {
+        "trees": {
+            "share": ("none", "drop", "floor", "all-sales"),
+            "replay": ("none", "floor", "all-sales"),
+            "adaptive": ("none", "floor", "all-sales"),
+        },
+        "average": {
+            "share": ("none", "drop", "floor", "all-sales"),
+            "replay": ("floor",),
+            "adaptive": ("floor",),
+        },
+    }
+    wanted = {
+        name_of(forecaster, view, tuner, start): usual
+        for forecaster, tuners in tuned.items()
+        for tuner, views in tuners.items()
+        for view in views
+        for start in STARTS
+    }
+    wanted |= {
+        name_of("trees", view, "truth", level): usual
+        for view in ("none", "all-sales")
+        for level in LEVELS
+    }
+    for start in STARTS:
+        wanted[name_of("trees", "floor", "share", start)] = usual | faster
+    assert ways == wanted
+    assert "YARDSTICK trees/none/truth@1.375/late-3" in ALL
+    assert "trees/floor/share/from-1.5/every-4-late-9" in ALL
+
+
+def test_on_a_later_calendar_all_dates_move_and_nothing_else() -> None:
+    for name, entry in later_names().items():
+        usual, _, way = name.rpartition("/")
+        planner, before = entry.make(VN2), ALL[usual].make(VN2)
+        assert isinstance(planner, LevelPlanner) and isinstance(before, LevelPlanner)
+        weeks, every = int(way[-1]), 4 if way.startswith("every-4") else 13
+        assert planner.late == weeks and before.late == 0
+        assert isinstance(planner.refits, Calendar)
+        assert (planner.refits.every, planner.refits.shift) == (every, weeks % every)
+        assert (planner.level, planner.view) == (before.level, before.view)
+        assert vars(planner.tuner) == vars(before.tuner)
+        assert type(planner.forecaster) is type(before.forecaster)
+        assert replace(entry, make=len, family="") == replace(
+            ALL[usual], make=len, family="", lost=(10,)
+        )
+
+
+def test_the_published_calendars_move_the_refits_only() -> None:
+    for way in CALENDARS:
+        planner = ALL[f"trees/floor/share/from-1.0/{way}"].make(VN2)
+        assert isinstance(planner, LevelPlanner) and planner.late == 0
 
 
 def test_only_the_count_trees_can_read_the_marks() -> None:
@@ -154,6 +224,7 @@ def test_a_missing_setting_leaves_the_planner_out() -> None:
     some = Settings(window=13, targets={"average": {10: 0.1, 4: 0.1}})
     for tuner in ("share", "adaptive"):
         found = {name: entry.lost for name, entry in entries(some) if f"/{tuner}" in name}
+        found = {name: lost for name, lost in found.items() if "late-" not in name}
         assert len(found) == 4 * 3 and set(found.values()) == {(10, 4)}
 
 

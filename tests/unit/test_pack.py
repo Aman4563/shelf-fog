@@ -8,18 +8,23 @@ import pytest
 
 from eval import pack
 from eval.pack import (
+    CLOSED,
     OPEN,
+    PACKED,
     SCORED,
     Refused,
     alarms_files,
     check,
+    final_files,
     grid_files,
     look_back_files,
     put,
     refits_files,
+    rehearsal_files,
     rounds_files,
     tune_files,
 )
+from eval.rule import read_rule
 
 CELL = {
     "stamp": "made-up",
@@ -67,12 +72,14 @@ def test_the_open_dates_are_written_out_here_too() -> None:
     """Not taken from periods.py: a slip there must not open this lock as well."""
     from eval.periods import TUNE, VALIDATE
 
-    early, late = {"rounds", "tune", "look-back", "alarms"}, {"grid", "refits"}
-    assert set(SCORED) == early | late
-    for step, scored in SCORED.items():
+    early, late = {"rounds", "tune", "look-back", "alarms"}, {"grid", "refits", "rehearsal"}
+    assert set(SCORED) == early | late | {"final"}
+    for step in early | late:
         span = TUNE if step in early else VALIDATE
-        assert scored == (span.name, str(span.score_from), str(span.end))
-    assert max(end for _, _, end in SCORED.values()) == "2023-04-10"
+        assert SCORED[step] == (span.name, str(span.score_from), str(span.end))
+    assert max(SCORED[step][2] for step in early | late) == "2023-04-10"
+    assert SCORED["final"] == ("final", "2023-04-17", "2024-04-08")
+    assert not set(OPEN.values()) & set(CLOSED.values())
 
 
 def test_the_cells_of_a_grid_get_out_unchanged(tmp_path: Path) -> None:
@@ -247,6 +254,61 @@ def test_a_refit_result_that_may_not_get_out(
     save(tmp_path / name, result)
     with pytest.raises(Refused, match=why):
         refits_files(tmp_path)
+
+
+LATER = CELL | {
+    "sales": CLOSED["vn2"],
+    "span": "final",
+    "scored_from": "2023-04-17",
+    "scored_to": "2024-04-08",
+}
+
+
+@pytest.mark.parametrize("step", [step for step in SCORED if step != "final"])
+def test_no_other_step_lets_out_a_result_of_the_final_test(step: str, tmp_path: Path) -> None:
+    """Neither as it is, nor if only its sales or only its weeks look like the open ones."""
+    for change in ({}, {"sales": OPEN["vn2"]}, {n: CELL[n] for n in ("scored_from", "scored_to")}):
+        assert pack.refusal(LATER | change, step)
+    assert PACKED[step] is not final_files
+    assert pack.refusal(LATER, "final") is None
+
+
+def through_the_door(folder: Path, step: str) -> None:
+    """Every run that the rule asks for, made up."""
+    rule = read_rule()
+    for cell in rule.cells():
+        known = {"rehearsal": OPEN, "final": CLOSED}[step][cell.study]
+        result = (LATER if step == "final" else CELL) | {"study": cell.study, "sales": known}
+        save(folder / f"{cell.key}.json", result | {"door": {"kind": step, "rule": rule.sha}})
+
+
+STEPS = {"rehearsal": rehearsal_files, "final": final_files}
+
+
+@pytest.mark.parametrize("step", STEPS)
+def test_the_final_test_gets_out_whole_or_not_at_all(step: str, tmp_path: Path) -> None:
+    through_the_door(tmp_path, step)
+    name = "vn2.trees.floor.replay.from-2.0.late-9.json"
+    whole = json.loads((tmp_path / name).read_text())
+    assert len(STEPS[step](tmp_path)) == len(read_rule().cells())
+    (other,) = set(STEPS) - {step}
+    with pytest.raises(Refused, match="stays inside: it was "):
+        STEPS[other](tmp_path)
+    for door in ({}, {"kind": other}, {"rule": "another"}):
+        changed = whole | {"door": whole["door"] | door if door else {}}
+        save(tmp_path / name, changed)
+        with pytest.raises(Refused, match=f"{name} stays inside: it didn't come through the door"):
+            STEPS[step](tmp_path)
+    save(tmp_path / name, whole)
+    save(tmp_path / "one-more.json", whole)
+    with pytest.raises(
+        Refused, match=r"1 runs are missing or too many, one of them one-more\.json"
+    ):
+        STEPS[step](tmp_path)
+    (tmp_path / "one-more.json").unlink()
+    (tmp_path / name).unlink()
+    with pytest.raises(Refused, match=f"1 runs are missing or too many, one of them {name}"):
+        STEPS[step](tmp_path)
 
 
 def test_a_folder_that_was_touched_after_the_run_is_noticed(tmp_path: Path) -> None:
