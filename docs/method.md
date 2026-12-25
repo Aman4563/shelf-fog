@@ -248,6 +248,36 @@ The grid compares planners on the weekly VN2 sales only. Of the [daily dataset](
 rows qualified where 300 were required beforehand. The simulator can still handle daily goods that
 expire.
 
+## The shop in the browser
+
+[`web/src/engine/`](../web/src/engine/) holds the same shop and three of the planners in TypeScript,
+for a page that is not built yet. It plays the 12 rows of the [data file](../web/bundle/), chosen by a
+rule that is written in the file. The rule reads only the sales before the game and which weeks have
+no usable record, never a planner's result. The study had already run its planners on all 599 rows
+over these weeks. A row code is the store and the product: 4-124 is product 124 in store 4.
+
+- The page's shop holds only these rows. So the season factors come from these 12 rows alone. So does
+  the level of `share`: it is one level, worked out from the shelves of all rows in the shop. A
+  planner here need not order what the same planner orders among all 599.
+- The visitor and the three planners start alike on 17 October 2022, with the study's opening stock
+  and the real history before. The 26 weeks up to 10 April 2023 are played.
+- The planners are the moving average of 26 weeks under the views `none` and `floor`, and the same
+  one shown all sales, a yardstick. All use the tuner `share`, from level 1.5.
+- Until the last week was played, a game gives out the visitor's own shop log and nothing else. That
+  stops a page from showing too much by mistake. It doesn't stop a visitor, who can read the data
+  file.
+- Only what these planners need is there: weekly goods that never expire, and rows that are all open
+  from the first week.
+
+The tests let Python's shop and planners play 200 made-up shops and the 12 rows, and compare every
+number of every week, to the last bit, with what TypeScript does. To get there, TypeScript adds long
+rows of numbers in the order that NumPy does.
+
+```sh
+uv run shelffog fetch vn2
+cd web && npm ci && npx playwright install chromium && npm test
+```
+
 ## Checked against known answers
 
 - The [organiser's six order files](../tests/fixtures/official/README.md) must cost exactly what the

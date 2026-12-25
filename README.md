@@ -40,6 +40,9 @@ Too few of its rows are complete enough to build results on: see the
 [How the shop works](docs/method.md) explains the rules, what a planner may see and how that is
 checked.
 
+The shop and three of the planners also exist [in TypeScript](docs/method.md#the-shop-in-the-browser),
+for a page that is not built yet, with a [small data file](web/bundle/) of 12 rows.
+
 There is also a [browser check](web/model-check/README.md) of whether a small forecasting model runs
 well enough on a visitor's own device.
 
