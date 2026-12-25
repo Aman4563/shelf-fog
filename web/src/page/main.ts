@@ -110,6 +110,7 @@ function show(text?: readonly Piece[]): void {
   );
   key(log);
   showTable(log, firstPlayed, ending?.wanted ?? null);
+  $("table").hidden = false;
 
   $("ask").replaceChildren(
     el("b", {}, over ? "Half a year is over" : `Order for week ${now + 3}`),
@@ -136,11 +137,11 @@ const fact = (name: string, value: string | Node) =>
 const tell = (text: readonly Piece[]) => $("said").replaceChildren(...drawn(text));
 const draw = () => picture.draw(log, order ?? 0, ending?.wanted ?? null);
 function measure(): void {
-  picture.measure(weeksPlayed);
+  $("key").hidden = !picture.measure(weeksPlayed).short;
   draw();
 }
 
-/** What the marks of a narrow picture mean. A wide one has room for the words themselves. */
+/** What the short marks of a narrow picture mean. */
 function key({ sold, endedEmpty, nothingToSell }: ShelfLog): void {
   const last = sold.findLast((_, t) => endedEmpty[t] && !nothingToSell[t]);
   $("key").replaceChildren(

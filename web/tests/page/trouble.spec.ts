@@ -80,7 +80,9 @@ test.describe("without scripts", () => {
   test("the page still tells what it is", async ({ page }) => {
     const site = await serve();
     await page.goto(site.url);
-    await expect(page.getByText("so it needs JavaScript")).toBeVisible();
+    const sentence = page.locator("noscript p");
+    await expect(sentence).toBeVisible();
+    expect(await sentence.innerText()).toContain("runs in your browser, so it needs JavaScript.");
     await neverEmpty(page);
     site.close();
   });

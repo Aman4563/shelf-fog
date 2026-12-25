@@ -26,6 +26,32 @@ for (const width of [320, 390, 768, 960, 1440, 1920]) {
   });
 }
 
+for (const width of [320, 390, 600, 960, 1100, 1280, 1440]) {
+  test(`the mark of a sold-out week stays in its week at ${width}, whatever its number`, async ({
+    open,
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 700 });
+    for (const [product, units] of [["60-23", 40], ["60-23", 120], ["4-124", 9]] as const) {
+      await open(`?product=${product}`);
+      await order(page, 0);
+      await order(page, 0);
+      await page.locator("#units").fill(String(units));
+      await page.locator("#rush").click();
+      await expect(page.locator("#go")).toHaveText("Lift the fog");
+      const wide = await page.evaluate(() => {
+        const names = [...document.querySelectorAll<HTMLElement>(".rail span:not(.past)")];
+        const pitch = names[1]!.offsetLeft - names[0]!.offsetLeft;
+        const marks = [...document.querySelectorAll<HTMLElement>("#marks span")];
+        return marks.map((mark) => ({ text: mark.innerText, over: mark.offsetWidth - pitch }));
+      });
+      expect(wide.length).toBeGreaterThan(1);
+      expect(wide.filter(({ over }) => over > 1)).toEqual([]);
+      await expect(page.locator("#key")).toBeVisible({ visible: !wide[0]!.text.includes("wanted") });
+    }
+  });
+}
+
 for (const viewport of [PHONE, { width: 320, height: 568 }]) {
   test.describe(`on a phone of ${viewport.width} by ${viewport.height}`, () => {
     test.use({ viewport, hasTouch: true, isMobile: true });
