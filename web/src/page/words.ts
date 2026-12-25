@@ -42,6 +42,17 @@ export function week(log: ShelfLog, t: number, ending?: Ending | null): Piece[] 
   return [name, { pack: "sold" }, `${sold} sold, `, { pack: "left" }, `${left} left over.`];
 }
 
+/** What the packs of the lifted picture stand for. */
+export const KEY: readonly Piece[] = [
+  "One pack is one unit: ",
+  { pack: "sold" },
+  "sold, ",
+  { pack: "left" },
+  "left over, ",
+  { pack: "missed" },
+  "missed.",
+];
+
 /** The title of the end, what stands below it, and why even that number has a limit. */
 export function outcome(log: ShelfLog, ending: Ending) {
   const { wanted, sold, missed, empty, hid } = totals(log, ending);

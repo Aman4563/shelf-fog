@@ -7,7 +7,7 @@ import type { Ending, ShelfLog } from "./messages";
 import { createPicture } from "./picture";
 import { savedOrders, saveOrders } from "./saved";
 import { monday, showTable } from "./table";
-import { average, before, euro, outcome, week, type Piece } from "./words";
+import { average, before, euro, KEY, outcome, week, type Piece } from "./words";
 
 const product = new URLSearchParams(location.search).get("product");
 const keeper = createKeeper(product);
@@ -92,7 +92,7 @@ function show(text?: readonly Piece[]): void {
     $("lead").textContent = opening.lead;
   }
 
-  latest = text ?? (ending ? [] : now > 0 ? week(log, now - 1) : [before(log)]);
+  latest = text ?? (ending ? KEY : now > 0 ? week(log, now - 1) : [before(log)]);
   tell(latest);
   const [arriving, following] = log.transit[now]!;
   $("facts").replaceChildren(

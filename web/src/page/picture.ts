@@ -32,7 +32,6 @@ interface Layout {
   words: Box[];
 }
 
-
 export interface Picture {
   /** Read the sizes again: after a change of the window, of the text or of the font. */
   measure(weeks: number): void;
@@ -248,10 +247,11 @@ export function createPicture(): Picture {
 
     // ---- known stock stands in the fog as outlines, in the week in which it can be sold ----
     const paper = "rgb(235 239 232 / 90%)";
+    const dashes = wide ? [4, 3] : [2.5, 1.5];
     const looks = [
       hollow("#2a5a42", wide ? 1.75 : 1.25, [], paper),
-      hollow("#2a5a42", wide ? 1.5 : 1, [4, 3], paper),
-      hollow("#0c2419", wide ? 2 : 1.5, [4, 3], "#fff"),
+      hollow("#2a5a42", wide ? 1.5 : 1, dashes, paper),
+      hollow("#0c2419", wide ? 2 : 1.25, dashes, "#fff"),
     ];
     coming.forEach((packs, i) => stack(weeks.length + i, 0, packs, looks[i]!));
     pen.setLineDash([]);
