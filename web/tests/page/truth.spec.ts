@@ -14,7 +14,10 @@ const button = (page: Page, price: number) =>
 
 /** Reads what a visitor can read. */
 async function read(page: Page): Promise<Shown> {
-  const text = (id: string) => page.locator(id).innerText();
+  const text = async (id: string) => {
+    await expect(page.locator(id)).toBeVisible(); // a hidden part has a text too, but no reader
+    return page.locator(id).innerText();
+  };
   const prices: Shown["prices"] = {};
   for (const price of PRICES) {
     await button(page, price).check();
@@ -64,7 +67,7 @@ async function wrongBars(page: Page, f: Facts): Promise<string[]> {
   const offs = f.forecasts.map(({ forecast, sold, wanted }) => [sold - forecast, wanted - forecast]);
   const [high, low] = [Math.max(1, ...offs.flat()), Math.min(-1, ...offs.flat())];
   for (const [id, by] of [["bysales", 0], ["bydemand", 1]] as const) {
-    const { tall, zero, bars } = await page.locator(`#${id}`).evaluate((svg) => {
+    const { tall, zero, bars, mist } = await page.locator(`#${id}`).evaluate((svg) => {
       const top = svg.getBoundingClientRect().top;
       const place = (part: Element) => {
         const box = part.getBoundingClientRect();
@@ -73,8 +76,16 @@ async function wrongBars(page: Page, f: Facts): Promise<string[]> {
       const parts = [...svg.children].filter(({ tagName }) => tagName === "rect").map(place);
       const [line] = parts.splice(-1);
       const middles = Object.values(Object.groupBy(parts.filter(({ kind }) => kind !== "url(#mist)"), ({ x }) => Math.round(x)));
-      return { tall: svg.getBoundingClientRect().height, zero: line!.up, bars: middles as { kind: string; up: number; down: number }[][] };
+      return {
+        tall: svg.getBoundingClientRect().height,
+        zero: line!.up,
+        bars: middles as { kind: string; up: number; down: number }[][],
+        mist: parts.filter(({ kind }) => kind === "url(#mist)").length,
+      };
     });
+    // In the report, fog lies above each forecast with a week that ended empty.
+    const dark = f.forecasts.filter((one) => one.dark).length;
+    if (mist !== (by === 0 ? dark : 0)) wrong.push(`${id}: ${mist} bars with fog instead of ${dark}`);
     const unit = tall / (high - low);
     fits(`${id}, the line of the forecast`, zero, high * unit);
     offs.forEach((off, k) => {
@@ -136,6 +147,7 @@ test("the sentences that never change fit the data file", async ({ open }) => {
   expect(text).toContain(`A missed sale costs ${euro(PRICES[0]!)}, but nobody`);
   expect([rows.length, weeksPlayed]).toEqual([12, 26]);
   expect(text).toContain("You ran one shelf of a shop with twelve: the other eleven ordered");
+  expect(text).toContain("The orders are the same at every price, yours and the planners’.");
   expect(text).toContain("the weekly sales of twelve products");
   const { about } = shop as unknown as { about: { changes: string } };
   expect(text).toContain(`among the study’s ${about.changes.match(/of the (\d+) rows/)![1]} shelves`);

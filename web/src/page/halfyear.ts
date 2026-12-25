@@ -33,7 +33,7 @@ export function createHalfYear(
   const averages = shop.rows.map((_, i) => pastAverage(shop, i));
 
   // One game for each price of a missed sale. The visitor's shop is the same in all of them. The
-  // planners aim at another share of empty shelves for each price, so they order anew.
+  // planners aim at another share of empty shelves for each price, so each price has its own run.
   const { lostSaleCosts, startLevel, targets, window } = shop.settings;
   const games = lostSaleCosts.map((cost) => createGame(shop, demand, cost));
   const game = games[0]!;

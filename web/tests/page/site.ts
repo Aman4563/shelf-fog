@@ -27,13 +27,13 @@ export interface Site {
   close(): void;
 }
 
-/** `changes` go by a part of the file's name. */
+/** `changes` go by a pattern for the file's name. */
 export async function serve(changes: Record<string, Change> = {}): Promise<Site> {
   const server = createServer(({ url = "/" }, answer) => {
     const name = new URL(url, "http://here").pathname.replace(/\/$/, "/index.html");
     const file = join(DIST, name);
     if (!file.startsWith(DIST) || !existsSync(file)) return void answer.writeHead(404).end();
-    const change = Object.entries(changes).find(([part]) => name.includes(part))?.[1];
+    const change = Object.entries(changes).find(([pattern]) => RegExp(pattern).test(name))?.[1];
     const body = change ? change(readFileSync(file, "utf8")) : readFileSync(file);
     if (body === null) return void answer.writeHead(404).end();
     answer.writeHead(200, { "content-type": KINDS[extname(file)]! }).end(body);

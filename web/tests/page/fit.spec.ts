@@ -149,6 +149,30 @@ test("nothing moves when a visitor asks for that", async ({ open, page }) => {
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
 });
 
+for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE })) {
+  test(`nothing jumps while a ${name} opens, or when a week ends`, async ({ open, page }) => {
+    await page.setViewportSize(viewport);
+    await page.addInitScript(() => {
+      const jumps: string[] = [];
+      new PerformanceObserver((list) => {
+        for (const entry of list.getEntries() as (PerformanceEntry & {
+          value: number;
+          sources: { node: Element | null }[];
+        })[]) {
+          const what = entry.sources.map(({ node }) => node?.id || node?.className || node?.nodeName);
+          if (entry.value > 0.01) jumps.push(`${entry.value.toFixed(3)}: ${what.join(", ")}`);
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+      Object.assign(window, { jumps });
+    });
+    await open();
+    await order(page, 12);
+    await order(page, 0);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => (window as unknown as { jumps: string[] }).jumps)).toEqual([]);
+  });
+}
+
 test("the start needs under 250 KB, all from here, and leaves no cookie", async ({ page }) => {
   const site = await serve();
   const files: { name: string; size: number }[] = [];

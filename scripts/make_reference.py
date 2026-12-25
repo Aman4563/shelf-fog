@@ -262,12 +262,17 @@ def sums() -> dict[str, Any]:
 
 
 def among_all(study: Study, at: list[int], lost: int) -> dict[str, Any]:
-    """Units that the same planners order for these rows in the study's shop, with all its rows."""
-    found = {}
+    """What the same planners order and pay for these rows in the study's shop of 599."""
+    past, found = study.past(GAME), {}
     for view, name in PLANNERS.items():
         shop, log = study.open(GAME, lost, view == "all-sales")
         done = replay_with_notes(shop, name, log)
-        found[view] = done.log.ordered[at][:, study.past(GAME) :].sum(axis=1).tolist()
+        assert isinstance(done.planner, LevelPlanner)  # noqa: S101
+        found[view] = {
+            "units": done.log.ordered[at][:, past:].sum(axis=1).tolist(),
+            "cost": shop.ledger().cost[at].sum(axis=1).tolist(),
+            "level": done.planner.levels,
+        }
     return found
 
 

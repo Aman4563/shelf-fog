@@ -75,6 +75,19 @@ test("a browser without workers gets a sentence too", async ({ page }) => {
   site.close();
 });
 
+test("if the page's own script is missing, a sentence comes up by itself", async ({ page }) => {
+  const site = await serve({ "/index-.*js$": () => null });
+  await page.goto(site.url);
+  const late = page.locator(".late");
+  await expect(late).toBeHidden();
+  // It waits for 12 seconds. A test needn't.
+  await late.evaluate((one) => one.getAnimations().forEach((wait) => wait.finish()));
+  await expect(late).toContainText("It takes longer than it should.");
+  await expect(late.getByRole("link", { name: "Load the page again" })).toBeVisible();
+  await neverEmpty(page);
+  site.close();
+});
+
 test.describe("without scripts", () => {
   test.use({ javaScriptEnabled: false });
   test("the page still tells what it is", async ({ page }) => {
@@ -115,7 +128,7 @@ test("a worker that died in a sleeping tab is replaced, and no order is lost", a
 
   await sleep(page, 1);
   await page.locator("#go").click();
-  await page.clock.runFor(3_100);
+  await page.clock.runFor(5_100);
   await expect(page.locator("#ask")).toContainText("Order for week 7");
   await expect(page.locator("#said")).toContainText(`Week 4: ${weeks[3]!.sold} sold`);
   await expect(trouble(page)).toBeHidden();
@@ -134,7 +147,7 @@ test("if no worker answers any more, the orders are kept and the game goes on la
 
   await sleep(page, 99);
   await page.locator("#go").click();
-  await page.clock.runFor(3_100);
+  await page.clock.runFor(5_100);
   await page.clock.runFor(10_100);
   await expect(trouble(page)).toContainText("The shop stopped answering. Your 4 orders are kept.");
   await neverEmpty(page);

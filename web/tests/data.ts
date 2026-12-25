@@ -63,8 +63,8 @@ export interface Game12 {
   orders: number[][];
   visitor: Played;
   planners: Record<View, Planned>;
-  /** Units that the same planners order for each row in the study's shop, with all 599 rows. */
-  amongAll: Record<View, number[]>;
+  /** What the same planners order and pay for each row in the study's shop, with all 599 rows. */
+  amongAll: Record<View, { units: number[]; cost: number[]; level: number[] }>;
 }
 
 /** A half year of a page's visitor, played and measured by Python. */
