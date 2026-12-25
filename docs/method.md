@@ -259,6 +259,11 @@ over these weeks. A row code is the store and the product: 4-124 is product 124 
 - The page's shop holds only these rows. So the season factors come from these 12 rows alone. So does
   the level of `share`: it is one level, worked out from the shelves of all rows in the shop. A
   planner here need not order what the same planner orders among all 599.
+- The page opens with one of the 12 products: the middle one of the three that sold fastest before the
+  game, by their mean over the last 13 weeks. That is 4-124 with 12.5 a week, between 60-23 with 30.5
+  and 61-39 with 3. Eight of the others sold about one a week or less, and such a shelf shows little.
+  This rule was written down before the page showed any cost. It looks at past sales alone, but the
+  study had already run its planners on this row, as on all 599.
 - The visitor and the three planners start alike on 17 October 2022, with the study's opening stock
   and the real history before. The 26 weeks up to 10 April 2023 are played.
 - The planners are the moving average of 26 weeks under the views `none` and `floor`, and the same
