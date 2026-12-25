@@ -94,6 +94,7 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
     const [soon, late] = [await waits(a), await waits(b)].map((all) =>
       middle(empty.filter((week) => week < 24).map((week) => all[week + 1]!)),
     );
+    console.log(`times: ${name} ${soon!.toFixed(1)} ${late!.toFixed(1)}`);
     expect(Math.abs(late! - soon!), "milliseconds between two answers").toBeLessThan(50);
     // Only the shop's own log was ever sent, and it knows no demand.
     for (const message of await heard(a)) {

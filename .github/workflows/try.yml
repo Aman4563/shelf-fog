@@ -1,0 +1,43 @@
+name: Try
+
+# The whole set of the page's tests before it goes into the pull request, and the two that compare
+# times many times over. Runs on throwaway branches only.
+on:
+  push:
+    branches: ["runs/page-try*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        what:
+          - npm test
+          - npx playwright test tests/page/fog.spec.ts --project chromium -g "40 more people" --repeat-each 40 --workers 4
+          - npx playwright test tests/page/fog.spec.ts --project webkit -g "40 more people" --repeat-each 20 --workers 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - run: uv sync --locked
+      - run: for i in 1 2 3 4 5 6 7 8 9 10; do uv run shelffog fetch vn2 && exit 0; sleep 30; done; exit 1
+      - run: npm ci --prefix web
+      - run: npx playwright install --with-deps chromium webkit
+        working-directory: web
+      - run: ${{ matrix.what }}
+        working-directory: web
