@@ -1,5 +1,7 @@
 // Plants one fault after another in the page and lists the tests that notice it.
 // node faults.mjs [shard/of]
+// Runs in web/, with faults.config.ts beside it and faults.yml in .github/workflows/. faults.without.json
+// can name faults to leave out.
 import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
@@ -101,7 +103,7 @@ const FAULTS = [
     "shared ? shared.levels[asked]! : own()", "shared ? shared.levels[Math.min(asked + 1, 25)]! : own()"],
   ["the planners learn the season from the one shelf alone", "src/page/halfyear.ts",
     "oneShelf(shop, demand, row), price, known)", "oneShelf(shop, demand, row), price)"],
-  ["the forecast from the visitor's record expects the season of the planner shown everything", "src/page/halfyear.ts",
+  ["the forecast from the visitor's record expects the season of the planner that sees missed sales", "src/page/halfyear.ts",
     "}, known.none);", '}, known["all-sales"]);'],
   ["the forecast from the visitor's record learns the season from this one shelf", "src/page/halfyear.ts",
     "}, known.none);", "});"],
@@ -116,9 +118,60 @@ const FAULTS = [
   ["the heading promises that the price decides", "index.html",
     "Does it matter what the record hides?", "Does it matter? That depends on what a missed sale costs."],
   ["the page names another number of shelves", "index.html",
-    "from all 599 shelves of the study. You", "from all 12 shelves of the study. You"],
+    "from all 599 shelves of the study, which", "from all 12 shelves of the study, which"],
   ["a planner has a name that says the opposite", "src/page/words.ts", "\"Planner that corrects sold-out weeks\"", "\"Planner that believes sold-out weeks\""],
   ["each missing file is called the sales file", "src/page/main.ts", "A data file is missing", "The sales file is missing"],
+  // ---- the one shelf in its place, and the small repairs beside it ----
+  ["the answer comes later the more sales were missed", "src/page/worker.ts",
+    "    say({ log: half.log(), ending: ask.lift ? half.ending() : null });\n",
+    `    const seen = half.log();
+    const last = seen.sold.length - 1;
+    const missed = last < 0 ? 0 : demand.wanted[Math.max(shop.rows.indexOf(seen.product), 0)]![last]! - seen.sold[last]!;
+    await new Promise((done) => setTimeout(done, 40 * missed));
+    say({ log: half.log(), ending: ask.lift ? half.ending() : null });\n`],
+  ["'never more than' looks at the last 6 of the 13 weeks", "src/page/words.ts",
+    "Math.max(...log.before)", "Math.max(...log.before.slice(-6))"],
+  ["the line that tells each week is not read out", "index.html", 'id="said" role="status"', 'id="said"'],
+  ["who paid as much as a planner is told they paid less than all three", "src/page/words.ts",
+    "cost(bills.you) < cost(bills[view])", "cost(bills.you) <= cost(bills[view])"],
+  ["who paid less than one planner is told they paid less than all three", "src/page/words.ts",
+    "PLANNERS.every((view) => cost(bills.you)", "PLANNERS.some((view) => cost(bills.you)"],
+  ["nothing says that the visitor paid less than all three planners", "src/page/ending.ts",
+    '$("won").textContent = won(ending, price, holdCost);', '$("won").textContent = "";'],
+  ["the sums of all shelves stay those of the first price", "src/page/ending.ts",
+    "everywhere(ending, price, holdCost)", "everywhere(ending, prices[0]!, holdCost)"],
+  ["the planners' saving on all shelves is measured by their own bill", "src/page/words.ts",
+    "(100 * (paid - same)) / same", "(100 * (paid - same)) / paid"],
+  ["on all shelves the wrong planner paid less", "src/page/words.ts",
+    "      : gap > 0\n", "      : gap < 0\n"],
+  ["on all shelves a gap of 5% hardly matters", "src/page/words.ts", "< 3 * all;", "< 6 * all;"],
+  ["sums in whole euros are cut off, not rounded", "src/page/words.ts",
+    "Math.round(tenths / 10).toLocale", "Math.floor(tenths / 10).toLocale"],
+  ["what the season did on all shelves is said of this one", "src/page/words.ts",
+    "dearer(bills, withoutSeason)", "dearer(opened.planners, opened.withoutSeason)"],
+  ["the planners that paid less with the season are counted", "src/page/words.ts",
+    "cost(paid[view]) > cost(without[view])", "cost(paid[view]) < cost(without[view])"],
+  ["the bills without the season are those of the first product", "src/page/halfyear.ts",
+    "study.withoutSeason[shop.rows[row]!]!", "study.withoutSeason[shop.rows[0]!]!"],
+  ["the yardstick sounds as if it knew the future", "src/page/words.ts",
+    'about: "week by week, afterwards; no shop can"', 'about: "knows what people will want"'],
+  ["the button lifts the fog right after the last order", "src/page/main.ts", "const PAUSE = 500;", "const PAUSE = 0;"],
+  ["half a second after the last order, the next click of a busy finger lifts the fog", "src/page/main.ts",
+    "if (performance.now() < resting) resting = performance.now() + PAUSE;", "if (performance.now() < resting) return;"],
+  ["the key explains orange bars that aren't there", "src/page/ending.ts",
+    '$("orange").hidden = $("bydemand").querySelector("[fill=\'url(#missed)\']") === null;', '$("orange").hidden = false;'],
+  ["the key doesn't explain the hatched bars", "src/page/ending.ts",
+    '$("hatched").hidden = $("bysales").querySelector("[fill=\'url(#mist)\']") === null;', '$("hatched").hidden = true;'],
+  ["a visitor's own few colours take the line of the forecast away", "src/page/style.css",
+    "  .half .zero { fill: CanvasText; }\n", ""],
+  ["a visitor's own few colours take the dash before \"forecast\" away", "src/page/style.css",
+    "  .line::before { background: CanvasText; }\n", ""],
+  ["the link for somebody in a hurry leads nowhere", "index.html", 'href="#short"', 'href="#brief"'],
+  ["fog lies behind the new link", "src/page/picture.ts", '".mark, .what, .banner', '".mark, .banner'],
+  ["nothing says that starting again brings the same half year", "index.html",
+    '<small id="same">the same half year</small>', '<small id="same"></small>'],
+  ["the study's trees are taken for the planners of the page", "findings.ts",
+    "not with the planners of this page", "like the planners of this page"],
 ];
 
 // Faults that no test of this round looks for, by name.

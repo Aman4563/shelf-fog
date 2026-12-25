@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       max-parallel: 5
       matrix:
-        shard: ["1/1"]
+        shard: ["1/9", "2/9", "3/9", "4/9", "5/9", "6/9", "7/9", "8/9", "9/9"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
