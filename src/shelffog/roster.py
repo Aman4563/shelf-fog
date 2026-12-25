@@ -123,7 +123,7 @@ def watch_of(settings: Settings, name: str, cover: int) -> Watch:
         settings.targets[name][LOST[0]],
     )
     if spread is None:
-        raise ValueError("the censored score needs a spread")
+        raise ValueError("reading an empty shelf as 'at least' needs a spread")
     return Watch(monitors(cover, planned, alarms.usual, spread), alarms.together)
 
 

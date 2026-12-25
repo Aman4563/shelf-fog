@@ -181,12 +181,13 @@ def real_result(run: Run, study: Study, registry: Registry) -> dict[str, Any]:
 
 
 def numbers(name: str, log: ShopLog, issued: Floats, past: int) -> dict[str, Any]:
-    """What each number is made of, on the mornings whose three weeks lie in the scored year.
+    """What each number is made of, on the mornings whose three weeks lie in the scored year. The
+    plain score is among them.
 
     ``above`` and ``below`` are [row, morning]. The number of a morning is one sum by the other.
     """
     # A score doesn't depend on how far a forecast usually misses.
-    made = numbers_of(name.partition("/")[0], read_settings(), Usual(1.0, 0.0))
+    made = numbers_of(name.partition("/")[0], read_settings(), Usual(1.0, 0.0), with_score=True)
     first, last = VALIDATE.scored.start + VN2.lead + 1, VALIDATE.periods
     found = {}
     for one in made:

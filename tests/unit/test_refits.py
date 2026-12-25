@@ -24,7 +24,16 @@ from eval.refits import (
 )
 from eval.studies import Study
 from shelffog.level import STARTS
-from shelffog.monitor import CENSORED, EMPTY, IN_STOCK, SALES, monitors
+from shelffog.monitor import (
+    CENSORED,
+    EMPTY,
+    IN_STOCK,
+    SALES,
+    SCORE,
+    CensoredScore,
+    Usual,
+    monitors,
+)
 from shelffog.monitor import KINDS as SUSPECTS
 from shelffog.registry import Registry
 from shelffog.roster import ROSTER
@@ -101,8 +110,10 @@ def test_a_watched_planner_says_what_its_numbers_are_made_of(study: Study, tmp_p
     assert np.array_equal(weekly["cost"], life.ledger.cost[:, SCORED])
     assert np.sum(weekly["cost"], axis=1).tolist() == result["cost"]
     # On these mornings all three weeks lie in the scored year. They begin in weeks 53 to 102.
-    made = {one.name: one for one in monitors(3, 0.15, SETTINGS.alarms["trees"].usual, 0.5)}
-    assert set(weekly["numbers"]) == set(NUMBERS)
+    usual, spread = SETTINGS.alarms["trees"].usual, SETTINGS.spread or 0
+    made = {one.name: one for one in monitors(3, 0.15, usual, spread)}
+    made[SCORE] = CensoredScore(3, Usual(1, 0), spread)
+    assert set(weekly["numbers"]) == {*NUMBERS, SCORE}
     for name, parts in weekly["numbers"].items():
         above, below = np.array(parts["above"]), np.array(parts["below"])
         assert above.shape == below.shape == (24, 50)
@@ -124,7 +135,7 @@ def test_a_planner_that_believes_its_record_has_scores_but_no_alarm_levels(
     result = real_result(
         dict(real_runs())["average.none.share.from-1.5"], study, Registry(tmp_path)
     )
-    assert set(result["weekly"]["numbers"]) == set(NUMBERS) and "alarms" not in result
+    assert set(result["weekly"]["numbers"]) == {*NUMBERS, SCORE} and "alarms" not in result
 
 
 def test_a_yardstick_has_its_weekly_cost_and_nothing_to_watch(study: Study, tmp_path: Path) -> None:

@@ -24,6 +24,7 @@ from shelffog.repair import Floats
 from shelffog.rules import Flags, Units
 
 SALES, IN_STOCK, EMPTY, CENSORED = "sales", "in-stock", "empty", "censored"
+SCORE = "score"  # not one of the four. See ``CensoredScore``.
 KINDS = ("none", "demand_fell", "demand_rose", "shelf_hides")
 WINDOW = 13  # periods that an alarm looks back over
 LEAST = 6  # forecasts in the window that can be judged, or the row isn't watched yet
@@ -170,13 +171,12 @@ class InStockError(SalesError):
         return counted
 
 
-class CensoredScore(SalesError):
-    """The score that reads an empty shelf as "at least this many".
+class CensoredError(SalesError):
+    """The error that reads an empty shelf as "at least this many".
 
-    Demand of one period is taken as negative binomial around its share of the forecast, as in
-    ``loss.py``. ``score`` is minus the logarithm of the chance of the record: P(D = x) for a period
-    that left goods, and P(D >= x) for one that ended empty. ``drift`` compares the forecast with
-    the sales, or with the number to be expected behind them where the shelf emptied.
+    A period that left goods counts with its sales. One that ended empty counts with the number to
+    be expected behind it, E[D | D >= x]. For that, demand of one period is taken as negative
+    binomial around its share of the forecast, as in ``loss.py``.
 
     Each period is judged by itself. To call the whole total "at least" as soon as one period ended
     empty would overshoot, because it forgets which one was cut off.
@@ -200,6 +200,18 @@ class CensoredScore(SalesError):
         gradient, _ = slopes(found.sold.astype(np.float64), found.empty, mean, self.spread)
         taken: Floats = (mean - gradient * (1 + self.spread * mean)).sum(axis=2)
         return taken
+
+
+class CensoredScore(CensoredError):
+    """The plain score behind that reading, which is a trap. It isn't one of the four numbers.
+
+    It is minus the logarithm of the chance of the record: P(D = x) for a period that left goods,
+    and P(D >= x) for one that ended empty. For the same forecast and week, it is lowest if the
+    forecast is right. But P(D >= x) is never smaller than P(D = x). So from week to week it looks
+    best when the shelves are emptiest, whatever the forecast is worth.
+    """
+
+    name = SCORE
 
     def parts(self, log: ShopLog, issued: Floats, t: int) -> tuple[Floats, Floats]:
         found = totals(log, issued, t, self.cover, self.cover)
@@ -244,7 +256,7 @@ def monitors(cover: int, planned: float, usual: Usual, spread: float) -> list[Mo
         SalesError(cover, usual),
         InStockError(cover, usual),
         EmptyShare(cover, planned),
-        CensoredScore(cover, usual, spread),
+        CensoredError(cover, usual, spread),
     ]
 
 

@@ -45,6 +45,7 @@ from shelffog.monitor import (
     KINDS,
     REST,
     Alarm,
+    CensoredScore,
     Levels,
     Monitor,
     Usual,
@@ -161,12 +162,18 @@ def misses(log: ShopLog, issued: Floats, first: int, cover: int) -> tuple[Floats
     return found.forecast[found.usable], missed[found.usable]
 
 
-def numbers_of(forecaster: str, settings: Settings, usual: Usual) -> list[Monitor]:
-    """The four numbers for a planner with this forecaster and the tuner "share"."""
+def numbers_of(
+    forecaster: str, settings: Settings, usual: Usual, with_score: bool = False
+) -> list[Monitor]:
+    """The four numbers for a planner with this forecaster and the tuner "share".
+
+    ``with_score`` adds the plain score, which nobody should watch.
+    """
     if settings.spread is None:
-        raise StudyError("the censored score needs a spread")
-    planned = settings.targets[forecaster][LOST[0]]
-    return monitors(VN2.lead + 1, planned, usual, settings.spread)
+        raise StudyError("reading an empty shelf as 'at least' needs a spread")
+    planned, cover = settings.targets[forecaster][LOST[0]], VN2.lead + 1
+    made = monitors(cover, planned, usual, settings.spread)
+    return [*made, CensoredScore(cover, usual, settings.spread)] if with_score else made
 
 
 def look(
@@ -206,13 +213,17 @@ def watching(alarms: AlarmSettings) -> dict[str, Levels]:
 
 
 def choose(
-    study: Study, forecaster: str, settings: Settings
+    study: Study, forecaster: str, settings: Settings, usual: Usual | None = None
 ) -> tuple[AlarmSettings, dict[str, Any]]:
-    """The levels of one forecaster, and the numbers that they were chosen by."""
+    """The levels of one forecaster, and the numbers that they were chosen by.
+
+    How far a forecast usually misses is learned here too, unless it is given.
+    """
     done = [played(study, forecaster, start) for start in STARTS]
     past, first = study.past(TUNE), TUNE.scored.start
-    pairs = [misses(log, issued, past + first, VN2.lead + 1) for log, issued in done]
-    usual = usual_miss(*(np.concatenate(part) for part in zip(*pairs, strict=True)))
+    if usual is None:
+        pairs = [misses(log, issued, past + first, VN2.lead + 1) for log, issued in done]
+        usual = usual_miss(*(np.concatenate(part) for part in zip(*pairs, strict=True)))
     made = numbers_of(forecaster, settings, usual)
     runs = [look(log, issued, made, past, first) for log, issued in done]
     years = sum(int(run.seen[:, run.first :].sum()) for run in runs) / YEAR

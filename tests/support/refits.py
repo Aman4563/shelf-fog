@@ -12,7 +12,7 @@ from eval.changes import KINDS, Change
 from eval.measure import code_digest, settings_of
 from eval.refits import COMPARED, WATCHING, YARDSTICKS, real_runs
 from shelffog.level import STARTS
-from shelffog.monitor import CENSORED, EMPTY, IN_STOCK, SALES
+from shelffog.monitor import CENSORED, EMPTY, IN_STOCK, SALES, SCORE
 from shelffog.roster import REFITTED, name_of
 from support.planners import SETTINGS
 
@@ -52,7 +52,10 @@ def way_of(name: str) -> str:
 def real(
     costs: Mapping[str, int | list[int]] | None = None, follows: tuple[str, ...] = ()
 ) -> Files:
-    """``costs``: per row, by the way to learn anew. ``follows``: numbers that follow the cost."""
+    """``costs``: per row, by the way to learn anew. ``follows``: numbers that follow the cost.
+
+    The plain score falls when more shelves empty.
+    """
     given = {"on-alarms": USUAL, "every-4": USUAL, **(costs or {})}
     rng = np.random.default_rng(3)
     wave = np.sin(np.arange(52) * 1.3)
@@ -81,14 +84,18 @@ def real(
             result["weekly"] = {"cost": (100 + extra * np.ones((ROWS, 52))).tolist()}
         if name in WATCHING:
             three = np.convolve(wave, np.ones(3), "valid")
+            slow = np.cos(np.arange(50) * 0.9)
             result["weekly"]["numbers"] = {
                 number: {
                     "above": (
-                        5 + (three if number in follows else 0) + rng.normal(0, 0.5, (ROWS, 50))
+                        5
+                        + (three if number in follows else 0)
+                        + {EMPTY: 0.5, SCORE: -0.5}.get(number, 0) * slow
+                        + rng.normal(0, 0.5, (ROWS, 50))
                     ).tolist(),
                     "below": np.full((ROWS, 50), 10.0).tolist(),
                 }
-                for number in NUMBERS
+                for number in (*NUMBERS, SCORE)
             }
         if name in WATCHING and "/floor/" in name:
             result["watched_row_years"] = 50.0

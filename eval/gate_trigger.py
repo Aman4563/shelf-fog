@@ -9,14 +9,18 @@ was written down before any of these runs existed:
   against the same ones that learn every 13 weeks. The trigger ships only if from every starting
   level it costs at least 3% less and both intervals of the difference, by product and by store, lie
   below zero.
+- If it learned anew fewer than twice in time to change a cost, from any start, the alarm hardly
+  went off. Then the comparison says nothing about refitting on alarms, whatever the costs are.
 - If it doesn't ship, a gain of 3% is ruled out if both intervals lie above -3% from every start.
   Otherwise it is only not shown.
-- What refits every 4 weeks cost beside the trigger stands in the same sentence.
+- What refits every 4 weeks cost beside the trigger stands in the same sentence, unless the alarm
+  hardly went off.
 - A number is worth watching only if it follows the true extra cost of all four planners, from every
   start, with all three intervals of the rank correlation above zero.
 
-The rest decides nothing. Real and SIMULATED results never share a table, and every cost has the
-number of refits beside it.
+The rest decides nothing, nor does the plain score behind the fourth number: it is shown because it
+is a trap. Real and SIMULATED results never share a table, and every cost has the number of refits
+beside it.
 """
 
 import argparse
@@ -35,19 +39,22 @@ if __name__ == "__main__":  # so that this file can be run by its path
 
 from eval.alarms import TUNER, VIEW, WATCHED
 from eval.changes import DRAWS, KINDS, Change
-from eval.follow import Follow, follow
+from eval.follow import Follow, by_weeks, follow, rank_correlation
 from eval.gate_loop import CantJudge, Gap, Interval, compare, cost, interval
 from eval.gate_loss import starts_of
 from eval.measure import code_digest, read_result, settings_of
 from eval.periods import VALIDATE
 from eval.refits import FASTER, RESULTS, SOON, YARDSTICKS, real_runs
 from shelffog.level import STARTS
-from shelffog.monitor import CENSORED, EMPTY, IN_STOCK, SALES
+from shelffog.monitor import CENSORED, EMPTY, IN_STOCK, SALES, SCORE
 from shelffog.roster import CALENDARS, REFITTED, name_of
 from shelffog.rules import VN2
 from shelffog.settings import LOST, read_settings
 
 NEEDED = 0.03
+FEWEST = 2  # refits of the trigger, or the comparison is not about alarms
+# An order arrives after the lead time. So a refit in a later week can't change a scored cost.
+IN_TIME = VALIDATE.scored.stop - 1 - VN2.lead
 USUAL, TRIGGER, ALWAYS = "", "on-alarms", "at-every-alarm"
 WORDS = {
     USUAL: "every 13 weeks",
@@ -144,11 +151,24 @@ def ruled_out(gap: Gap) -> bool:
     return all(part.low > -NEEDED for part in gap.intervals)
 
 
-def decide(pairs: Sequence[Gap], beside: Sequence[int]) -> str:
+def decide(pairs: Sequence[Gap], beside: Sequence[int], refits: Sequence[int]) -> str:
     """The rule, in one sentence. Nothing else in the printout goes into it.
 
-    ``beside``: what refits every 4 weeks cost more than the trigger, from each start.
+    ``beside``: what refits every 4 weeks cost more than the trigger, from each start. ``refits``:
+    how often the trigger learned anew in time to change a cost, from each start.
     """
+    few = [
+        f"start {start:g} ({count})"
+        for start, count in zip(STARTS, refits, strict=True)
+        if count < FEWEST
+    ]
+    if few:
+        return (
+            "THE ALARM HARDLY WENT OFF, SO THIS SAYS NOTHING ABOUT REFITTING ON ALARMS: the "
+            f"trigger learned anew fewer than {FEWEST} times in time to change a cost, from "
+            f"{' and '.join(few)}; nothing ships as a trigger, and nothing is claimed about fixed "
+            "dates either"
+        )
     if all(map(beats, pairs)):
         found = (
             f"THE TRIGGER SHIPS: from every start it costs at least {NEEDED:.0%} less than refits "
@@ -191,9 +211,9 @@ def ranges(intervals: Iterable[Interval]) -> str:
     return ", ".join(f"by {part.by} {part.low:+.1%} to {part.high:+.1%}" for part in intervals)
 
 
-def refits_of(result: Result) -> int:
+def refits_of(result: Result, until: int = VALIDATE.scored.stop - 1) -> int:
     """In the scored weeks. Before them, all ways learn at the same times."""
-    return sum(week >= VALIDATE.scored.start for week in result["refits"])
+    return sum(VALIDATE.scored.start <= week <= until for week in result["refits"])
 
 
 def against(real: Real, start: float, way: str, other: str) -> tuple[Gap, str]:
@@ -207,21 +227,28 @@ def against(real: Real, start: float, way: str, other: str) -> tuple[Gap, str]:
     )
 
 
-def judged(real: Real) -> tuple[list[Gap], list[str]]:
-    pairs, lines = [], []
+def judged(real: Real) -> tuple[list[Gap], list[int], list[str]]:
+    """The judged pairs, how often the trigger learned anew in time, and what is printed."""
+    pairs, refits, lines = [], [], []
     for start in STARTS:
         gap, said = against(real, start, TRIGGER, USUAL)
         pairs.append(gap)
+        refits.append(refits_of(real[name_of(*REFITTED, start, TRIGGER)], IN_TIME))
         lines.append(f"   start {start:g}: {said}")
     cheaper, surely = (g.share <= -NEEDED for g in pairs), map(beats, pairs)
     dearer = (all(part.low > 0 for part in gap.intervals) for gap in pairs)
-    return pairs, [
-        *lines,
-        f"   at least {NEEDED:.0%} cheaper: from {starts_of(cheaper)}",
-        f"   at least {NEEDED:.0%} cheaper, and surely cheaper: from {starts_of(surely)}",
-        f"   surely dearer: from {starts_of(dearer)}",
-        f"   a gain of {NEEDED:.0%} ruled out: from {starts_of(map(ruled_out, pairs))}",
-    ]
+    return (
+        pairs,
+        refits,
+        [
+            *lines,
+            f"   at least {NEEDED:.0%} cheaper: from {starts_of(cheaper)}",
+            f"   at least {NEEDED:.0%} cheaper, and surely cheaper: from {starts_of(surely)}",
+            f"   surely dearer: from {starts_of(dearer)}",
+            f"   a gain of {NEEDED:.0%} ruled out: from {starts_of(map(ruled_out, pairs))}",
+            f"   refits of the trigger in time to change a cost: {', '.join(map(str, refits))}",
+        ],
+    )
 
 
 def frequent(real: Real) -> tuple[list[int], list[str]]:
@@ -269,17 +296,17 @@ def followed(real: Real) -> list[str]:
             fails[number][f"{forecaster}/{view}"] = []
         for start in STARTS:
             found = follows(real, forecaster, view, start)
-            for number, one in found.items():
-                if not one.follows:
+            for number in NUMBERS:
+                if not found[number].follows:
                     fails[number][f"{forecaster}/{view}"].append(start)
-                ends = ", ".join(
-                    f"by {part.by} {part.low:+.2f} to {part.high:+.2f}" for part in one.intervals
-                )
                 lines.append(
-                    f"   {forecaster}/{view}, start {start:g}, {number}: {ends}; measured "
-                    f"{one.rank:+.2f}; worth {one.intervals[-1].clusters} separate weeks; "
-                    f"follows: {'yes' if one.follows else 'not shown'}"
+                    f"   {forecaster}/{view}, start {start:g}, {number}: {linked(found[number])}; "
+                    f"follows: {'yes' if found[number].follows else 'not shown'}"
                 )
+            lines.append(
+                f"   {forecaster}/{view}, start {start:g}, {SCORE}, NOT JUDGED: "
+                f"{linked(found[SCORE])}; {trap(real, forecaster, view, start)}"
+            )
     for number, planners in fails.items():
         good = ", ".join(name for name, starts in planners.items() if not starts) or "no planner"
         bad = ", ".join(
@@ -301,6 +328,25 @@ def followed(real: Real) -> list[str]:
     ]
 
 
+def linked(one: Follow) -> str:
+    ends = ", ".join(f"by {part.by} {part.low:+.2f} to {part.high:+.2f}" for part in one.intervals)
+    return f"{ends}; measured {one.rank:+.2f}; worth {one.intervals[-1].clusters} separate weeks"
+
+
+def trap(real: Real, forecaster: str, view: str, start: float) -> str:
+    """How the plain score moves with the share of empty shelves. A lower score looks better."""
+    numbers = real[name_of(forecaster, view, TUNER, start)]["weekly"]["numbers"]
+    score, empty = (
+        np.sum(numbers[name]["above"], axis=0) / np.sum(numbers[name]["below"], axis=0)
+        for name in (SCORE, EMPTY)
+    )
+    part = by_weeks(score, empty)
+    return (
+        f"against the share of empty shelves by week {part.low:+.2f} to {part.high:+.2f}, "
+        f"measured {rank_correlation(score, empty):+.2f}"
+    )
+
+
 def follows(real: Real, forecaster: str, view: str, start: float) -> dict[str, Follow]:
     mine = real[name_of(forecaster, view, TUNER, start)]
     shown = real[name_of(forecaster, "all-sales", TUNER, start)]
@@ -315,7 +361,7 @@ def follows(real: Real, forecaster: str, view: str, start: float) -> dict[str, F
             mine["products"],
             mine["stores"],
         )
-        for number, parts in ((name, mine["weekly"]["numbers"][name]) for name in NUMBERS)
+        for number, parts in mine["weekly"]["numbers"].items()
     }
 
 
@@ -423,7 +469,7 @@ def noticed(real: Real, kind: str, found: Sequence[Result], what: str) -> str:
 
 def report(real: Real, changed: Sequence[Result]) -> str:
     check(real, changed)
-    pairs, pair_lines = judged(real)
+    pairs, refits, pair_lines = judged(real)
     beside, frequent_lines = frequent(real)
     one = real[name_of(*REFITTED, STARTS[0])]
     clusters = " and ".join(f"{part.clusters} {part.by}s" for part in pairs[0].intervals)
@@ -442,7 +488,7 @@ def report(real: Real, changed: Sequence[Result]) -> str:
         "2. REAL SALES, beside the trigger and not judged: every 4 weeks",
         *frequent_lines,
         "",
-        f"3. VERDICT: {decide(pairs, beside)}.",
+        f"3. VERDICT: {decide(pairs, beside, refits)}.",
         "",
         "4. REAL SALES, NOT JUDGED: a refit at every alarm, and the same calendar on other dates",
     ]

@@ -49,7 +49,7 @@ def gap(share: float, product: tuple[float, float], store: tuple[float, float]) 
 
 
 def test_the_numbers_of_the_rule() -> None:
-    assert gate_trigger.NEEDED == 0.03
+    assert (gate_trigger.NEEDED, gate_trigger.FEWEST) == (0.03, 2)
     assert STARTS == (1.0, 1.5, 2.0)
 
 
@@ -71,6 +71,7 @@ GAIN, UNSURE, NOTHING = (
     gap(-0.05, (-0.12, 0.01), (-0.07, -0.03)),
     gap(0.0, (-0.01, 0.01), (-0.01, 0.01)),
 )
+OFTEN = [2, 3, 4]  # refits of the trigger, from each start
 FAILS = {
     "too little": gap(-0.029, (-0.04, -0.01), (-0.04, -0.01)),
     "unsure by product": UNSURE,
@@ -84,9 +85,9 @@ FAILS = {
 def test_one_start_or_one_interval_alone_means_not_shown(failing: str, start: int) -> None:
     """All the others show a clear gain."""
     pairs = [GAIN, GAIN, GAIN]
-    assert decide(pairs, [1, 1, 1]).startswith("THE TRIGGER SHIPS: ")
+    assert decide(pairs, [1, 1, 1], OFTEN).startswith("THE TRIGGER SHIPS: ")
     pairs[start] = FAILS[failing]
-    said = decide(pairs, [1, 1, 1])
+    said = decide(pairs, [1, 1, 1], OFTEN)
     assert said.startswith("NOTHING SHIPS AS A TRIGGER, and refits every 13 weeks are enough")
     assert "is not shown, and not ruled out either" in said
     # The starts that keep the question open are named.
@@ -95,13 +96,13 @@ def test_one_start_or_one_interval_alone_means_not_shown(failing: str, start: in
 
 
 def test_a_gain_is_ruled_out_from_every_start_or_not_at_all() -> None:
-    said = decide([NOTHING, NOTHING, NOTHING], [1, 1, 1])
+    said = decide([NOTHING, NOTHING, NOTHING], [1, 1, 1], OFTEN)
     assert said.startswith("NOTHING SHIPS AS A TRIGGER, and refits every 13 weeks are enough")
     assert "a gain of 3% is ruled out" in said and "not shown" not in said
     for start in range(3):
         pairs = [NOTHING, NOTHING, NOTHING]
         pairs[start] = UNSURE
-        said = decide(pairs, [1, 1, 1])
+        said = decide(pairs, [1, 1, 1], OFTEN)
         assert "is not shown, and not ruled out either" in said
         assert f"from {STARTS[start]:g} an interval reaches -3%" in said
         # The interval that decides it is named, with its lowest end.
@@ -112,13 +113,52 @@ def test_frequent_refits_stand_in_the_same_sentence() -> None:
     """``beside``: what refits every 4 weeks cost more than the trigger, from each start."""
     for pairs in ([GAIN] * 3, [NOTHING] * 3):
         for beside in ([0, 0, 0], [-5, 0, -1]):
-            said = decide(pairs, beside)
+            said = decide(pairs, beside, OFTEN)
             assert "whoever can refit often needs no alarm" in said and ". " not in said
-        said = decide(pairs, [0, 3, -2])
+        said = decide(pairs, [0, 3, -2], OFTEN)
         assert "cost no more than the trigger from 1, 2, and more from 1.5" in said
         assert "whoever" not in said
-        said = decide(pairs, [1, 2, 3])
+        said = decide(pairs, [1, 2, 3], OFTEN)
         assert "cost more than the trigger from every start" in said and "whoever" not in said
+
+
+@pytest.mark.parametrize("pairs", [[GAIN] * 3, [NOTHING] * 3, [GAIN, UNSURE, NOTHING]])
+@pytest.mark.parametrize("few", [0, 1])
+@pytest.mark.parametrize("start", range(3))
+def test_a_trigger_that_hardly_went_off_says_nothing_about_alarms(
+    pairs: list[Gap], few: int, start: int
+) -> None:
+    """Neither that they are worth it, nor that fixed dates are enough."""
+    refits = [2, 5, 9]
+    refits[start] = few
+    said = decide(pairs, [-1, -1, -1], refits)
+    assert said.startswith(
+        "THE ALARM HARDLY WENT OFF, SO THIS SAYS NOTHING ABOUT REFITTING ON ALARMS: "
+    )
+    assert f"from start {STARTS[start]:g} ({few})" in said
+    assert "nothing ships as a trigger" in said and ". " not in said
+    for claim in ("enough", "ruled out", "not shown", "needs no alarm", "SHIPS:"):
+        assert claim not in said, claim
+
+
+def test_every_start_that_hardly_went_off_is_named() -> None:
+    said = decide([NOTHING] * 3, [1, 1, 1], [0, 4, 1])
+    assert "from start 1 (0) and start 2 (1)" in said
+
+
+def test_a_refit_that_comes_too_late_to_change_a_cost_does_not_count() -> None:
+    """An order takes two weeks, so the last one that arrives in the year is that of week 102."""
+
+    def with_refits(weeks: list[int]) -> Files:
+        found = real({"on-alarms": 970})
+        name = "trees/floor/share/from-1.5/on-alarms"
+        return found | {name: found[name] | {"refits": [0, 13, 26, 39, 52, *weeks]}}
+
+    assert "THE TRIGGER SHIPS" in verdict(with_refits([60, 102]))
+    said = verdict(with_refits([60, 103, 104]))
+    assert "HARDLY WENT OFF" in said and "from start 1.5 (1)" in said
+    # Beside the cost stand all refits of the year.
+    assert "with 3 refits against" in report(with_refits([60, 103, 104]), simulated())
 
 
 def test_the_whole_way_from_the_results_to_the_verdict() -> None:
@@ -234,6 +274,20 @@ def test_a_number_is_worth_watching_only_if_it_follows_for_every_planner() -> No
         "   sales follows the extra cost of trees/none, trees/floor, average/floor; "
         "not shown for average/none (fails from 2)" in text
     )
+
+
+def test_the_plain_score_is_shown_as_a_trap_and_never_judged() -> None:
+    text = report(real(follows=("score",)), simulated())
+    assert "NO NUMBER IS SHOWN TO BE WORTH WATCHING" in text
+    lines = [line for line in text.splitlines() if ", score, NOT JUDGED: " in line]
+    assert len(lines) == 4 * 3
+    for line in lines:
+        assert [f"by {by}" in line for by in ("product", "store", "week")] == [True] * 3
+        assert "follows" not in line
+        # It looks best when the shelves are emptiest.
+        said = line.partition("against the share of empty shelves by week ")[2]
+        assert said.startswith("-") and "measured -0." in said
+    assert "score follows" not in text and "watching, in no order: score" not in text.lower()
 
 
 def test_the_alarms_of_the_year_are_counted_by_what_they_suspect() -> None:

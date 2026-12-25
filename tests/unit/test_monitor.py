@@ -17,6 +17,7 @@ from shelffog.monitor import (
     KINDS,
     REST,
     SALES,
+    CensoredError,
     CensoredScore,
     EmptyShare,
     InStockError,
@@ -73,7 +74,7 @@ def every_monitor(usual: Usual = ONE, spread: float = 1.0, planned: float = 0.3)
         SalesError(3, usual),
         InStockError(3, usual),
         EmptyShare(3, planned),
-        CensoredScore(3, usual, spread),
+        CensoredError(3, usual, spread),
     ]
 
 
@@ -115,6 +116,48 @@ def test_the_share_of_empty_shelves_by_hand() -> None:
     assert EmptyShare(3, 0.3).score(log, always(1, log), 3) == pytest.approx(2 / 5)
     counts = log.shelf_counts(3)
     assert (counts.emptied.sum(), counts.judged.sum()) == (2, 5)
+
+
+def test_the_censored_error_by_hand() -> None:
+    """With a spread of 1, somebody who wants at least 2 wants 2 and one more usual week."""
+    log = log_of(units([2, 1, 1], [0, 0, 1]), flags([1, 0, 0], [0, 0, 0]))
+    # Rows: 3 + 1 + 1 against a forecast of 3, and 1 against 3.
+    assert CensoredError(3, ONE, 1.0).score(log, always(3, log), 3) == pytest.approx((2 + 2) / 6)
+    # Without a mark it is the error on own sales.
+    log = log_of(units([2, 1, 1], [0, 0, 1]))
+    found = (one.score(log, always(3, log), 3) for one in (SalesError(3, ONE), every_monitor()[3]))
+    assert next(found) == pytest.approx(next(found))
+
+
+def made_up_weeks(mean: float, stock: int, spread: float) -> ShopLog:
+    """Three weeks of 40,000 rows that want ``mean`` a week and find ``stock`` on the shelf."""
+    rng = np.random.default_rng(3)
+    wanted = rng.negative_binomial(1 / spread, 1 / (1 + spread * mean), (40_000, 3))
+    return log_of(np.minimum(wanted, stock), wanted >= stock)
+
+
+@pytest.mark.parametrize(("mean", "shelves"), [(4.0, (4, 6, 20)), (20.0, (20, 30, 100))])
+def test_the_plain_score_looks_best_with_the_emptiest_shelves(
+    mean: float, shelves: tuple[int, ...]
+) -> None:
+    """The forecast is right here, and only the shelf changes. docs/method.md quotes these."""
+    error, plain = CensoredError(3, ONE, 0.65), CensoredScore(3, ONE, 0.65)
+    logs = [made_up_weeks(mean, stock, 0.65) for stock in shelves]
+    empty = [float(log.ended_empty.mean()) for log in logs]
+    assert empty[0] > 0.39 and empty[2] < 0.01
+    scores, errors = (
+        [one.score(log, always(3 * mean, log), 3) for log in logs] for one in (plain, error)
+    )
+    # The lower one looks better.
+    assert scores[0] < 0.63 * scores[2] and scores == sorted(scores)
+    assert errors[0] > 0.8 * errors[2]
+
+
+@pytest.mark.parametrize("stock", [6, 10, 20])
+def test_the_censored_error_rises_when_a_forecast_is_wrong_to_either_side(stock: int) -> None:
+    log, monitor = made_up_weeks(4.0, stock, 0.65), CensoredError(3, ONE, 0.65)
+    low, right, high = (monitor.score(log, always(3 * m, log), 3) for m in (2.4, 4.0, 6.4))
+    assert low > 1.1 * right and high > 1.4 * right
 
 
 @pytest.mark.parametrize(
@@ -212,7 +255,7 @@ def test_an_alarm_looks_back_over_13_weeks_and_no_further() -> None:
     sold = np.full((1, 40), 3)
     sold[0, 20] = 500
     log = log_of(sold)
-    for monitor in (SalesError(3, ONE), InStockError(3, ONE), CensoredScore(3, ONE, 1.0)):
+    for monitor in (SalesError(3, ONE), InStockError(3, ONE), CensoredError(3, ONE, 1.0)):
         drift = [float(monitor.drift(log, always(9, log), t)[0]) for t in range(18, 41)]
         far = [t for t, one in zip(range(18, 41), drift, strict=True) if one > 5]
         # Week 20 is known on the morning of week 21, and is one of the last 13 until that of 33.
@@ -222,13 +265,13 @@ def test_an_alarm_looks_back_over_13_weeks_and_no_further() -> None:
 def test_what_was_wanted_behind_an_empty_shelf() -> None:
     """With a spread of 1, somebody who wants at least x wants x and one more usual week."""
     log = log_of(units([2, 1, 1]), flags([1, 0, 0]))
-    drift = CensoredScore(3, ONE, 1.0).drift(log, always(3, log), 3)
+    drift = CensoredError(3, ONE, 1.0).drift(log, always(3, log), 3)
     # Expected behind the record are 2 + 1, 1 and 1, against a forecast of 3.
     assert drift[0] == pytest.approx((3 + 1 + 1 - 3) / math.sqrt(3))
     # A bare shelf says nothing, so there the forecast stands.
     bare = flags([1, 1, 1])
     log = log_of(units([0, 0, 0]), bare, nothing=bare)
-    assert CensoredScore(3, ONE, 1.0).drift(log, always(3, log), 3)[0] == pytest.approx(0)
+    assert CensoredError(3, ONE, 1.0).drift(log, always(3, log), 3)[0] == pytest.approx(0)
 
 
 def test_the_share_of_a_row_is_held_against_the_planned_one() -> None:
