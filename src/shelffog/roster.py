@@ -4,14 +4,15 @@
 planner can be measured without being tested. A setting is part of the entry: the same class with
 another setting is another entry.
 
-A name reads ``forecaster/view/tuner``, then the level it starts from or keeps. Two kinds of
+A name reads ``forecaster/view/tuner``, then the level it starts from or keeps, and at the end how
+it learns anew if that isn't the usual calendar. Two kinds of
 entries are yardsticks: one is shown all sales, the other has a level that the evaluation picks
 with the true cost. No real shop could run them. Their names begin with ``YARDSTICK``, and no entry
 can have one without the other.
 """
 
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import timedelta
 from functools import partial
 from itertools import product
@@ -31,10 +32,12 @@ from shelffog.level import (
     Tuner,
 )
 from shelffog.log import Planner
+from shelffog.monitor import Watch, monitors
 from shelffog.planner import LevelPlanner
 from shelffog.repair import How
 from shelffog.rules import Rules
 from shelffog.settings import LOST, Settings, read_settings
+from shelffog.trigger import USUAL, Calendar, Refits, Trigger
 
 YARDSTICK = "YARDSTICK "
 WEEK = timedelta(weeks=1)
@@ -43,6 +46,12 @@ View = Literal["none", "drop", "floor", "censored", "all-sales"]
 VIEWS: tuple[View, ...] = get_args(View)
 AIMING = ("share", "adaptive")  # the tuners that aim at a share of empty shelves
 TUNERS = (*AIMING, "replay", "truth")
+# The planner whose ways to learn anew are compared, with a lost sale at LOST[0]. Beside the usual
+# calendar there is a faster one, two that go by alarms, and the usual one begun on other dates.
+REFITTED: tuple[str, View, str] = ("trees", "floor", "share")
+CALENDARS = {"every-4": (4, 0)} | {f"shifted-{weeks}": (USUAL, weeks) for weeks in range(1, USUAL)}
+BY_ALARM = {"on-alarms": USUAL, "at-every-alarm": 0}  # quiet weeks whose alarms it waits for
+WAYS = (*CALENDARS, *BY_ALARM)
 
 
 def views_of(forecaster: str) -> tuple[View, ...]:
@@ -84,11 +93,11 @@ def check_label(name: str, entry: Entry) -> None:
         raise ValueError(f"{name!r}: a yardstick, and nothing else, is named {YARDSTICK.strip()}")
 
 
-def name_of(forecaster: str, view: str, tuner: str, level: float) -> str:
+def name_of(forecaster: str, view: str, tuner: str, level: float, way: str = "") -> str:
     """The name in the roster. ``level`` is fixed for "truth", and only the first one for others."""
     label = YARDSTICK if view == "all-sales" or tuner == "truth" else ""
     ending = f"@{level:.3f}" if tuner == "truth" else f"/from-{level:.1f}"
-    return f"{label}{forecaster}/{view}/{tuner}{ending}"
+    return f"{label}{forecaster}/{view}/{tuner}{ending}{'/' if way else ''}{way}"
 
 
 def _forecaster(name: str, view: View, settings: Settings, cover: int) -> Forecaster | None:
@@ -106,8 +115,26 @@ def _forecaster(name: str, view: View, settings: Settings, cover: int) -> Foreca
     return None
 
 
+def watch_of(settings: Settings, name: str, cover: int) -> Watch:
+    """All four numbers of a forecaster, as a shop would watch them. See ``Settings.alarms``."""
+    alarms, spread, planned = (
+        settings.alarms[name],
+        settings.spread,
+        settings.targets[name][LOST[0]],
+    )
+    if spread is None:
+        raise ValueError("reading an empty shelf as 'at least' needs a spread")
+    return Watch(monitors(cover, planned, alarms.usual, spread), alarms.together)
+
+
+def _refits(settings: Settings, name: str, way: str, cover: int) -> Refits | None:
+    if way in BY_ALARM:
+        return Trigger(watch_of(settings, name, cover), BY_ALARM[way])
+    return Calendar(*CALENDARS[way]) if way else None
+
+
 def _planner(
-    settings: Settings, name: str, view: View, tuner: str, level: float, rules: Rules
+    settings: Settings, name: str, view: View, tuner: str, level: float, way: str, rules: Rules
 ) -> Planner:
     times, cover = WEEKLY, rules.lead + 1
     how: How = "none" if view == "all-sales" else view
@@ -130,8 +157,8 @@ def _planner(
     forecaster = _forecaster(name, view, settings, cover)
     if forecaster is None:
         raise ValueError(f"the settings of {name} are missing")
-    shown = view == "all-sales"
-    return LevelPlanner(forecaster, how, tunes, rules, times, level, shown)
+    shown, refits = view == "all-sales", _refits(settings, name, way, cover)
+    return LevelPlanner(forecaster, how, tunes, rules, times, level, shown, refits)
 
 
 def entries(settings: Settings) -> Iterator[tuple[str, Entry]]:
@@ -148,7 +175,7 @@ def entries(settings: Settings) -> Iterator[tuple[str, Entry]]:
                 continue
             for level in LEVELS if tuner == "truth" else STARTS:
                 entry = Entry(
-                    partial(_planner, settings, name, view, tuner, level),
+                    partial(_planner, settings, name, view, tuner, level, ""),
                     all_sales_shown=view == "all-sales",
                     truth_tuned=tuner == "truth",
                     every=WEEK,
@@ -156,6 +183,21 @@ def entries(settings: Settings) -> Iterator[tuple[str, Entry]]:
                     family=f"{name}/{view}/{tuner}",
                 )
                 yield name_of(name, view, tuner, level), entry
+                if (name, view, tuner) == REFITTED and LOST[0] in costs:
+                    yield from _other_ways(settings, level, entry)
+
+
+def _other_ways(settings: Settings, level: float, usual: Entry) -> Iterator[tuple[str, Entry]]:
+    """The same planner, learning anew at other times. Without alarm levels, by calendars only."""
+    name, view, tuner = REFITTED
+    known = name in settings.alarms and settings.spread is not None
+    for way in WAYS if known else CALENDARS:
+        make = partial(_planner, settings, name, view, tuner, level, way)
+        family = f"{usual.family}/{'calendars' if way in CALENDARS else way}"
+        yield (
+            name_of(name, view, tuner, level, way),
+            replace(usual, make=make, lost=LOST[:1], family=family),
+        )
 
 
 _roster: dict[str, Entry] = dict(entries(read_settings()))

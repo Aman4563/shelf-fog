@@ -1,6 +1,6 @@
 """Let the results of a heavy run out, or refuse.
 
-Usage: uv run python eval/pack.py rounds|tune|grid FOLDER    copy what may be published into it
+Usage: uv run python eval/pack.py STEP FOLDER    copy what may be published into it
        uv run python eval/pack.py check FOLDER    after a download: all there and unchanged?
 
 Heavy runs use machines that GitHub lends for free. Anyone can read their logs and download what
@@ -20,7 +20,7 @@ import os
 import platform
 import sys
 import zlib
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -45,8 +45,16 @@ SCORED = {
     "rounds": ("tune", "2021-10-18", "2022-04-11"),
     "tune": ("tune", "2021-10-18", "2022-04-11"),
     "grid": ("validate", "2022-04-18", "2023-04-10"),
+    "alarms": ("tune", "2021-10-18", "2022-04-11"),
+    "refits": ("validate", "2022-04-18", "2023-04-10"),
 }
-RESULTS = {"rounds": CACHE / "tune", "tune": CACHE / "tune", "grid": CACHE / "grid"}
+RESULTS = {
+    "rounds": CACHE / "tune",
+    "tune": CACHE / "tune",
+    "grid": CACHE / "grid",
+    "alarms": CACHE / "alarms",
+    "refits": CACHE / "refits",
+}
 TOTALS = ("cost", "lost_units", "emptied", "judged")
 LOCKS = ("uv.lock", "data.lock")
 MANIFEST = "manifest.json"
@@ -81,14 +89,33 @@ def let_out(path: Path, step: str) -> tuple[str, dict[str, Any]]:
     return text, found
 
 
-def grid_files(folder: Path) -> dict[str, str]:
+def grid_files(folder: Path, step: str = "grid") -> dict[str, str]:
     """Every finished cell as it is. All of them belong to the commit that is checked out."""
     files = {}
     for path in sorted(folder.glob("*.json")):
-        files[path.name], found = let_out(path, "grid")
+        files[path.name], found = let_out(path, step)
         if found.get("commit") != commit() or commit().endswith("-changed"):
             raise Refused(f"{path.name} stays inside: it is not a result of this commit")
+        marks = (path.name.startswith("SIMULATED"), found.get("what", "").startswith("SIMULATED"))
+        if marks != ("change" in found,) * 2:
+            raise Refused(f"{path.name} stays inside: it doesn't say whether it is SIMULATED")
     return files
+
+
+def refits_files(folder: Path) -> dict[str, str]:
+    """Those on the real sales and the SIMULATED ones. Each of the latter says so twice."""
+    return grid_files(folder, "refits")
+
+
+def alarms_files(folder: Path, settings: Path = FILE) -> dict[str, str]:
+    """The levels that were chosen, and how many alarms they raised on the tuning year."""
+    path = folder / "alarms.json"
+    if not path.exists():
+        raise Refused("there is nothing to publish")
+    return {
+        "settings.json": settings.read_text(encoding="utf-8"),
+        path.name: let_out(path, "alarms")[0],
+    }
 
 
 def trials(folder: Path, step: str) -> list[tuple[dict[str, Any], float]]:
@@ -121,6 +148,15 @@ def tune_files(folder: Path, settings: Path = FILE, truth: Path = TRUTH) -> dict
         "spreads.json": json.dumps(spreads, sort_keys=True, indent=1) + "\n",
         "levels.json": json.dumps(levels, sort_keys=True, indent=1) + "\n",
     }
+
+
+PACKED: dict[str, Callable[[Path], dict[str, str]]] = {
+    "rounds": rounds_files,
+    "tune": tune_files,
+    "grid": grid_files,
+    "alarms": alarms_files,
+    "refits": refits_files,
+}
 
 
 def put(out: Path, step: str, files: Mapping[str, str]) -> None:
@@ -165,13 +201,12 @@ def check(folder: Path) -> dict[str, Any]:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Let results out of a heavy run, or check them.")
-    parser.add_argument("what", choices=["rounds", "tune", "grid", "check"])
+    parser.add_argument("what", choices=[*PACKED, "check"])
     parser.add_argument("folder", type=Path)
     asked = parser.parse_args()
     try:
         if asked.what != "check":
-            files = {"rounds": rounds_files, "tune": tune_files, "grid": grid_files}[asked.what]
-            put(asked.folder, asked.what, files(RESULTS[asked.what]))
+            put(asked.folder, asked.what, PACKED[asked.what](RESULTS[asked.what]))
         manifest = check(asked.folder)
     except (Refused, OSError, ValueError) as error:
         print(f"pack: {error}", file=sys.stderr)

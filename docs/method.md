@@ -191,10 +191,11 @@ involved, so every view gets the same ones. The target of `share` is learned wit
 too. **Both favour the yardstick that is shown all sales**, so part of the damage may come from there.
 
 **Heavy runs** use the free machines that GitHub lends to public projects, one machine for all that is
-compared. A push to a branch `runs/rounds-*`, `runs/tune-*` or `runs/grid-*` starts one. Anyone can read
-its log and download its files, so there is a second lock. A result is kept only if it was made from the
-sales up to the week of 10 April 2023, which `eval/pack.py` knows by their hash. The tests ask for the
-closed year, and for the closed days of the fresh-food sales, and check that both are refused.
+compared. A push to a branch `runs/rounds-*`, `runs/tune-*`, `runs/grid-*`, `runs/alarms-*` or
+`runs/refits-*` starts one. Anyone can read its log and download its files, so there is a second lock. A
+result is kept only if it was made from the sales up to the week of 10 April 2023, which `eval/pack.py`
+knows by their hash. The tests ask for the closed year, and for the closed days of the fresh-food sales,
+and check that both are refused.
 
 The grid in `eval/arms.yaml` is run cell by cell. A
 finished cell is reused only if the sales, the code, its settings, the libraries, the kind of machine
@@ -289,3 +290,228 @@ cd web && npm ci && npx playwright install chromium && npm test
   full knowledge of demand must cost exactly as much as the cheapest of all possible orders.
 
 These figures check the simulator. They say nothing about the planners of this project.
+
+## Learning anew: by the calendar or by alarms
+
+*Written on 25 December 2026, before any planner had learned at other than the usual times on the
+comparing year, 18 April 2022 to 10 April 2023. Nothing in this section is changed afterwards. The
+results get a page of their own, `docs/alarms.md`.*
+
+The trees learn anew every 13 weeks. Is it better to do that when alarms go off? And which number should
+a shop watch?
+
+### Four numbers to watch
+
+Each is worked out from the shop's own log and the forecasts that it ordered by. A forecast is for three
+weeks, so each number judges the three weeks together, once they are over.
+
+| Number | What it is | Weeks that emptied the shelf |
+|---|---|---|
+| `sales` | Units missed per unit sold, as most shops report it | Count like all others |
+| `in-stock` | The same | A forecast with such a week is left out |
+| `empty` | The share of shelves that emptied | Are what it counts |
+| `censored` | Units missed per unit wanted, as far as the record tells | Count with the units to be expected behind "at least this many" |
+
+**An alarm** is about one row. Every morning, a number adds up the row's misses over the last 13 weeks.
+Misses to the same side add up, and others cancel. The sum is divided by what such a sum usually is: how
+far a forecast of so many units usually misses comes from the tuning year. For `empty`, a miss is a shelf
+that emptied more often than the tuner aims at. An alarm goes off when the result passes a level. Then
+the row rests for 13 weeks. A row is watched once 6 forecasts of the last 13 weeks can be judged.
+
+**The levels** are the lowest ones that raised no more than 5 alarms per 100 watched rows and year in the
+scored weeks of the tuning year, 18 October 2021 to 11 April 2022, the three starts taken together.
+Nobody knows whether anything changed in that year, so all of its alarms count as false. There is one set
+of levels for a number that is watched alone, half of the alarms for each side, and one for all four
+together, where each side of each number may raise equally many. They are in
+`src/shelffog/settings.json`. Here are the [counts behind them](results/alarms/alarms.json) and the
+[record of that run](results/alarms/tuning-year.json).
+
+**What an alarm suspects** when all four are watched. The topmost line that fits holds:
+
+1. `sales` or `in-stock` is too high: demand rose. Even the record, which can only be too low, lies far
+   above the forecast.
+2. `empty` or `censored` is too high: the shelf hides demand.
+3. `in-stock` or `censored` is too low: demand fell.
+4. `sales` is too low: the shelf hides demand. Less was sold than forecast, but not where goods were
+   left.
+
+A number that is watched alone knows only its own side. Too high means that demand rose, or for `empty`
+that the shelf hides it, and too low means that demand fell.
+
+**One more is shown and never judged: the plain score** behind `censored`. It is minus the logarithm of
+the chance of the record, with P(D ≥ x) for a week that emptied the shelf and P(D = x) for the others.
+Forecasts are often scored like that, and it would be easy to put on a dashboard. But P(D ≥ x) is never
+smaller than P(D = x). So from week to week, this score looks better the emptier the shelves are. Take
+made-up rows that want 20 units a week, and forecasts that are right. The score is 11.9 if hardly any
+shelf empties, and a far better-looking 7.3 if 41% do. `censored` moves from 0.38 to 0.32, so a little of
+the same is left in it.
+
+### What is compared
+
+The trees with `floor` under `share`, with a lost sale at €1, from the levels 1, 1.5 and 2, on all 599
+rows and the 52 weeks from 18 April 2022 to 10 April 2023. Before that, all of them learn at the usual
+times, the last one on 11 April 2022, and lead the same life. From then on:
+
+| Way | When the trees learn anew | Its part |
+|---|---|---|
+| Every 13 weeks | 11 July, 10 October, 9 January, 10 April | What the others are compared with |
+| By alarms | Once there are as many new alarms as 13 quiet weeks bring | **Judged** |
+| Every 4 weeks | 13 times, from 9 May on | Beside the trigger, not judged |
+| At every alarm | On each morning with a new alarm | Reported |
+| Every 13 weeks, begun 1 to 12 weeks later | 4 times | Reported: what the choice of the dates alone does |
+
+The alarms are those of all four numbers together. One model serves all rows, while alarms go off row by
+row. 13 quiet weeks bring a quarter of 5 alarms per 100 watched rows. With all 599 rows watched that is
+7.5, so the trigger waits for 8. The count begins again each time the trees learn.
+
+"At every alarm" is not judged for this reason: 599 quiet rows raise 30 alarms a year, in about 23 of its
+52 weeks. The trees would learn that often even if nothing had changed, and a gain could come from that
+alone.
+
+An order arrives two weeks later. So after 27 March 2023, no refit can change a cost of the year. Later
+ones are counted all the same, for every way.
+
+The moving average has nothing to learn anew. It is only watched.
+
+### What counts as better
+
+The verdict is one of three. They are tried in this order:
+
+1. **The alarm hardly went off.** That holds if from one of the three starts or more, the trigger learned
+   anew fewer than twice from 18 April 2022 to 27 March 2023. Then this comparison says nothing about
+   refitting on alarms, whatever the costs are. Nothing ships as a trigger, and the page doesn't say that
+   fixed dates are enough.
+2. **The trigger ships.** For that, it must be measured to cost at least **3%** less than refits every 13
+   weeks from each of the three starts, and both intervals of that difference, by product and by store,
+   must lie below zero from each of them. An interval is the middle 95% when whole products, or whole
+   stores, are drawn again 4,000 times. Then `shelffog run` learns anew by alarms.
+3. **Nothing ships as a trigger**, and the page says that fixed dates are enough. `shelffog run` keeps to
+   them. The page also says which of two things holds. A gain of 3% is **ruled out** if both intervals
+   lie above −3% from every start. The lowest of these six lower ends decides that, and the page names
+   it. Otherwise the gain is **only not shown**, and the page names the starts from which an interval
+   reaches −3%.
+
+With verdict 2 or 3, the same sentence says how refits every 4 weeks compare. If they were measured to
+cost no more than the trigger from every start, it says that whoever can refit often needs no alarm. If
+that holds from some starts only, it names them. These refits stand beside the trigger with the same
+intervals in any case.
+
+Every table of costs shows the number of refits beside the cost, for each way. Only the real sales of the
+comparing year decide.
+
+### Which number follows the true extra cost
+
+The **extra cost** is what a planner costs more than the same one shown all sales. No shop can know it. A
+number would be worth watching if it rose and fell with it.
+
+Compared are 50 spans of three weeks, the earliest from 18 April 2022 and the latest to 16 April 2023.
+For each span there is one figure of each number and one extra cost, both for the whole shop, and they
+are compared by rank (Spearman). This is done for four planners under `share`, each from the three
+starts: the trees and the moving average, with `none` and with `floor`.
+
+Each correlation has three 95% intervals, of 1.96 standard deviations to either side on Fisher's scale:
+
+- **By product and by store.** The standard deviation is that among 4,000 shops with whole products, or
+  whole stores, drawn again. These intervals are a little too narrow: on made-up shops, 88% to 93% of
+  them held the usual value.
+- **By week.** Neighbouring spans share two of three weeks, and what goes wrong often lasts. So 50 spans
+  are worth fewer separate ones. How many is worked out from how slowly both series change
+  ([Pyper and Peterman, 1998](https://doi.org/10.1139/f98-104)).
+
+What follows from them:
+
+1. A number **follows** the extra cost of a planner if all three intervals lie above zero from every
+   start.
+2. A number is **worth watching** if it follows the extra cost of all four planners. The page names each
+   number that is, without an order among them.
+3. If there is none, the page says that no number is shown to be worth watching, and which planners each
+   one follows.
+
+"Not shown" doesn't mean that there is no link. On made-up series of 50 that change slowly, as such spans
+do, the interval by week lies above zero in 15% to 29% of the cases if the true correlation is 0.28, in
+53% to 89% if it is 0.56, and in 2.5% if there is none.
+
+The plain score stands below the four numbers with the same intervals, and with its link to the share of
+empty shelves. Also shown is how often each number goes off in the scored year, beside the 5 alarms per
+100 rows that its levels allowed on the tuning year. This is for the trees and the moving average with
+`floor`.
+
+### Simulated changes
+
+Nobody knows when demand really changed in these sales. So changes are **simulated**. From a drawn week
+on, between 18 April and 10 October 2022, each unit that was wanted stays with a chance of 70% (thinned),
+or brings another one with a chance of 30% (raised). That happens in all rows from the same week on.
+There are 150 draws of each kind, and every way to learn anew meets the same ones. By a trial with 12
+draws on a made-up shop, 118 would bring the interval by draw to half a point on either side, for costs
+and for the rows that raise an alarm. The real sales may need more. The page shows how wide the intervals
+came out.
+
+Reported are:
+
+- What each way costs from the change on, beside refits every 13 weeks, with the number of refits and the
+  weeks until the next one.
+- How many of the watched rows raise an alarm within 13 weeks, beyond those that would have raised one
+  without the change, and how much of the shop's sales they hold. This is for the trees and the moving
+  average with `floor`.
+- How often the suspicion is right: "demand fell" after thinning, and "demand rose" after raising. When
+  demand rises, more shelves empty. So "the shelf hides demand" isn't wrong then, but doesn't count as
+  right.
+
+The intervals are by draw, by product and by store. These results stand in tables of their own, named
+SIMULATED. They decide nothing.
+
+### What was known beforehand
+
+- **The comparing year has been looked at several times already.** It was played three times for other
+  questions: once for [the damage](#how-damage-is-judged) and twice for [another loss](censored-loss.md).
+  What refits every 13 weeks cost there was known: €46,469.0, €46,091.2 and €48,175.8 from the three
+  starts. This run should give the same again. If it doesn't, the pair is still judged on this run's own
+  costs, and the page shows both figures beside the verdict.
+- **The trigger had run on made-up shops only.** Up to the comparing year all ways are the same, so it
+  couldn't be tried on real sales. Its 13 weeks are those of the usual calendar, and weren't tuned.
+- **What it did there.** There were 12 shops of the same size, four for each of three spreads of a week's
+  demand, and each set its alarm levels on its own tuning year. Without a change, the trigger learned
+  anew 1 to 6 times in time to change a cost, and 2.9 times on average. The usual calendar does so 3
+  times. In 3 of the 12 shops, one start or more brought fewer than two refits, and verdict 1 would have
+  followed. In the 13 weeks after a simulated change, it learned anew 1.3 times if demand was raised and
+  0.3 times if it was thinned, against 0.6 times in the same weeks without the change. So it answers to a
+  rise and not to a fall. After a fall, fewer shelves empty, so fewer alarms suspect hidden demand, and
+  the trigger counts all alarms alike.
+- **Another scale for the alarms was tried on the same shops and left out.** A miss could be held against
+  the spread that a forecast itself expects, so that a level means the same for a young model and an old
+  one. But then 3.0 to 12.1 alarms per 100 rows went off in the scored year of these shops, 7.1 on
+  average. As built, there were 2.9 to 9.1, and 6.0 on average. The levels allow 5. Most of a row's
+  misses are the luck of its customers, and that doesn't shrink when a model has learned more.
+- **A gain of 3% is not to be expected.** The trees learn from up to two years of sales at once, and a
+  few weeks more change little of that. The whole comparison was rehearsed on one of these shops. There,
+  the trigger was measured to cost up to 0.8% more than refits every 13 weeks, and refits every 4 weeks
+  between 1.6% less and 1.4% more. The intervals of the judged pair were 0.6 to 1.2 points wide, so they
+  can tell a gain of 3% from none.
+- **Most changes stay unseen** with 5 false alarms per 100 rows and year. On a made-up shop, an alarm
+  that knows what each row usually sells and how large the change is, and that sees all demand, notices
+  4% of the rows within 13 weeks if demand is thinned and 6% if it is raised. 1.25% go off in 13 weeks
+  anyway.
+
+### What an alarm can't see
+
+- **What people wanted at an empty shelf.** All four numbers come from the shop's log. `censored` knows
+  that it was more, and puts in what the forecast makes likely. If the forecast is too low, so is that.
+- **A forecast that has learned from low sales.** It agrees with them. The misses are small and nothing
+  goes off, while the shelf goes on hiding demand.
+- **Most single rows.** They sell a few units a week, and chance moves that by more than 30%.
+- **A change of the whole shop at once.** Each row shifts a little, and few pass their level. The sum of
+  all rows would show it, but no alarm here looks at that sum.
+- **What the real shelves hid.** Recorded sales stand in for demand here.
+
+All this is about boosted trees and a moving average on one dataset and one year. No interval shows how
+another year would differ.
+
+### How it runs
+
+A push to a branch `runs/alarms-*` sets the levels on the tuning year. A push to `runs/refits-*` plays
+the comparing year with all ways and all draws, in one job on one free machine (`ubuntu-24.04-arm`). This
+is done **once**. A run that breaks off is repeated as a whole, and nobody looks at its numbers. When
+every result is there, `eval/gate_trigger.py` judges them, and its whole printout is published.
+
+The no-peeking tests let the planners that learn at other times play 78 made-up shops of 80 weeks in
+which demand jumps. The ways part only after a year, and without a jump hardly any alarm goes off there.
