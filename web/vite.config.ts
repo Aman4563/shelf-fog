@@ -26,8 +26,8 @@ function fromFiles(): Plugin {
       const results = findings(ROOT)
         .map(
           (one) =>
-            `<h3>${safe(one.question)}</h3><p>${safe(one.answer)} ` +
-            `${link(`${CODE}/${one.link}`, "The rule and the whole result")}</p>`,
+            `<div><h3>${safe(one.question)}</h3><p>${safe(one.answer)} ` +
+            `${link(`${CODE}/${one.link}`, "The rule and the whole result")}</p></div>`,
         )
         .join("\n");
       const [shop, study] = ["shop.json", "study.json"].map(

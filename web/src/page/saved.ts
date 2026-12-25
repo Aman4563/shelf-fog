@@ -1,25 +1,32 @@
 /**
  * The orders of this tab, so that a phone that threw the page away brings the visitor back to their
- * week. They stay in the tab: nothing is sent, and closing it forgets them.
+ * week. Each shelf keeps its own. They stay in the tab: nothing is sent, and closing it forgets them.
  */
-const NAME = "shelf-fog";
+import { weeksPlayed } from "../../bundle/shop.json";
 
-export function savedOrders(product: string | null): number[] {
+export interface Saved {
+  orders: number[];
+  /** The fog was lifted, so the page opens with the end. */
+  lifted: boolean;
+}
+
+const name = (product: string) => `shelf-fog ${product}`;
+const fine = (units: unknown) => Number.isInteger(units) && Number(units) >= 0 && Number(units) <= 999;
+
+export function load(product: string): Saved {
+  const nothing = { orders: [], lifted: false };
   try {
-    const saved = JSON.parse(sessionStorage.getItem(NAME) ?? "null") as unknown;
-    if (!saved || typeof saved !== "object" || !("orders" in saved) || !("product" in saved)) return [];
-    const { orders } = saved;
-    const fine = (units: unknown) => Number.isInteger(units) && Number(units) >= 0 && Number(units) <= 999;
-    const right = saved.product === product && Array.isArray(orders) && orders.length <= 26;
-    return right && orders.every(fine) ? orders : [];
+    const { orders, lifted } = JSON.parse(sessionStorage.getItem(name(product)) ?? "{}") as Partial<Saved>;
+    if (!Array.isArray(orders) || orders.length > weeksPlayed || !orders.every(fine)) return nothing;
+    return { orders, lifted: lifted === true && orders.length === weeksPlayed };
   } catch {
-    return []; // storage can be switched off
+    return nothing; // storage can be switched off
   }
 }
 
-export function saveOrders(product: string | null, orders: number[]): void {
+export function save(product: string, saved: Saved): void {
   try {
-    sessionStorage.setItem(NAME, JSON.stringify({ product, orders }));
+    sessionStorage.setItem(name(product), JSON.stringify(saved));
   } catch {
     // Then a page that was thrown away starts from the beginning.
   }

@@ -89,6 +89,7 @@ function made(weeks: [number, number][], forecast: number[] = []) {
     bills: { you: none, ...three },
     withoutSeason: three,
     opened: { shelves: 7, sameOrder: { left: 1, missed: 0 }, planners: three, withoutSeason: three },
+    shelves: [],
   };
   return { log, ending };
 }

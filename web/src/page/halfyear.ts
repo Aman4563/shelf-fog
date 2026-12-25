@@ -5,7 +5,7 @@
 import { createGame, type DemandData, type Ledger, type ShopData } from "../engine/game";
 import { newPlanner, planOrder } from "../engine/planner";
 import type { Bill, Ending, ShelfLog } from "./messages";
-import { oneShelf, openingRow, soldBefore } from "./products";
+import { allShelves, oneShelf, openingRow, soldBefore } from "./products";
 import { learned, type StudyData } from "./study";
 
 export interface HalfYear {
@@ -81,6 +81,7 @@ export function createHalfYear(
         },
         withoutSeason: study.withoutSeason[shop.rows[row]!]!,
         opened: study.opened,
+        shelves: allShelves(shop),
       };
     },
   };

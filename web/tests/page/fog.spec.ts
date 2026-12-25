@@ -6,15 +6,21 @@ import { byHand } from "../ways";
 import {
   bundledDemand,
   DESK,
+  ended,
   expect,
   liftFog,
+  openStill,
   order,
+  packs,
   PHONE,
   pixels,
   serve,
   serveWith,
   test,
+  watch,
+  whole,
   type Site,
+  type Whole,
 } from "./site";
 
 const shop = bundledShop();
@@ -49,52 +55,82 @@ const waits = (page: Page) =>
 const middle = (list: number[]) => list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)]!;
 
 /** On a phone the page scrolls gently after an order. Waits until it stands still, and says where. */
-const standing = (page: Page) =>
-  page.evaluate(async () => {
-    for (let last = -1; scrollY !== last; await new Promise((done) => setTimeout(done, 100))) last = scrollY;
-    return scrollY;
-  });
+async function standing(page: Page): Promise<number> {
+  const at = () => page.evaluate(() => scrollY);
+  for (let last = -1; ; await page.waitForTimeout(100)) {
+    const now = await at();
+    if (now === last) return now;
+    last = now;
+  }
+}
+
+/** The page twice. In the second one, 40 more people stand before each shelf that these orders leave empty. */
+async function twoWorlds(orders: number[]) {
+  const more = structuredClone(demand.wanted);
+  const empty = byHand(shop, demand, ROW, orders).flatMap(({ left }, week) => (left ? [] : [week]));
+  for (const week of empty) more[ROW]![week]! += 40;
+  expect(empty.length).toBeGreaterThan(5);
+  return { empty, sites: [await serve(), await serveWith(more)] as const };
+}
 
 for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE })) {
-  test(`on a ${name}, 40 more people behind each empty shelf change nothing until the end`, async ({
+  test(`on a ${name}, 40 more people behind each empty shelf change nothing until the end, whatever moves`, async ({
     browser,
   }) => {
-    const more = structuredClone(demand.wanted);
-    const empty = byHand(shop, demand, ROW, ORDERS).flatMap(({ left }, week) => (left ? [] : [week]));
-    for (const week of empty) more[ROW]![week]! += 40;
-    expect(empty.length).toBeGreaterThan(5);
-
+    test.setTimeout(120_000);
+    const [single, many] = [17, 6];
+    const orders = [...ORDERS.slice(0, single), ...Array<number>(24 - single).fill(many)];
+    const { empty, sites } = await twoWorlds(orders);
     const visit = async (site: Site) => {
       const page = await (await browser.newContext({ viewport })).newPage();
       await page.addInitScript(listen);
-      await page.goto(site.url);
-      await expect(page.locator("#go")).toHaveText("Order 12");
-      await page.evaluate(() => document.fonts.ready);
+      await openStill(page, site.url, /^Order 12$/);
       return page;
     };
-    const sites = [await serve(), await serveWith(more)] as const;
     const [a, b] = [await visit(sites[0]), await visit(sites[1])];
-    const same = async (week: number) => {
-      expect(await heard(b), `messages by week ${week}`).toEqual(await heard(a));
-      const code = (page: Page) => page.evaluate(() => document.documentElement.outerHTML);
-      expect(await code(b), `the page's code in week ${week}`).toBe(await code(a));
-      expect(await pixels(b), `the picture in week ${week}`).toBe(await pixels(a));
+    const both = async (act: (page: Page) => Promise<unknown>) => {
+      await act(a);
+      await act(b);
     };
-    await same(0);
-    for (const [week, units] of ORDERS.entries()) {
-      await order(a, units);
-      await order(b, units);
-      await same(week + 1);
+    const same = async (when: string) => {
+      expect(await heard(b), `messages ${when}`).toEqual(await heard(a));
+      const code = (page: Page) => page.evaluate(() => document.documentElement.outerHTML);
+      expect(await code(b), `the page's code ${when}`).toBe(await code(a));
+      expect(await pixels(b), `the picture ${when}`).toEqual(await pixels(a));
+    };
+
+    await same("at the start");
+    const calm = await pixels(a);
+    await both((page) => page.clock.runFor(3000));
+    await same("after three seconds of wind");
+    expect(await pixels(a), "the fog has moved").not.toEqual(calm);
+    for (const [week, units] of orders.slice(0, single).entries()) {
+      await both((page) => order(page, units));
+      // Each week is looked at in another moment, most of them while the week passes.
+      const moment = 20 + ((week * 97) % 450);
+      await both((page) => page.clock.runFor(moment));
+      await same(`${moment} ms into week ${week + 1}`);
     }
+    await both((page) => page.locator("#units").fill(String(many)));
+    await both((page) => page.locator("#rush").click());
+    await both((page) => expect(page.locator(".rail .now")).toHaveText(/^(week )?19$/));
+    for (const moment of [150, 400, 330]) {
+      await both((page) => page.clock.runFor(moment));
+      await same(`${moment} ms further in a run`);
+    }
+    await both((page) => page.clock.runFor(1000));
+    await both((page) => expect(page.locator("#go")).toHaveText("Lift the fog"));
+    await same("when the half year is over");
+    // A phone scrolls gently, in its own time and not in the test's. Each such step counts as a touch, so the
+    // fog can't come to rest before the page stands still.
+    await both(standing);
+    await both((page) => page.clock.fastForward(70_000));
+    await both((page) => page.clock.runFor(100));
+    await same("a minute later, at rest");
     expect(await standing(b)).toBe(await standing(a));
     const [seenA, seenB] = [await a.screenshot({ fullPage: true }), await b.screenshot({ fullPage: true })];
     expect(seenB.equals(seenA)).toBe(true);
-    // Nor does an answer take longer when more was missed: a visitor could feel that. The first answer
-    // comes before any order. A single one can be late, the middle one of so many can't.
-    const [soon, late] = [await waits(a), await waits(b)].map((all) =>
-      middle(empty.filter((week) => week < 24).map((week) => all[week + 1]!)),
-    );
-    expect(Math.abs(late! - soon!), "milliseconds between two answers").toBeLessThan(50);
+
     // Only the shop's own log was ever sent, and it knows no demand.
     for (const message of await heard(a)) {
       const { id, log, ending, ...rest } = JSON.parse(message);
@@ -112,19 +148,41 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
       ]);
     }
 
-    await liftFog(a);
-    await liftFog(b);
-    expect(await pixels(b)).not.toBe(await pixels(a));
+    await both((page) => page.locator("#go").press("Enter"));
+    await both((page) => expect(page.locator("#main")).toHaveClass(/done/));
+    await both(ended);
+    expect(await pixels(b)).not.toEqual(await pixels(a));
     const wanted = Number((await a.locator("#head").innerText()).match(/\d+/)![0]);
     await expect(b.locator("#head")).toContainText(`People wanted ${wanted + 40 * empty.length}.`);
     for (const site of sites) site.close();
   });
 }
 
+test("an answer takes no longer when more was missed", async ({ browser }) => {
+  const { empty, sites } = await twoWorlds(ORDERS);
+  // A visitor could feel that. The first answer comes before any order. A single one can be late, the
+  // middle one of so many can't.
+  const middles: number[] = [];
+  for (const site of sites) {
+    const page = await (await browser.newContext()).newPage();
+    await page.addInitScript(listen);
+    await page.goto(site.url);
+    await expect(page.locator("#go")).toHaveText("Order 12");
+    for (const units of ORDERS) await order(page, units);
+    const all = await waits(page);
+    middles.push(middle(empty.filter((week) => week < 24).map((week) => all[week + 1]!)));
+    site.close();
+  }
+  expect(Math.abs(middles[1]! - middles[0]!), "milliseconds between two answers").toBeLessThan(50);
+});
+
 test("fog lies above each shelf that ended empty, and only there and over the weeks to come", async ({
   open,
+  page,
 }) => {
-  const page = await open();
+  await page.setViewportSize(DESK);
+  await open();
+  await page.evaluate(whole);
   const played = 12;
   for (const units of ORDERS.slice(0, played)) await order(page, units);
   const weeks = byHand(shop, demand, ROW, ORDERS).slice(0, played);
@@ -135,12 +193,11 @@ test("fog lies above each shelf that ended empty, and only there and over the we
   await expect(page.locator("#marks span")).toHaveText(marks);
 
   // How light the air is over each week, above its packs and its mark, and below the bank of fog.
+  await ended(page);
   const light = await page.evaluate(
     ({ starts, most }) => {
-      const view = document.querySelector<HTMLCanvasElement>("#view")!;
       const room = document.querySelector<HTMLElement>(".room")!;
-      const dots = view.width / view.clientWidth;
-      const pen = view.getContext("2d")!;
+      const { pen, dots } = (window as unknown as Whole).whole();
       const names = [...document.querySelectorAll<HTMLElement>(".rail span")].slice(1);
       return starts.map((start, week) => {
         const middle = names[week]!.offsetLeft;
@@ -172,41 +229,79 @@ test("fog lies above each shelf that ended empty, and only there and over the we
   for (const coming of light.slice(played)) expect(coming).toBeGreaterThan(150);
 });
 
-/** Notes the paint of every pack that is drawn, and counts the pictures. */
-function watch(): void {
-  const seen = { packs: [] as { x: number; paint: string }[], pictures: 0 };
-  let open: number[] = [];
-  const pen = CanvasRenderingContext2D.prototype;
-  const { beginPath, fill, roundRect, stroke, fillRect } = pen;
-  pen.beginPath = function () {
-    open = [];
-    beginPath.call(this);
-  };
-  pen.roundRect = function (x, y, w, h, r) {
-    open.push(x + w / 2);
-    roundRect.call(this, x, y, w, h, r);
-  };
-  pen.fill = function () {
-    const paint = typeof this.fillStyle === "string" ? this.fillStyle : "stripes";
-    seen.packs.push(...open.map((x) => ({ x, paint })));
-    (fill as () => void).call(this);
-  };
-  pen.stroke = function () {
-    const paint = `${this.strokeStyle}${this.getLineDash().length ? " dashed" : ""}`;
-    seen.packs.push(...open.map((x) => ({ x, paint })));
-    (stroke as () => void).call(this);
-  };
-  // Every picture begins with its ground.
-  pen.fillRect = function (x, y, w, h) {
-    if (typeof this.fillStyle !== "string" && x === 0 && y === 0) {
-      seen.packs.length = 0;
-      seen.pictures++;
+for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE })) {
+  test(`on a ${name}, what the shop knows of the weeks to come stands over these weeks`, async ({ page, open }) => {
+    await page.setViewportSize(viewport);
+    await open();
+    /** How much of the layer of outlines is over the next three weeks, one by one, and how much is elsewhere. */
+    const inked = () =>
+      page.evaluate(() => {
+        const plan = document.querySelector<HTMLCanvasElement>("#plan")!;
+        const at = plan.getBoundingClientRect();
+        const { data } = plan.getContext("2d")!.getImageData(0, 0, plan.width, plan.height);
+        const names = [...document.querySelectorAll<HTMLElement>(".rail :is(.now, .due)")].filter(
+          (name) => name.offsetHeight > 0,
+        );
+        const [one, two] = [...document.querySelectorAll<HTMLElement>(".rail span:not(.past)")].filter(
+          (name) => name.offsetHeight > 0,
+        );
+        const pitch = two!.offsetLeft - one!.offsetLeft;
+        const weeks = names.map((name) => {
+          const rail = name.parentElement!.getBoundingClientRect();
+          const { height } = name.parentElement!.previousElementSibling!.getBoundingClientRect();
+          return { middle: rail.left + name.offsetLeft, base: rail.top, room: rail.top - height, ink: 0 };
+        });
+        let elsewhere = 0;
+        for (let i = 3; i < data.length; i += 4) {
+          if (data[i] === 0) continue;
+          const [x, y] = [((i - 3) / 4) % plan.width, Math.floor((i - 3) / 4 / plan.width)];
+          const [left, top] = [at.left + (x * at.width) / plan.width, at.top + (y * at.height) / plan.height];
+          const week = weeks.find(
+            ({ middle, base, room }) => Math.abs(left + 0.5 - middle) < pitch / 2 && top < base && top > room,
+          );
+          if (week) week.ink++;
+          else elsewhere++;
+        }
+        return { weeks: weeks.map(({ ink }) => ink), elsewhere };
+      });
+    // On a phone the weeks from 14 on stand on the lower board.
+    for (let played = 0; played < 23; played++) {
+      await ended(page);
+      const { weeks, elsewhere } = await inked();
+      expect(weeks, `after ${played} weeks`).toHaveLength(3);
+      for (const ink of weeks) expect(ink, `after ${played} weeks`).toBeGreaterThan(30);
+      expect(elsewhere, `after ${played} weeks`).toBe(0);
+      await order(page, 12);
     }
-    fillRect.call(this, x, y, w, h);
-  };
-  Object.assign(window, { seen });
+  });
 }
-type Seen = { seen: { packs: { x: number; paint: string }[]; pictures: number } };
+
+test("the layers of packs lie on whole pixels, or they would be blurred", async ({ browser }) => {
+  const site = await serve();
+  for (const deviceScaleFactor of [1.25, 2, 3]) {
+    const page = await (await browser.newContext({ viewport: PHONE, deviceScaleFactor })).newPage();
+    await page.goto(site.url);
+    await expect(page.locator("#go")).toHaveText("Order 12");
+    for (let week = 1; week <= 4; week++) {
+      await order(page, 12);
+      await ended(page);
+      const layers = await page.locator(":is(#view, #plan)").evaluateAll((all) =>
+        (all as HTMLCanvasElement[]).map((one) => {
+          const { width, height, transform } = getComputedStyle(one);
+          const { e, f } = new DOMMatrix(transform);
+          const dots = Math.min(devicePixelRatio, 2);
+          return { box: [e, f, parseFloat(width), parseFloat(height)], own: [one.width / dots, one.height / dots] };
+        }),
+      );
+      for (const { box, own } of layers) {
+        expect(box.map((length) => length % 1), `week ${week} at ${deviceScaleFactor}`).toEqual([0, 0, 0, 0]);
+        expect(own).toEqual(box.slice(2));
+      }
+    }
+    await page.context().close();
+  }
+  site.close();
+});
 
 // Slow, middle and fast: such a shelf holds a few packs, or up to a hundred.
 for (const [product, much] of [["61-34", 1], ["4-124", 1], ["60-23", 4]] as const) {
@@ -218,21 +313,6 @@ for (const [product, much] of [["61-34", 1], ["4-124", 1], ["60-23", 4]] as cons
     const site = await serve();
     await page.goto(`${site.url}?product=${product}`);
     await expect(page.locator("#go")).toHaveText(/^Order \d+$/);
-    const count = async (weeks: number) => {
-      // Both in one step: every picture puts new names on the board, and old ones have no place.
-      const { middles, packs } = await page.evaluate(() => ({
-        middles: [...document.querySelectorAll<HTMLElement>(".rail span:not(.past)")].map(
-          (name) => name.offsetLeft,
-        ),
-        packs: (window as unknown as Seen).seen.packs,
-      }));
-      const pitch = middles[1]! - middles[0]!;
-      return middles.slice(0, weeks).map((middle) => {
-        const here = packs.filter(({ x }) => Math.abs(x - middle) < pitch / 2);
-        const paints = Object.entries(Object.groupBy(here, ({ paint }) => paint));
-        return Object.fromEntries(paints.map(([paint, all]) => [paint, all!.length]));
-      });
-    };
     const some = (parts: Record<string, number>) =>
       Object.fromEntries(Object.entries(parts).filter(([, n]) => n > 0));
     const [SOLD, LEFT] = ["#f6faf4", "#a3c7b1"];
@@ -242,7 +322,7 @@ for (const [product, much] of [["61-34", 1], ["4-124", 1], ["60-23", 4]] as cons
     const weeks = byHand(shop, demand, shop.rows.indexOf(product), orders);
     for (const units of orders.slice(0, 9)) await order(page, units);
     await page.locator("#units").fill("7");
-    expect(await count(12)).toEqual([
+    expect(await packs(page, 12)).toEqual([
       ...weeks.slice(0, 9).map(({ sold, left }) => some({ [SOLD]: sold, [LEFT]: left })),
       some({ [HERE]: weeks[9]!.start }),
       some({ [SOON]: weeks[10]!.arrived }),
@@ -251,23 +331,29 @@ for (const [product, much] of [["61-34", 1], ["4-124", 1], ["60-23", 4]] as cons
 
     for (const units of orders.slice(9)) await order(page, units);
     await liftFog(page);
-    expect(await count(26)).toEqual(
+    expect(await packs(page, 26)).toEqual(
       weeks.map(({ sold, left, missed }) => some({ [SOLD]: sold, [LEFT]: left, stripes: missed })),
     );
     site.close();
   });
 }
 
-test("nothing is drawn while nothing changes", async ({ page }) => {
+test("packs that nobody could see one by one are drawn as one column", async ({ page }) => {
   await page.setViewportSize(DESK);
   await page.addInitScript(watch);
   const site = await serve();
-  await page.goto(site.url);
-  await order(page, 6);
-  const pictures = () => page.evaluate(() => (window as unknown as Seen).seen.pictures);
-  await page.waitForTimeout(300);
-  const drawn = await pictures();
-  await page.waitForTimeout(1000);
-  expect(await pictures()).toBe(drawn);
+  await page.goto(`${site.url}?product=60-23`);
+  await expect(page.locator("#go")).toHaveText(/^Order \d+$/);
+  await page.locator("#units").fill("999");
+  await page.locator("#rush").click();
+  await ended(page);
+  await expect(page.locator("#go")).toHaveText("Lift the fog");
+  const [first, ...later] = (await packs(page, 26)).reverse();
+  expect(first).toEqual({ "#f6faf4": 1, "#a3c7b1": 1 });
+  for (const week of later) expect(Object.values(week).every((columns) => columns === 1)).toBe(true);
+  await liftFog(page);
+  for (const week of await packs(page, 26)) {
+    expect(Object.values(week).every((columns) => columns === 1)).toBe(true);
+  }
   site.close();
 });

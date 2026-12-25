@@ -27,7 +27,10 @@
   --stripes: repeating-linear-gradient(135deg, #e05c14 0 4px, var(--missed) 4px 8px);
 }
 
-* { box-sizing: border-box; }
+/* The typeface has narrow spaces, and its kerning makes those after a k or an r narrower still. In small
+   text words would run together, above all where letters stand on whole pixels. So there the spaces are as
+   wide as in Arial, and nothing is kerned. */
+* { box-sizing: border-box; word-spacing: 0.08em; font-kerning: none; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 400 1rem/1.45 "Archivo", system-ui, sans-serif; }
 h1, h2, h3, p, dl, dd, ul, table { margin: 0; padding: 0; }
 p, li { text-wrap: pretty; }
@@ -39,21 +42,25 @@ a { color: inherit; text-underline-offset: 0.2em; }
 
 /* ---- the scene: title, fog and shelf are one picture ---- */
 .scene { position: relative; isolation: isolate; overflow: hidden; background: var(--fog); }
-.scene > canvas { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
+.scene > canvas { position: absolute; top: 0; left: 0; z-index: -1; width: 100%; height: 100%; }
 .top { display: flex; flex-wrap: wrap; gap: 0 1.5rem; align-items: baseline; justify-content: space-between; padding: 0.75rem var(--gutter) 0; }
 .mark { font-weight: 720; font-stretch: 112%; }
 .what { margin: -0.25rem auto -0.25rem 0; padding: 0.25rem 0; font-size: 0.8125rem; line-height: 1.35; }
 .banner { color: var(--soft); font-size: 0.8125rem; line-height: 1.35; }
 .words { min-height: 10.5rem; padding: 0.75rem var(--gutter) 0; }
+h1, h2 { word-spacing: normal; font-kerning: normal; }
 h1 { width: fit-content; max-width: 20ch; font-size: clamp(1.75rem, 1.1rem + 2.75vw, 3.75rem); font-weight: 660; font-stretch: 104%; line-height: 1.02; letter-spacing: -0.018em; text-wrap: balance; }
 h1:focus { outline: none; } /* a keyboard comes here after the fog, and there is nothing to press */
 .lead { width: fit-content; max-width: 40rem; margin-top: 0.625rem; font-size: clamp(1rem, 0.93rem + 0.35vw, 1.25rem); line-height: 1.38; }
 .limit { margin-top: 0.375rem; }
 .lit { color: #f7fbf6; }
 .lit .banner { color: #d3e5d9; }
+/* The words of before, while the fog lifts and the new ones aren't to be seen yet. */
+.old { position: absolute; top: 0; right: 0; left: 0; color: var(--ink); pointer-events: none; }
+.old .banner { color: var(--soft); }
 .room { height: 7.75rem; }
 .rail { position: relative; z-index: 1; height: 1.375rem; border-top: 3px solid #fff; background: #d5ded5; color: var(--ink); font-size: 0.6875rem; font-stretch: 78%; font-weight: 620; box-shadow: 0 9px 14px -8px rgb(4 22 14 / 55%); }
-.rail span { position: absolute; top: 50%; transform: translate(-50%, -50%); text-align: center; white-space: nowrap; line-height: 1; }
+.rail span { word-spacing: 0.12em; position: absolute; top: 50%; transform: translate(-50%, -50%); text-align: center; white-space: nowrap; line-height: 1; }
 .rail .now { padding: 0.1875rem 0.375rem; border-radius: 3px; background: var(--ink); color: #fff; }
 .rail .past { color: var(--soft); font-weight: 500; }
 .rail .due { font-weight: 780; }
@@ -63,33 +70,44 @@ h1:focus { outline: none; } /* a keyboard comes here after the fog, and there is
 
 /* ---- the desk: what the shop knows, and the order ---- */
 .desk { display: contents; }
-.opening :is(.facts, form, .money, .key) { visibility: hidden; }
-.broken :is(.know, form, .money) { display: none; }
+.opening :is(.till, .money, .key) { visibility: hidden; }
+.broken :is(.know, .till, .money) { display: none; }
 /* If the page's own script is missing, only a style can say so. */
 .late { display: none; }
 .opening .late { display: block; visibility: hidden; animation: late 0s 12s forwards; }
 @keyframes late { to { visibility: visible; } }
-@media (scripting: none) { .opening :is(.know, form, .money) { display: none; } }
+@media (scripting: none) { .opening :is(.know, .till, .money) { display: none; } }
 .know { padding: 0.625rem var(--gutter) 0.625rem; }
+.know .limit { margin-top: 0.75rem; }
 .key { display: flex; flex-wrap: wrap; gap: 0 1rem; margin-bottom: 0.25rem; color: var(--soft); font-size: 0.8125rem; font-stretch: 88%; line-height: 1.35; }
 .key b { color: var(--ink); font-weight: 780; }
 .key i { display: inline-block; width: 1rem; height: 0.625rem; margin-right: 0.375rem; border: 1.5px solid #2a5a42; border-radius: 2px; }
 .key .way { border-style: dashed; }
-.said { min-height: 1.4em; font-size: 1.125rem; font-weight: 620; line-height: 1.4; }
+/* Two lines have room from the start, or all below would jump with each sentence. */
+.said { min-height: 2.8em; font-size: 1.125rem; font-weight: 620; line-height: 1.4; }
+.done .said { min-height: 1.4em; }
+.signpost { margin-top: 0.75rem; }
 .beside { white-space: nowrap; }
 .unit { display: inline-block; width: 1.5rem; height: 1rem; margin-right: 0.3125rem; border-radius: 2px; background: var(--ground); vertical-align: -0.125rem; padding: 0.25rem 0.1875rem; }
 .unit::before { content: ""; display: block; height: 100%; border-radius: 1.5px; background: var(--pack); }
 .unit.left::before { background: none; border: 1.5px solid #b5d3c1; }
 .unit.missed::before { background: var(--stripes); }
 .lit .unit.missed { padding: 0.1875rem 0; background: none; }
-.facts { display: grid; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 1.75rem; margin-top: 0.375rem; }
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.25rem, max-content)); gap: 0.375rem 1.75rem; }
 .facts dt { color: var(--soft); font-size: 0.8125rem; line-height: 1.3; }
 .facts dd { font-size: 1.25rem; font-weight: 720; font-variant-numeric: tabular-nums; line-height: 1.2; }
 .unknown { display: inline-block; white-space: nowrap; padding: 0.125rem 0.5rem; background: var(--lines), var(--fog); font-size: 1rem; font-weight: 640; }
 .unknown span { background: var(--fog); padding: 0 0.1875rem; }
-form { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 0.625rem; padding: 0.625rem var(--gutter) 0.75rem; border-top: 1px solid var(--line); background: var(--page); }
-.amount { display: flex; align-items: center; gap: 0.375rem; }
-.amount label { flex: 1; font-size: 0.875rem; line-height: 1.25; }
+/* On a phone the order bar lies at the lower edge, with all that an order needs: the stock and the prices. */
+.till { position: sticky; bottom: 0; z-index: 2; padding: 0.5rem var(--gutter) 0.75rem; border-top: 1px solid var(--line); background: var(--page); }
+.till .facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; }
+.till .facts div { display: flex; gap: 0.3125rem; align-items: baseline; }
+.till .facts dd { font-size: 1.0625rem; }
+.till .early { color: var(--soft); font-size: 0.8125rem; line-height: 1.35; }
+/* What a thumb is about to press stays where it is from week to week, whatever the words around it. */
+form { display: grid; gap: 0.625rem; margin-top: 0.5rem; }
+.amount { display: flex; align-items: flex-end; gap: 0.375rem; min-height: 3rem; }
+.amount label { flex: 1; align-self: center; font-size: 0.875rem; line-height: 1.25; }
 .amount label b { display: block; font-size: 1.0625rem; font-weight: 680; }
 .amount button { flex: none; width: 3rem; height: 3rem; border: 2px solid var(--ink); border-radius: 50%; background: #fff; font-size: 1.625rem; font-weight: 500; line-height: 1; }
 .amount button:hover { background: #e2eae1; }
@@ -102,14 +120,13 @@ form { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 0.625rem; pa
 .go:hover { background: #1d5038; }
 .again { flex: 1.15; min-height: 3.25rem; padding: 0 0.75rem; border: 2px solid var(--ink); border-radius: 6px; background: none; font-size: 0.9375rem; font-weight: 620; line-height: 1.2; text-align: center; }
 .again:hover { background: #e2eae1; }
-.rest { display: flex; justify-content: space-between; gap: 1rem; }
+.rest { display: flex; justify-content: space-between; gap: 1rem; min-height: 2.5rem; }
 .quiet { padding: 0.125rem 0; border: 0; background: none; color: var(--soft); font-size: 0.9375rem; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; }
 .quiet:hover { color: var(--ink); }
-.anew { text-align: right; }
+.anew { flex: none; margin-left: auto; text-align: right; }
 .anew small { display: block; color: var(--soft); font-size: 0.75rem; line-height: 1.1; }
 .anew [hidden] + small { display: none; }
 .money { padding: 0.75rem var(--gutter) 1rem; }
-.money .facts { grid-template-columns: repeat(auto-fit, minmax(9.25rem, max-content)); gap: 0.375rem 1.75rem; }
 .rules { margin-top: 0.5rem; color: var(--soft); font-size: 0.875rem; }
 .trouble { grid-column: 1 / -1; padding: 0.5rem var(--gutter) 1.5rem; font-size: 1.125rem; }
 .trouble p + p { margin-top: 0.75rem; font-size: 1rem; }
@@ -133,7 +150,7 @@ tbody tr { border-top: 1px solid #e1e8df; }
 /* ---- after the fog ---- */
 .after { display: none; }
 .done .after { display: block; }
-.done :is(form, .money, .facts, .key) { display: none; }
+.done :is(.till, .money, .key) { display: none; }
 h2 { max-width: 24ch; font-size: clamp(1.5rem, 1.2rem + 1.4vw, 2.5rem); font-weight: 660; font-stretch: 104%; line-height: 1.08; letter-spacing: -0.012em; text-wrap: balance; }
 h2 + p { max-width: 40rem; margin-top: 0.625rem; }
 .judged > header { padding: 2.25rem var(--gutter) 1.25rem; }
@@ -181,22 +198,32 @@ legend { padding: 0; font-weight: 620; }
 .won { margin-top: 1rem; font-weight: 640; }
 .won:empty { display: none; }
 .all { margin-top: 2.5rem; }
+.all h3, .others h2 { scroll-margin-top: 1.5rem; }
 .all h3 { max-width: 24ch; font-size: 1.25rem; font-weight: 660; line-height: 1.2; text-wrap: balance; }
 .all p { max-width: 34rem; margin-top: 0.5rem; }
 .sums { gap: 0; }
 .sums li { padding: 0.5rem 0; border-top: 1px solid var(--line); }
 
+/* ---- the other shelves, each as small as a picture of a shelf can be ---- */
+.others { padding: 2.25rem var(--gutter); border-top: 1px solid var(--line); }
+.shelves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem 1rem; margin-top: 1.5rem; padding: 0; list-style: none; }
+.shelves a { display: block; text-decoration: none; }
+.shelves svg { display: block; width: 100%; margin-bottom: 0.5rem; padding: 0.75rem 0.5rem 0; border-bottom: 0.3125rem solid #d5ded5; background: linear-gradient(var(--ground), var(--deep)); fill: #8fb9a2; }
+.shelves b { display: block; font-weight: 680; line-height: 1.25; }
+.shelves small { display: block; color: var(--soft); font-size: 0.8125rem; line-height: 1.35; }
+.shelves [href]:hover svg { fill: var(--pack); }
+.shelves [href]:hover b { text-decoration: underline; text-underline-offset: 0.2em; }
+.ways .again { flex: none; padding: 0 1.125rem; }
+
 /* ---- the study, and the page in one minute ---- */
 .study, .minute { padding: 2.25rem var(--gutter); border-top: 1px solid var(--line); }
 .study p { max-width: 44rem; }
-.study h3 { max-width: 44rem; margin-top: 1.25rem; font-size: 1.125rem; font-weight: 680; line-height: 1.25; }
-.study h3 + p { margin: 0.375rem 0 1.25rem; }
-.ways { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; margin-top: 1.25rem; font-weight: 640; }
-.solid { padding: 0.75rem 1.125rem; border-radius: 6px; background: var(--ink); color: #fff; text-decoration: none; }
-.solid:hover { background: #1d5038; }
-.study .note { margin-top: 1.25rem; }
-.study .ways .note { margin: 0; font-weight: 400; }
-.minute h2 { font-size: 1.25rem; scroll-margin-top: 1.5rem; }
+.findings { display: grid; gap: 1.25rem 4rem; margin: 1.25rem 0; }
+.findings h3 { font-size: 1.125rem; font-weight: 680; line-height: 1.25; text-wrap: balance; }
+.findings p { margin-top: 0.375rem; }
+.ways { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; margin-top: 1.5rem; font-weight: 640; }
+.ways .note { margin: 0; font-weight: 400; }
+.minute h2 { font-size: 1.25rem; word-spacing: 0.08em; font-kerning: none; scroll-margin-top: 1.5rem; }
 .minute ul { max-width: 46rem; margin-top: 0.625rem; list-style: none; }
 .minute li { padding: 0.3125rem 0; }
 footer { padding: 1rem var(--gutter) 2rem; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.8125rem; }
@@ -212,22 +239,38 @@ footer p + p { margin-top: 0.25rem; }
   .amount label b { font-size: 1rem; }
 }
 
+/* On a very low phone the shelf gets lower. In a window as low as with large letters, the order bar would
+   cover most of the page, so there it stands at its place. */
+@media (max-width: 59.99rem) and (max-height: 36rem) { .room { height: 6rem; } }
+@media (max-width: 59.99rem) and (max-height: 30rem) { .till { position: static; } }
+/* On a very narrow one the words below the order take two lines, and those of the button beside it three. */
+@media (max-width: 21.99rem) { .said { font-size: 1rem; } .rest { min-height: 3rem; } .go { min-height: 3.625rem; } }
+
 @media (min-width: 60rem) {
   .top { padding-top: 1.25rem; }
   .words { min-height: 15.5rem; padding-top: 1.5rem; }
-  .room { height: 17.5rem; }
+  .lit .lead { max-width: none; } /* no more lines than at the start, or the shelf would jump */
+  /* Lower on a low window, so that the first order can be placed without scrolling. */
+  .room { height: 17.5rem; height: clamp(10rem, 100svh - 31.5rem, 17.5rem); }
   .boards > :nth-child(n + 3) { display: none; } /* one long shelf instead of two */
   .rail { height: 2.25rem; font-size: 0.875rem; }
   .rail .now { padding: 0.25rem 0.375rem; }
-  .desk { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 0.9fr); gap: 0 clamp(2rem, 4vw, 4rem); align-items: start; padding: 1.25rem var(--gutter); }
+  .desk { display: grid; grid-template: "know form money" auto "facts form money" 1fr / minmax(0, 1fr) 26rem minmax(0, 0.9fr); gap: 0 clamp(2rem, 4vw, 4rem); align-items: start; padding: 1.25rem var(--gutter); }
   .early { display: none; }
   .said { font-size: 1.1875rem; }
-  .know { padding: 0; }
-  form { position: static; grid-template-columns: auto; padding: 0; border: 0; }
+  .know { grid-area: know; padding: 0; }
+  .till { display: contents; }
+  .till .facts { display: grid; grid-area: facts; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0 1.75rem; margin-top: 0.375rem; }
+  .till .facts div { display: block; }
+  .till .facts dd { font-size: 1.25rem; }
+  form { grid-area: form; margin: 0; }
+  .rest { min-height: 0; }
   .amount label { min-width: 13.5rem; }
   .amount input { width: 5rem; font-size: 2.75rem; }
+  .money { grid-area: money; }
   .money, .trouble { padding: 0; }
-  .money .facts { margin-top: 0; }
+  .done .know { display: flex; grid-column: 1 / -1; align-items: baseline; justify-content: space-between; gap: 2rem; }
+  .signpost { margin-top: 0; }
   .pair { grid-template-columns: 1fr 1fr; }
   .half { padding-top: 1.75rem; }
   .half h3 { max-width: none; }
@@ -236,8 +279,17 @@ footer p + p { margin-top: 0.25rem; }
   .all { margin-top: 0; }
   .bars { margin-top: 0.5rem; }
   .sums { margin-top: 0; }
+  .shelves { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1.75rem 1.5rem; }
+  .findings { grid-template-columns: 1fr 1fr; }
   .anew small { display: inline; }
   .bar { height: 1.5rem; }
+}
+
+/* Not wide enough for three columns: what the shop knows on the left, the order on the right. */
+@media (min-width: 60rem) and (max-width: 74.99rem) {
+  .desk { grid-template: "know form" auto "facts form" auto "early form" auto "money form" 1fr / minmax(0, 1fr) 26rem; }
+  #prices { display: block; grid-area: early; margin-top: 0.375rem; }
+  .money { margin-top: 1rem; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -246,8 +298,8 @@ footer p + p { margin-top: 0.25rem; }
 
 /* A visitor's own few colours. What is told by a fill keeps it, or gets a frame. */
 @media (forced-colors: active) {
-  .rail .now, .go, .solid { border: 2px solid; }
-  .bar i, .legend i, .unit, .unknown, .guess { forced-color-adjust: none; }
+  .rail .now, .go { border: 2px solid; }
+  .bar i, .legend i, .unit, .unknown, .guess, .shelves svg { forced-color-adjust: none; }
   .unknown, .guess { color: var(--ink); }
   .half .zero { fill: CanvasText; }
   .line::before { background: CanvasText; }

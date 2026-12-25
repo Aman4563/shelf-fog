@@ -2,7 +2,7 @@
 import { expect, test } from "@playwright/test";
 
 import { createGame } from "../src/engine/game";
-import { judged, meanError } from "../src/page/account";
+import { judged, meanError, upTo } from "../src/page/account";
 import { createHalfYear } from "../src/page/halfyear";
 import { oneShelf } from "../src/page/products";
 import { learned } from "../src/page/study";
@@ -163,7 +163,19 @@ test("one shelf is one shelf: nothing about the other eleven changes anything", 
     a.play(units);
     b.play(units);
   }
-  expect(b.ending()).toEqual(a.ending());
+  // At the end all twelve can be chosen, each with its own past. Everything else is this shelf's.
+  const [end, same] = [a.ending(), b.ending()];
+  expect({ ...same, shelves: null }).toEqual({ ...end, shelves: null });
+});
+
+test("the log up to a week is the log that the shop had then", () => {
+  const half = createHalfYear(shop, demand, study, "4-124");
+  const logs = [half.log()];
+  for (const units of all26(WAYS["by chance"]!(shop, 0))) {
+    half.play(units);
+    logs.push(half.log());
+  }
+  logs.forEach((log, weeks) => expect(upTo(half.log(), weeks), `week ${weeks}`).toEqual(log));
 });
 
 test("the log holds one product's own record, week by week", () => {

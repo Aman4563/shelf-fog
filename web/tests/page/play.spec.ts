@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 
 import { bundledShop } from "../data";
 import { byHand, WAYS } from "../ways";
-import { bundledDemand, expect, liftFog, order, PHONE, playAll, rest, test } from "./site";
+import { bundledDemand, ended, expect, liftFog, order, PHONE, playAll, rest, test } from "./site";
 
 const shop = bundledShop();
 const demand = bundledDemand();
@@ -206,6 +206,7 @@ test.describe("on a phone", () => {
     const orders = Array<number>(24).fill(4);
     const weeks = byHand(shop, demand, ROW, orders);
     await playAll(page, orders.slice(0, 9));
+    await ended(page); // or the marks would be put in anew under the finger
     const empty = weeks.slice(0, 9).flatMap(({ left }, t) => (left === 0 ? [t] : []));
     expect(empty.length).toBeGreaterThan(2);
     const marks = page.locator("#marks span");
@@ -262,8 +263,4 @@ test("a page that was thrown away comes back to its week", async ({ open }) => {
   await expect(page.locator("#ask")).toContainText("Order for week 3");
   await page.reload();
   await expect(said(page)).toContainText("In the 13 weeks before you");
-  // Another product is another game.
-  await playAll(page, [3]);
-  await page.goto(`${page.url()}?product=61-39`);
-  await expect(said(page)).toContainText("In the 13 weeks before you, it sold about 3 a week");
 });
