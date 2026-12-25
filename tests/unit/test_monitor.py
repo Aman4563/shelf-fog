@@ -31,6 +31,7 @@ from shelffog.monitor import (
 )
 from shelffog.planner import LevelPlanner
 from shelffog.rules import VN2, Flags, Stock, Units
+from shelffog.settings import LOST, Settings, read_settings
 from shelffog.shop import Demand, Shop, replay_with_notes
 
 LOG2 = math.log(2)
@@ -551,3 +552,55 @@ def test_the_four_numbers_of_a_planner() -> None:
         assert np.array_equal(
             one.drift(log, issued, 60), two.drift(log, issued, 60), equal_nan=True
         )
+
+
+# The levels that ship.
+
+# A known gap. When all four numbers are watched together, "empty" can't raise an alarm: its level
+# lies a hair above what a shelf reaches that sold out in 13 weeks of 13. The results in
+# docs/alarms.md were made with these levels, and that page says so.
+MUTE = {(forecaster, "together", EMPTY, "too high") for forecaster in ("trees", "average")}
+
+
+def mute_sides(settings: Settings) -> set[tuple[str, str, str, str]]:
+    """The sides of the numbers that even the strongest changes can't push past their level.
+
+    Each row was forecast 10 units for three weeks. The first one sells nothing and the second one
+    ten times as much, and both have goods left. The third one sells out every week. ("empty" has
+    one side only: a shelf that empties too rarely is no cause for alarm.)
+    """
+    assert settings.spread is not None
+    log = log_of(np.repeat(units([0], [33], [3]), 13, 1), np.repeat(flags([0], [0], [1]), 13, 1))
+    mute = set()
+    for forecaster, alarms in settings.alarms.items():
+        planned = settings.targets[forecaster][LOST[0]]
+        for one in monitors(3, planned, alarms.usual, settings.spread):
+            drift = one.drift(log, always(10, log), 13)
+            for way, levels in (("alone", alarms.alone), ("together", alarms.together)):
+                low, high = levels[one.name]
+                if high is None or not (drift > high).any():
+                    mute.add((forecaster, way, one.name, "too high"))
+                if one.name != EMPTY and (low is None or not (drift < low).any()):
+                    mute.add((forecaster, way, one.name, "too low"))
+    return mute
+
+
+def test_each_side_of_each_number_can_raise_an_alarm() -> None:
+    """All but the known gap. Whoever closes it takes it out of ``MUTE``."""
+    settings = read_settings()
+    assert set(settings.alarms) == {"trees", "average"}
+    assert mute_sides(settings) == MUTE
+
+
+@pytest.mark.parametrize("way", ["alone", "together"])
+@pytest.mark.parametrize("name", [SALES, IN_STOCK, EMPTY, CENSORED])
+def test_a_number_that_falls_silent_is_found(name: str, way: str) -> None:
+    """Its levels are taken away, or moved out of reach."""
+    settings = read_settings()
+    alarms = settings.alarms["trees"]
+    sides = ("too high",) if name == EMPTY else ("too high", "too low")
+    known = {gap for gap in MUTE if gap[0] == "trees"}
+    for far in ((None, None), (-100.0, 100.0)):
+        levels = {**getattr(alarms, way), name: far}
+        moved = replace(settings, alarms={"trees": replace(alarms, **{way: levels})})
+        assert mute_sides(moved) == known | {("trees", way, name, side) for side in sides}

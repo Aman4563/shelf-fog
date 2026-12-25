@@ -1,12 +1,23 @@
 # Alarms, refits and the numbers to watch
 
+All euros on this page are those of a simulated shop. It takes recorded weekly sales for what people
+want, and follows [this project's rules](method.md#one-period-in-the-shop) for orders, stock and costs.
+
 **The alarm hardly went off, so this says nothing about refitting on alarms.** From the lowest of three
-starting levels, alarms had the trees learn anew only once in time to change a cost. The rule asks for
-two such refits from every start. Nothing ships as a trigger, and `shelffog run` goes on learning every
-13 weeks. That is not because these dates were shown to be enough.
+[starting levels](method.md#the-planners), alarms had the trees learn anew only once in time to change a
+cost. The rule asks for two such refits from every start. Nothing ships as a trigger, and `shelffog run`
+goes on learning every 13 weeks. That is not because these dates were shown to be enough.
+
+**One of the four numbers behind the alarms was mute, which was found only after the run.** Where all
+four are watched together, as the trigger and `shelffog run` do, `empty` can't raise an alarm. A shelf
+that sold out in 13 of the last 13 weeks reaches 5.471, and the level is 5.472
+([why](#how-often-the-alarms-went-off)). On 27 March 2023, the last morning that counts, start 1 had 6 of
+the 7 alarms that it needed for a second refit. With one more, and all else as it was, the rule would
+have said that fixed dates are enough. Nobody can tell from the files whether the mute number cost that
+alarm.
 
 **No number is shown to be worth watching.** None of the four that were tried was shown to follow the
-true extra cost of even one planner from every start.
+true extra cost of even one planner from every start. This doesn't rest on the alarms or their levels.
 
 [The rule](method.md#learning-anew-by-the-calendar-or-by-alarms) was pushed on 25 December 2026 at 11:19
 UTC. The one run on the comparing year began at 11:33 UTC, from the same commit, `2f3e8a1`. Where nothing
@@ -21,7 +32,9 @@ how another year would differ.
 ## The judged pair: by alarms, or every 13 weeks
 
 This is what the trees with `floor` under `share` cost when they learn anew by alarms, against the same
-trees on the usual dates:
+trees on the usual dates. [The method](method.md#the-planners) explains these words. With `floor`, a week
+that sold out counts with at least what was forecast. `share` moves the order level by how many shelves
+emptied, and the start is the level that it begins with.
 
 | Start | By product | By store | Measured | By alarms | Every 13 weeks |
 |---|---|---|---|---|---|
@@ -32,8 +45,12 @@ trees on the usual dates:
 - **The trigger learned anew too rarely.** It did so on 31 October 2022 from start 1, on 14 November and
   13 March from 1.5, and on 11 July and 6 March from 2. It waits for as many new alarms as 13 quiet weeks
   bring to the rows watched that morning, 8 if that is all 599. On average, 519 could be watched, and it
-  learned anew after 6 to 8 new alarms. By their levels, about 26 alarms a year would go off. There were
-  13 to 15. (The dates and these alarms are counted from the result files.)
+  learned anew after 6 to 8 new alarms. By their levels, about 26 alarms a year would go off, averaged
+  over the three starts. There were 13 to 15. (The dates and these alarms are counted from the result
+  files.)
+- **That was the likely end, and the rule should have said so.** The levels were set on the three starts
+  together. In [that year](results/alarms/alarms.json), 4, 8 and 14 alarms went off from the starts 1,
+  1.5 and 2. At this pace, start 1 gets about 10 in the weeks that count, and two refits take 13 or 14.
 - **These tables count every refit of the year.** The calendar's fourth, on 10 April 2023, came too late
   to change a cost. So the like-for-like count is 1, 2 and 2 against 3.
 - **It would not have shipped anyway.** It was measured to cost 0.9% to 2.1% less, and the rule asks for
@@ -70,9 +87,12 @@ in the year:
 | 1.5 | €46,091.2, 4 refits | −3.7% to +0.6%, €44,363.0 to €46,349.0, 4 refits each | 7 | 8 |
 | 2 | €48,175.8, 4 refits | −2.4% to +0.1%, €47,034.6 to €48,239.4, 4 refits each | 6 | 12 |
 
-The usual dates were among the dearer ones: only 2, 4 and 1 of the 13 cost more. So a gain of two points
-against them can come from their choice alone, and the intervals by product and by store don't hold this
-kind of luck. (The last column and the ranks were counted from the result files after the verdict.)
+The usual dates were among the dearer ones: only 2, 4 and 1 of the 13 cost more. But they bring only 3
+refits in time to change a cost, and 11 of the 12 others bring 4. (The one that brings 3 too, begun 12
+weeks later, costs +0.1%, +0.3% and +0.1%.) Dates matter all the same: those 11 alone spread from −4.4%
+to +1.0%, from −3.7% to +0.6% and from −2.4% to −0.1%. So a gain of two points can come from the choice
+of the dates, and the intervals by product and by store don't hold this kind of luck. (The last column,
+the ranks and the refits in time were counted from the result files after the verdict.)
 
 **A refit at every alarm** is no test of alarms either. It came to 11 to 14 refits, about as many as
 every 4 weeks:
@@ -140,18 +160,31 @@ These are alarms per 100 watched rows and year. The levels allowed 5 on the tuni
 | `in-stock` | 2.5 | 3.1 | 3.5 | 6.0 | 6.0 | 5.4 |
 | `empty` | 0.8 | 1.0 | 1.5 | 1.7 | 1.3 | 0.4 |
 | `censored` | 2.5 | 2.9 | 2.3 | 3.5 | 3.1 | 3.3 |
-| All four together | 2.9 | 2.9 | 2.9 | 5.0 | 5.4 | 4.4 |
+| All four together, `empty` mute | 2.9 | 2.9 | 2.9 | 5.0 | 5.4 | 4.4 |
 
 All planners here use `floor`, on the usual dates. Fewer of the trees' alarms went off than the levels
 allow. On 12 made-up shops with levels of their own, it had been 2.9 to 9.1.
 
+**Why `empty` is mute among the four.** It counts weeks, so it can take only a few values. In the tuning
+year, the highest one, 13 sold-out weeks of 13, already came up more often than each number may go off
+when four are watched. So the level ended just above it: at 5.472 where 5.471 is the most for the trees,
+and at 5.562 where 5.561 is the most for the moving average. Watched alone, `empty` may raise more
+alarms, and there its level can be reached. All other levels can be reached too.
+[A test](../tests/unit/test_monitor.py) now asks this for each side of each number, and names this gap.
+
 ## SIMULATED changes
 
-In this section, a computer changed the real sales from a drawn week on. **Thinned** means that each unit
-stays with a chance of 70%, and **raised** that each brings another one with a chance of 30%. This
-happens in all rows at once. There are 150 draws of each kind, and they decide nothing.
+Here, a computer changed the recorded sales from a drawn week on. **Thinned** means that each unit stays
+with a chance of 70%, and **raised** that each brings another one with a chance of 30%. This happens in
+all rows at once. There are 150 draws of each kind, and they decide nothing.
 
-### SIMULATED: what the weeks after a change cost
+- **After a simulated change, the trigger learned anew later than the calendar**: after 10.3 to 17.4
+  weeks on average, not 7.2.
+- **A simulated change of 30% in the whole shop is hardly noticed.** It adds alarms in fewer than 1 of
+  100 rows, also when a number is watched alone. In some cases fewer rows raise one than without it.
+
+<details>
+<summary><b>SIMULATED: what the weeks after a change cost</b></summary>
 
 All are compared with refits every 13 weeks. Costs, refits and the weeks to the next refit are averages
 over the draws, counted from the change on. Where no refit followed, the weeks to the end of the year
@@ -191,18 +224,19 @@ count.
 | | 1.5 | −3.4% to −2.7% | −4.3% to −1.4% | −4.4% to −2.4% | −3.0% | €49,359.4 | 11.9 | 4.6 |
 | | 2 | −0.8% to −0.6% | −1.4% to −0.1% | −1.3% to +0.3% | −0.7% | €49,621.0 | 9.5 | 4.1 |
 
-- **After a change, the trigger learned anew later than the calendar**: after 10.3 to 17.4 weeks on
-  average, not 7.2.
 - From the starts 1 and 1.5, refits every 4 weeks were measured 5.5% and 3.7% cheaper after a rise, and
   0.7% and 1.1% dearer after a fall. From start 2 there was little between them.
 - By draw, the widest interval is 1.1 points wide. So 150 draws were enough for about half a point to
   either side.
 
-### SIMULATED: which rows raise an alarm
+</details>
+
+<details>
+<summary><b>SIMULATED: which rows raise an alarm, and what it suspects</b></summary>
 
 These are watched rows with an alarm within 13 weeks of the change, beyond those that would have had one
-without it. All four numbers are watched together. Right are the alarms that suspect a fall after
-thinning and a rise after raising, out of all alarms in the 150 draws.
+without it. All four numbers are watched together, with `empty` mute. Right are the alarms that suspect a
+fall after thinning and a rise after raising, out of all alarms in the 150 draws.
 
 | Change | Forecasts | Start | By draw | By product | By store | Measured | Their share of the units sold | The same without the change | Right suspicions |
 |---|---|---|---|---|---|---|---|---|---|
@@ -219,12 +253,11 @@ thinning and a rise after raising, out of all alarms in the 150 draws.
 | | | 1.5 | −0.2% to −0.2% | −0.5% to +0.0% | −0.6% to −0.0% | −0.2% | 1.2% | 2.4% | 36 of 393 |
 | | | 2 | −0.3% to −0.3% | −0.8% to +0.0% | −0.9% to +0.0% | −0.3% | 1.0% | 3.8% | 6 of 397 |
 
-- **A change of 30% in the whole shop is hardly noticed.** It adds alarms in fewer than 1 of 100 rows,
-  also when a number is watched alone. In some cases fewer rows raise one than without it.
 - **What the alarm suspects says little.** After a fall, "demand fell" is right, but almost the same
   share of alarms says so without one. After a rise, hardly any alarm says that demand rose. Most of the
-  trees' alarms say that the shelf hides demand. That isn't wrong, because more shelves empty then. Most
-  of the moving average's say that demand fell.
+  trees' alarms say that the shelf hides demand. That isn't wrong, because more shelves empty then. (With
+  `empty` mute, only `censored` and `sales` could say so.) Most of the moving average's say that demand
+  fell.
 
 **SIMULATED: what these alarms suspect**, and in brackets what they suspect in the same weeks without the
 change. The right suspicion is in bold. These shares are over all three starts, and were counted from the
@@ -237,16 +270,21 @@ result files after the verdict:
 | Raised | Trees | 39% (59%) | **9%** (2%) | 52% (39%) |
 | | Moving average | 63% (71%) | **8%** (8%) | 29% (21%) |
 
+</details>
+
 ## What this doesn't show
 
-- **That alarms are useless.** These looked at each row by itself, with levels that let few go off, and
-  the trigger waited for six to eight of them. Other alarms may do better.
+- **That alarms are useless.** These looked at each row by itself, with levels that let few go off and
+  one number of four mute. And the trigger waited for six to eight of them. Other alarms may do better.
 - **That fixed dates are enough,** or that refits every 4 weeks are better. The one couldn't be judged,
   and the other wasn't.
 - **What an alarm can't see.** All four numbers come from the shop's own log and forecasts. So they can't
   know what people wanted at an empty shelf. A forecast that has learned from low sales agrees with them,
   and nothing goes off. Most single rows sell so little that chance hides a change. And no alarm here
   looks at the whole shop at once.
+- **What `censored` can't see.** It never reads a sold-out week as a forecast that was too high, because
+  it puts in what the forecast itself expects behind that week. On made-up rows that sell out in 9 of 10
+  weeks, a forecast of three times the demand even looks a little better than the right one.
 - **What the real shelves hid.** Recorded sales stand in for demand.
 
 ## Where the numbers come from
@@ -258,5 +296,7 @@ result files after the verdict:
   from all three starts.
 - [The alarm levels](results/alarms/alarms.json) are from the tuning year alone. That step ran before the
   rule was written. It was repeated with the final code, at commit `2f3e8a1`, and gave the same files.
+  [Its record](results/alarms/tuning-year.json) names the commit `9533d52…-changed`, because this step
+  itself writes the levels into `settings.json`.
 - All numbers are worked out from the VN2 sales, published by SupChains under CC BY 4.0
   ([terms](DATA_TERMS.md)).
