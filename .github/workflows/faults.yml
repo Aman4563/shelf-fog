@@ -1,0 +1,33 @@
+name: Planted faults
+
+# Plants one fault at a time in the rule, the judge, the calendars, the door and the wall of the final
+# test, and prints which test notices it. Runs on throwaway branches only. No test here reads real
+# sales, and nothing is played.
+on:
+  push:
+    branches: ["runs/faults-*"]
+
+permissions:
+  contents: read
+
+env:
+  OMP_WAIT_POLICY: passive
+  PYTHONDONTWRITEBYTECODE: "1"
+
+jobs:
+  faults:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/4", "2/4", "3/4", "4/4"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.9"
+      - run: uv sync --locked
+      - run: .venv/bin/python check/faults.py ${{ matrix.part }}
