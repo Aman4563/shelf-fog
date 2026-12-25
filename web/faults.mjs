@@ -77,6 +77,17 @@ const FAULTS = [
     ".beside { white-space: nowrap; }\n", ""],
   ["the font comes from another address", "src/page/style.css",
     'url("/fonts/archivo.woff2")', 'url("https://example.com/archivo.woff2")'],
+  ["the page keeps quiet when something breaks", "src/page/main.ts", "$(\"trouble\").hidden = false;", "$(\"trouble\").hidden = true;"],
+  ["the picture is drawn again and again while nothing changes", "src/page/main.ts", "void start();\n", "void start();\nsetInterval(draw, 250);\n"],
+  ["the page itself loads what people wanted", "src/page/main.ts", "void start();\n", "void start();\nimport demandFile from \"../../bundle/demand.json?url\";\nvoid fetch(demandFile);\n"],
+  ["no sentence comes up when the page's own script is missing", "src/page/style.css", ".opening .late { display: block; visibility: hidden; animation: late 0s 12s forwards; }\n", ""],
+  ["without scripts the page says nothing", "index.html", "<noscript><p class=\"trouble\">", "<noscript><p class=\"trouble\" hidden>"],
+  ["a browser that keeps nothing stops the shop", "src/page/saved.ts", "    return []; // storage can be switched off", "    throw new Error(\"no storage\");"],
+  ["another product's orders stand in the log", "src/page/halfyear.ts", "ordered: played(log.ordered),", "ordered: log.ordered[(row + 1) % shop.rows.length]!.slice(log.since),"],
+  ["the end can be asked for at any time", "src/engine/game.ts", "      if (week < weeks) throw new Error(\"the game isn't over: the fog stays\");\n", ""],
+  ["a product that isn't there opens the first one", "src/page/halfyear.ts", "named < 0 ? openingRow(shop) : named", "Math.max(named, 0)"],
+  ["the least that was sold is called the most", "src/page/words.ts", "Math.max(...log.before)", "Math.min(...log.before)"],
+  ["a planner has a name that says the opposite", "src/page/words.ts", "\"Planner that corrects sold-out weeks\"", "\"Planner that believes sold-out weeks\""],
 ];
 
 // Faults that no test of this round looks for, by name.
