@@ -47,8 +47,9 @@ test("demand behind an empty shelf changes nothing that a running game gives out
     const week = plain.week;
     plain.order(next(plain));
     const log = plain.log();
-    log.endedEmpty.forEach((row, i) => {
-      if (row[log.since + week]) more.wanted[i]![week]! += 40;
+    // Where the shelf is bare the next morning. Not by the log's own mark, which is under test.
+    log.shelf.forEach((row, i) => {
+      if (row[log.since + week + 1] === 0) more.wanted[i]![week]! += 40;
     });
   }
   expect(more.wanted).not.toEqual(demand.wanted);

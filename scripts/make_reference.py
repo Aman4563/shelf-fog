@@ -142,7 +142,10 @@ def count(seen: Counter[str], view: str, planner: LevelPlanner, log: ShopLog, pa
     issued, levels = planner.issued[:, past:], np.array(planner.levels)
     position = (log.shelf[:, past:-1].sum(axis=2)) + log.transit[:, past:-1].sum(axis=2)
     exact = issued * levels - position
-    seen["orders on a half"] += int(((exact > 0) & (exact % 1 == 0.5)).sum())
+    # Above an even number, rounding half up and half to even differ. Above an odd one they agree.
+    half = (exact > 0) & (exact % 1 == 0.5)
+    seen["halves above an even number"] += int((half & (exact % 2 == 0.5)).sum())
+    seen["halves above an odd number"] += int((half & (exact % 2 == 1.5)).sum())
     steps = np.diff(levels)
     seen["level up"] += int((steps > 0).sum())
     seen["level down"] += int((steps < 0).sum())
@@ -201,16 +204,20 @@ def made_up(number: int) -> Case:
 
 
 def halves() -> Case:
-    """Sales of 2 units every week give a forecast of 6, so the level 1.25 lands on a half."""
-    sold = np.full((3, 30), 2, np.int64)
-    none = np.zeros((3, 20), np.bool_)
+    """Steady sales, so that level times forecast lands on a half, above odd and even numbers.
+
+    Sales of 2 a week give 6 units for three weeks, and 4 a week give 12. The levels 1.25 and 1.375
+    then give 7.5 and 16.5.
+    """
+    sold = np.repeat(np.array([2, 2, 2, 4, 4, 4]), 30).reshape(6, 30).astype(np.int64)
+    none = np.zeros((6, 20), np.bool_)
     history = Observed(sold[:, :20], none, none, none)
-    stock = Stock(np.array([[0], [1], [2]]), np.array([[0, 0], [0, 0], [1, 0]]))
-    orders = np.zeros((3, 10), np.int64)
-    hidden = np.zeros((3, 10), np.bool_)
-    return Case(
-        ["0-1", "1-1", "2-1"], date(2024, 1, 1), history, sold[:, 20:], hidden, stock, 10, orders
-    )
+    shelf = np.array([[0], [1], [2], [0], [1], [2]])
+    stock = Stock(shelf, np.array([[0, 0], [0, 0], [1, 0]] * 2))
+    orders = np.zeros((6, 10), np.int64)
+    hidden = np.zeros((6, 10), np.bool_)
+    names = [f"{i}-1" for i in range(6)]
+    return Case(names, date(2024, 1, 1), history, sold[:, 20:], hidden, stock, 10, orders)
 
 
 def hand() -> Case:
@@ -290,9 +297,13 @@ def main(folder: str) -> int:
     out.mkdir(parents=True, exist_ok=True)
     seen: Counter[str] = Counter()
     histories = [play(made_up(number), seen) for number in range(HISTORIES)]
-    special = {"hand": play(hand(), Counter()), "halves": play(halves(), seen)}
+    steady: Counter[str] = Counter()
+    special = {"hand": play(hand(), Counter()), "halves": play(halves(), steady)}
+    if not steady["halves above an even number"]:
+        raise SystemExit("the steady shop never reaches a half above an even number")
     wanted = (
-        "orders on a half",
+        "halves above an even number",
+        "halves above an odd number",
         "level up",
         "level down",
         "level at 0",
