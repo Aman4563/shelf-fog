@@ -280,7 +280,9 @@ def test_too_much_is_refused(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
 def test_the_printout_shows_no_result(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    save(tmp_path / "grid" / "one.json", CELL | {"cost": [7654, 3210], "lost_units": [987, 0]})
+    # Too long to be part of a run's number, which is in the printout, by chance.
+    cost, lost = [7_654_321_098_765, 3_210_987_654_321], 9_876_543_210_987
+    save(tmp_path / "grid" / "one.json", CELL | {"cost": cost, "lost_units": [lost, 0]})
     out = tmp_path / "out"
     monkeypatch.setattr(pack, "RESULTS", {"grid": tmp_path / "grid"})
     for words in (["grid", str(out)], ["check", str(out)]):
@@ -288,4 +290,4 @@ def test_the_printout_shows_no_result(
         assert pack.main() == 0
     said = capsys.readouterr().out
     assert "1 file" in said
-    assert not any(number in said for number in ("7654", "3210", "10864", "987"))
+    assert not any(str(number) in said for number in (*cost, sum(cost), lost))
