@@ -1,20 +1,23 @@
 /** The real page at its end: every sentence and number, for every product and way to play. */
 import type { Page } from "@playwright/test";
 
-import { audit, facts, type Shown } from "../auditor";
+import { audit, facts, type Facts, type Shown } from "../auditor";
 import { bundledShop } from "../data";
 import { WAYS } from "../ways";
 import { bundledDemand, expect, liftFog, playAll, test } from "./site";
 
 const shop = bundledShop();
 const demand = bundledDemand();
+const PRICES = shop.settings.lostSaleCosts;
+const button = (page: Page, price: number) =>
+  page.getByRole("radio", { name: `€${(price / 10).toFixed(2)}` });
 
 /** Reads what a visitor can read. */
 async function read(page: Page): Promise<Shown> {
   const text = (id: string) => page.locator(id).innerText();
   const prices: Shown["prices"] = {};
-  for (const price of shop.settings.lostSaleCosts) {
-    await page.getByRole("radio", { name: `€${(price / 10).toFixed(2)}` }).check();
+  for (const price of PRICES) {
+    await button(page, price).check();
     prices[price] = {
       answer: await text("#answer"),
       bars: await page.locator("#bars li").evaluateAll((rows) =>
@@ -35,15 +38,84 @@ async function read(page: Page): Promise<Shown> {
   };
 }
 
+/** Lengths of bars that aren't those of their numbers. All bars of a picture have one scale. */
+async function wrongBars(page: Page, f: Facts): Promise<string[]> {
+  const wrong: string[] = [];
+  const fits = (what: string, long: number, right: number) => {
+    if (Math.abs(long - right) > 1) wrong.push(`${what}: ${long} px instead of ${right}`);
+  };
+
+  // What was paid: the longest bar of all prices is as long as the picture is wide.
+  const most = Math.max(...PRICES.flatMap((price) => Object.values(f.costs[price]!).map(({ all }) => all)));
+  for (const price of PRICES) {
+    await button(page, price).check();
+    const bars = await page.locator("#bars .bar").evaluateAll((all) =>
+      all.map((bar) => [bar, ...bar.children].map((part) => part.getBoundingClientRect().width)),
+    );
+    Object.values(f.costs[price]!).forEach(({ left, missed }, i) => {
+      const [whole, held, lost] = bars[i]!;
+      fits(`stock left over at ${price}, bar ${i}`, held!, (whole! * left) / most);
+      fits(`missed sales at ${price}, bar ${i}`, lost!, (whole! * missed) / most);
+    });
+  }
+
+  // How far the forecasts were off: bars go up from the forecast, or down.
+  const offs = f.forecasts.map(({ forecast, sold, wanted }) => [sold - forecast, wanted - forecast]);
+  const [high, low] = [Math.max(1, ...offs.flat()), Math.min(-1, ...offs.flat())];
+  for (const [id, by] of [["bysales", 0], ["bydemand", 1]] as const) {
+    const { tall, zero, bars } = await page.locator(`#${id}`).evaluate((svg) => {
+      const top = svg.getBoundingClientRect().top;
+      const place = (part: Element) => {
+        const box = part.getBoundingClientRect();
+        return { kind: part.getAttribute("class") ?? part.getAttribute("fill")!, x: box.x, up: box.top - top, down: box.bottom - top };
+      };
+      const parts = [...svg.children].filter(({ tagName }) => tagName === "rect").map(place);
+      const [line] = parts.splice(-1);
+      const middles = Object.values(Object.groupBy(parts.filter(({ kind }) => kind !== "url(#mist)"), ({ x }) => Math.round(x)));
+      return { tall: svg.getBoundingClientRect().height, zero: line!.up, bars: middles as { kind: string; up: number; down: number }[][] };
+    });
+    const unit = tall / (high - low);
+    fits(`${id}, the line of the forecast`, zero, high * unit);
+    offs.forEach((off, k) => {
+      const parts = bars[k]!;
+      const [up, down] = [Math.min(...parts.map((one) => one.up)), Math.max(...parts.map((one) => one.down))];
+      fits(`${id}, top of bar ${k + 1}`, up, zero - Math.max(off[by]!, 0) * unit);
+      fits(`${id}, foot of bar ${k + 1}`, down, zero - Math.min(off[by]!, 0) * unit);
+      if (by === 0) return;
+      // Whatever is above the forecast and wasn't sold is striped.
+      const missed = parts.find(({ kind }) => kind === "url(#missed)");
+      const [sold, wanted] = off as [number, number];
+      if (!!missed !== (wanted > 0 && wanted > sold)) wrong.push(`${id}, bar ${k + 1}: stripes`);
+      const came = parts.find(({ kind }) => kind === "came");
+      if (missed && sold > 0) fits(`${id}, sold part of bar ${k + 1}`, came!.up, zero - sold * unit);
+    });
+  }
+  return wrong;
+}
+
 shop.rows.forEach((product, row) => {
   test(`everything said at the end about ${product} is true`, async ({ open }) => {
     test.setTimeout(120_000);
     const page = await open(`?product=${product}`);
+    await page.emulateMedia({ reducedMotion: "reduce" }); // bars reach their length at once
     for (const [name, way] of Object.entries(WAYS)) {
       const orders = way(shop, row);
       await playAll(page, orders);
       await liftFog(page);
-      expect(audit(await read(page), facts(shop, demand, row, orders)), name).toEqual([]);
+      const f = facts(shop, demand, row, orders);
+      expect(audit(await read(page), f), name).toEqual([]);
+      expect(await wrongBars(page, f), name).toEqual([]);
+      const table = await page
+        .locator("#forecasts tr")
+        .evaluateAll((rows) => rows.map((one) => [...one.children].map((cell) => cell.textContent)));
+      expect(table, name).toEqual(
+        f.forecasts.map(({ forecast, sold, wanted }, k) => [
+          `${k + 1} to ${k + 3}`,
+          forecast.toFixed(1),
+          String(sold),
+          String(wanted),
+        ]),
+      );
       const [store, number] = product.split("-");
       await expect(page.locator("#shelf")).toHaveText(
         `This shelf: product ${number} in store ${store}, from the week of 17 October 2022 to that of 10 April 2023.`,
@@ -52,4 +124,17 @@ shop.rows.forEach((product, row) => {
       await expect(page.locator("#ask")).toContainText("Order for week 3");
     }
   });
+});
+
+test("the sentences that never change fit the data file", async ({ open }) => {
+  const page = await open();
+  const { settings, rows, weeksPlayed } = shop;
+  const text = (await page.locator("body").evaluate((body) => body.textContent!)).replace(/\s+/g, " ");
+  const euro = (tenths: number) => `€${(tenths / 10).toFixed(2)}`.replace(/\.00$/, "");
+  expect(text).toContain(`A pack left over costs ${euro(settings.holdCost)} a week.`);
+  expect(text).toContain(`A missed sale costs ${euro(PRICES[0]!)}, but nobody`);
+  expect([rows.length, weeksPlayed]).toEqual([12, 26]);
+  expect(text).toContain("You ran one shelf of a shop with twelve: the other eleven ordered");
+  expect(text).toContain("the weekly sales of twelve products");
+  expect(text).toContain("Run this shelf for half a year.");
 });

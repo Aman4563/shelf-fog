@@ -24,7 +24,9 @@ export interface Facts {
   /** Weeks that ended with an empty shelf, and those of them in which somebody wanted more. */
   empty: number;
   hid: number;
-  /** Packs a forecast for three weeks was off, on average: by what was sold, and by what was wanted. */
+  /** Each forecast for three weeks, and what came in them. */
+  forecasts: { forecast: number; sold: number; wanted: number }[];
+  /** Packs that a forecast was off, on average: by what was sold, and by what was wanted. */
   reported: number;
   real: number;
   /** By the price of a missed sale in tenths of a euro. All amounts are in tenths too. */
@@ -77,16 +79,17 @@ export function facts(shop: ShopData, demand: DemandData, row: number, orders: n
 
   const { log } = playAll(shop, demand, lostSaleCosts[0]!, all).visitor;
   let reader = newPlanner("none", { window, startLevel, target: 0.5 });
-  let bySales = 0;
-  let byDemand = 0;
-  weeks.slice(2).forEach((_, week) => {
+  const forecasts = weeks.slice(2).map((_, week) => {
     reader = planOrder(reader, cutBack(log, week)).planner;
-    const forecast = reader.issued[week]![row]!;
     const three = weeks.slice(week, week + 3);
-    bySales += Math.abs(forecast - sum(three.map(({ sold }) => sold)));
-    byDemand += Math.abs(forecast - sum(three.map(({ wanted }) => wanted)));
+    return {
+      forecast: reader.issued[week]![row]!,
+      sold: sum(three.map(({ sold }) => sold)),
+      wanted: sum(three.map(({ wanted }) => wanted)),
+    };
   });
-  const forecasts = weeks.length - 2;
+  const off = (by: "sold" | "wanted") =>
+    sum(forecasts.map((one) => Math.abs(one.forecast - one[by]))) / forecasts.length;
 
   const empty = weeks.filter(({ left }) => left === 0);
   return {
@@ -95,8 +98,9 @@ export function facts(shop: ShopData, demand: DemandData, row: number, orders: n
     missed: sum(weeks.map(({ missed }) => missed)),
     empty: empty.length,
     hid: empty.filter(({ missed }) => missed > 0).length,
-    reported: bySales / forecasts,
-    real: byDemand / forecasts,
+    forecasts,
+    reported: off("sold"),
+    real: off("wanted"),
     costs,
   };
 }
@@ -138,6 +142,16 @@ const OUTCOME: Check[] = [
     // The published files can't tell: a week with some sales is never marked as sold out.
     () => true,
   ],
+];
+
+/** What must not be left out, and when. */
+const NEEDED: [RegExp, (facts: Facts) => boolean][] = [
+  [/People wanted \d+/, () => true],
+  [/You sold \d+\./, (f) => f.missed > 0],
+  [/missed sales? (is|are) in no record\./, (f) => f.missed > 0],
+  [/The shelf ended empty /, (f) => f.empty > 0],
+  [/Your record can’t tell you that\./, (f) => f.empty > 0 && f.missed === 0],
+  [/ is only what the real shop sold\. Its own shelf may have been empty too/, () => true],
 ];
 
 const VERDICT: Check[] = [
@@ -216,6 +230,11 @@ export function audit(shown: Shown, f: Facts): string[] {
   };
 
   judge(shown.outcome, OUTCOME);
+  for (const [pattern, needed] of NEEDED) {
+    if (needed(f) && !pattern.test(shown.outcome.replace(/\s+/g, " "))) {
+      problems.push(`left out: ${pattern.source}`);
+    }
+  }
   same("reported error", shown.reported, f.reported.toFixed(1));
   same("real error", shown.real, f.real.toFixed(1));
   judge(shown.verdict, VERDICT);

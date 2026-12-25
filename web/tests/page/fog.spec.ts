@@ -108,6 +108,10 @@ test("fog lies above each shelf that ended empty, and only there and over the we
   for (const units of ORDERS.slice(0, played)) await order(page, units);
   const weeks = byHand(shop, demand, ROW, ORDERS).slice(0, played);
   const most = Math.max(...weeks.map(({ start }) => start), 31);
+  const marks = weeks
+    .filter(({ left }) => left === 0)
+    .map(({ start, sold }) => (start ? `at least${sold}wanted` : "nobody?knows"));
+  await expect(page.locator("#marks span")).toHaveText(marks);
 
   // How light the air is over each week, above its packs and its mark, and below the bank of fog.
   const light = await page.evaluate(
@@ -147,76 +151,99 @@ test("fog lies above each shelf that ended empty, and only there and over the we
   for (const coming of light.slice(played)) expect(coming).toBeGreaterThan(150);
 });
 
-test("the picture holds one pack for each unit: sold, left over, on its way and missed", async ({
-  page,
-}) => {
-  await page.setViewportSize(DESK);
-  // Notes the paint of every pack that is drawn.
-  await page.addInitScript(() => {
-    const packs: { x: number; paint: string }[] = [];
-    let open: number[] = [];
-    const pen = CanvasRenderingContext2D.prototype;
-    const { beginPath, fill, roundRect, stroke, fillRect } = pen;
-    pen.beginPath = function () {
-      open = [];
-      beginPath.call(this);
+/** Notes the paint of every pack that is drawn, and counts the pictures. */
+function watch(): void {
+  const seen = { packs: [] as { x: number; paint: string }[], pictures: 0 };
+  let open: number[] = [];
+  const pen = CanvasRenderingContext2D.prototype;
+  const { beginPath, fill, roundRect, stroke, fillRect } = pen;
+  pen.beginPath = function () {
+    open = [];
+    beginPath.call(this);
+  };
+  pen.roundRect = function (x, y, w, h, r) {
+    open.push(x + w / 2);
+    roundRect.call(this, x, y, w, h, r);
+  };
+  pen.fill = function () {
+    const paint = typeof this.fillStyle === "string" ? this.fillStyle : "stripes";
+    seen.packs.push(...open.map((x) => ({ x, paint })));
+    (fill as () => void).call(this);
+  };
+  pen.stroke = function () {
+    const paint = `${this.strokeStyle}${this.getLineDash().length ? " dashed" : ""}`;
+    seen.packs.push(...open.map((x) => ({ x, paint })));
+    (stroke as () => void).call(this);
+  };
+  // Every picture begins with its ground.
+  pen.fillRect = function (x, y, w, h) {
+    if (typeof this.fillStyle !== "string" && x === 0 && y === 0) {
+      seen.packs.length = 0;
+      seen.pictures++;
+    }
+    fillRect.call(this, x, y, w, h);
+  };
+  Object.assign(window, { seen });
+}
+type Seen = { seen: { packs: { x: number; paint: string }[]; pictures: number } };
+
+// Slow, middle and fast: such a shelf holds a few packs, or up to a hundred.
+for (const [product, much] of [["61-34", 1], ["4-124", 1], ["60-23", 4]] as const) {
+  test(`the picture of ${product} holds one pack for each unit: sold, left over, on its way and missed`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESK);
+    await page.addInitScript(watch);
+    const site = await serve();
+    await page.goto(`${site.url}?product=${product}`);
+    await expect(page.locator("#go")).toHaveText(/^Order \d+$/);
+    const count = async (weeks: number) => {
+      const middles = await page
+        .locator(".rail span:not(.past)")
+        .evaluateAll((names) => names.map((name) => (name as HTMLElement).offsetLeft));
+      const pitch = middles[1]! - middles[0]!;
+      const packs = await page.evaluate(() => (window as unknown as Seen).seen.packs);
+      return middles.slice(0, weeks).map((middle) => {
+        const here = packs.filter(({ x }) => Math.abs(x - middle) < pitch / 2);
+        const paints = Object.entries(Object.groupBy(here, ({ paint }) => paint));
+        return Object.fromEntries(paints.map(([paint, all]) => [paint, all!.length]));
+      });
     };
-    pen.roundRect = function (x, y, w, h, r) {
-      open.push(x + w / 2);
-      roundRect.call(this, x, y, w, h, r);
-    };
-    pen.fill = function () {
-      const paint = typeof this.fillStyle === "string" ? this.fillStyle : "stripes";
-      packs.push(...open.map((x) => ({ x, paint })));
-      (fill as () => void).call(this);
-    };
-    pen.stroke = function () {
-      const paint = `${this.strokeStyle}${this.getLineDash().length ? " dashed" : ""}`;
-      packs.push(...open.map((x) => ({ x, paint })));
-      (stroke as () => void).call(this);
-    };
-    // Every picture begins with its ground.
-    pen.fillRect = function (x, y, w, h) {
-      if (typeof this.fillStyle !== "string" && x === 0 && y === 0) packs.length = 0;
-      fillRect.call(this, x, y, w, h);
-    };
-    Object.assign(window, { packs });
+    const some = (parts: Record<string, number>) =>
+      Object.fromEntries(Object.entries(parts).filter(([, n]) => n > 0));
+    const [SOLD, LEFT] = ["#f6faf4", "#a3c7b1"];
+    const [HERE, SOON, WISH] = ["#2a5a42", "#2a5a42 dashed", "#0c2419 dashed"];
+
+    const orders = ORDERS.map((units) => units * much);
+    const weeks = byHand(shop, demand, shop.rows.indexOf(product), orders);
+    for (const units of orders.slice(0, 9)) await order(page, units);
+    await page.locator("#units").fill("7");
+    expect(await count(12)).toEqual([
+      ...weeks.slice(0, 9).map(({ sold, left }) => some({ [SOLD]: sold, [LEFT]: left })),
+      some({ [HERE]: weeks[9]!.start }),
+      some({ [SOON]: weeks[10]!.arrived }),
+      { [WISH]: 7 },
+    ]);
+
+    for (const units of orders.slice(9)) await order(page, units);
+    await liftFog(page);
+    expect(await count(26)).toEqual(
+      weeks.map(({ sold, left, missed }) => some({ [SOLD]: sold, [LEFT]: left, stripes: missed })),
+    );
+    site.close();
   });
+}
+
+test("nothing is drawn while nothing changes", async ({ page }) => {
+  await page.setViewportSize(DESK);
+  await page.addInitScript(watch);
   const site = await serve();
   await page.goto(site.url);
-  await expect(page.locator("#go")).toHaveText("Order 12");
-  const count = async (weeks: number) => {
-    const middles = await page
-      .locator(".rail span:not(.past)")
-      .evaluateAll((names) => names.map((name) => (name as HTMLElement).offsetLeft));
-    const pitch = middles[1]! - middles[0]!;
-    const packs = await page.evaluate(
-      () => (window as unknown as { packs: { x: number; paint: string }[] }).packs,
-    );
-    return middles.slice(0, weeks).map((middle) => {
-      const here = packs.filter(({ x }) => Math.abs(x - middle) < pitch / 2);
-      return Object.fromEntries(Object.entries(Object.groupBy(here, ({ paint }) => paint)).map(([paint, all]) => [paint, all!.length]));
-    });
-  };
-  const some = (parts: Record<string, number>) =>
-    Object.fromEntries(Object.entries(parts).filter(([, n]) => n > 0));
-  const [SOLD, LEFT, HERE, SOON, WISH] = ["#f6faf4", "#a3c7b1", "#2a5a42", "#2a5a42 dashed", "#0c2419 dashed"];
-
-  const weeks = byHand(shop, demand, ROW, ORDERS);
-  for (const units of ORDERS.slice(0, 9)) await order(page, units);
-  await page.locator("#units").fill("7");
-  const now = weeks[9]!;
-  expect(await count(12)).toEqual([
-    ...weeks.slice(0, 9).map(({ sold, left }) => some({ [SOLD!]: sold, [LEFT!]: left })),
-    some({ [HERE!]: now.start }),
-    some({ [SOON!]: weeks[10]!.arrived }),
-    { [WISH!]: 7 },
-  ]);
-
-  for (const units of ORDERS.slice(9)) await order(page, units);
-  await liftFog(page);
-  expect(await count(26)).toEqual(
-    weeks.map(({ sold, left, missed }) => some({ [SOLD!]: sold, [LEFT!]: left, stripes: missed })),
-  );
+  await order(page, 6);
+  const pictures = () => page.evaluate(() => (window as unknown as Seen).seen.pictures);
+  await page.waitForTimeout(300);
+  const drawn = await pictures();
+  await page.waitForTimeout(1000);
+  expect(await pictures()).toBe(drawn);
   site.close();
 });
