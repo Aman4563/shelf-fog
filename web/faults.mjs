@@ -1,7 +1,7 @@
 // Plants one fault after another in the page and lists the tests that notice it.
 // node faults.mjs [shard/of]
 import { execFileSync, spawnSync } from "node:child_process";
-import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const FAULTS = [
   ["a week at the end tells what people wanted in the week before", "src/page/words.ts",
@@ -67,10 +67,20 @@ const FAULTS = [
     "    if (!styled) return { short: false };\n", ""],
   ["the words on a button are put in anew under the mouse", "src/page/main.ts",
     "if ($(id).textContent !== words) $(id).textContent = words;", "$(id).textContent = words;"],
+  ["the page shows another number than the study's files", "vite.config.ts",
+    "safe(one.answer)", 'safe(one.answer.replace("3.8", "8.3"))'],
+  ["a link into the code leads nowhere", "index.html",
+    'docs/method.md">The method', 'docs/methods.md">The method'],
+  ["a visitor's own few colours take the stripes from missed sales", "src/page/style.css",
+    "  .bar i, .legend i, .unit, .unknown, .guess { forced-color-adjust: none; }\n", ""],
+  ["a small pack stands at the end of a line, without its word", "src/page/style.css",
+    ".beside { white-space: nowrap; }\n", ""],
   ["the font comes from another address", "src/page/style.css",
     'url("/fonts/archivo.woff2")', 'url("https://example.com/archivo.woff2")'],
 ];
 
+// Faults that no test of this round looks for, by name.
+const without = new Set(existsSync("faults.without.json") ? JSON.parse(readFileSync("faults.without.json", "utf8")) : []);
 const [shard, of] = (process.argv[2] ?? "1/1").split("/").map(Number);
 const lines = [];
 
@@ -100,7 +110,7 @@ const { red: control, ran } = test();
 lines.push(`CONTROL nothing planted: ${ran} tests, ${control.length} failed\n${control.map((one) => `          ${one}`).join("\n")}`);
 console.log(lines.at(-1));
 
-FAULTS.forEach(([name, file, from, to], i) => {
+FAULTS.filter(([name]) => !without.has(name)).forEach(([name, file, from, to], i) => {
   if (i % of !== shard - 1) return;
   const right = readFileSync(file, "utf8");
   if (right.split(from).length !== 2) throw new Error(`${name}: not found once in ${file}`);
