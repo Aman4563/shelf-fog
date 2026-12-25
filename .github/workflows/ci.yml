@@ -63,10 +63,11 @@ jobs:
       - run: uv run mypy --strict src scripts eval
       # Not the fresh-food sales: 315 MB is too much for every push. Their code is tested here on small
       # made-up files, and tests/data/test_fresh.py checks the real ones on a machine that has them.
-      # The server of these files is busy now and then. What was fetched stays, so a new try goes on there.
+      # The server of these files is busy now and then, for a minute or two. What was fetched stays, so a
+      # new try goes on there.
       - name: Fetch the sales, with three tries
         run: |
-          for pause in 20 60; do
+          for pause in 60 180; do
             uv run shelffog fetch vn2 && exit 0
             sleep "$pause"
           done
@@ -120,10 +121,11 @@ jobs:
         with:
           node-version: "26"
       - run: uv sync --locked
-      # The server of these files is busy now and then. What was fetched stays, so a new try goes on there.
+      # The server of these files is busy now and then, for a minute or two. What was fetched stays, so a
+      # new try goes on there.
       - name: Fetch the sales, with three tries
         run: |
-          for pause in 20 60; do
+          for pause in 60 180; do
             uv run shelffog fetch vn2 && exit 0
             sleep "$pause"
           done
