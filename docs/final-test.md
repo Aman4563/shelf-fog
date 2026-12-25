@@ -79,4 +79,9 @@ nothing else in the checkout, for this rule and the code that it names by a dige
 trace of an earlier run. A second run takes a reason, and then both results are shown. A rehearsal by the
 same commands plays the comparing year once more. That year is known, so it finds nothing new.
 
-**Changes of the rule** before it was merged, each with its reason: none so far.
+**Changes of the rule** before it was merged, each with its reason:
+
+- 26 December 2026, after a first rehearsal. The last part of the judge's printout says how small a
+  difference can be seen. It gave the smaller chance of two directions as the largest possible one, and left
+  out the twelve signs. Now it gives both directions and counts the signs. So the rule names another digest.
+  No question, limit or sentence changed, and none of the five answers.

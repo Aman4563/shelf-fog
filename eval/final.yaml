@@ -9,7 +9,7 @@ label: >-
 
 # Of all that a cost or a verdict depends on. This file and eval/final.py are not in it: they have to
 # be the ones on main, and each result holds their hashes. "eval/final.py digest" works it out.
-digest: 509ac85bc5771ed51da0643df853f2855463c17b9a645070cc6ab655014a7514
+digest: 8b4a0d6f6255a46833a39b1ff12fc8edce9208d0e9c7fec5c9166c6ff613b651
 
 # The Mondays. The stock is never restarted, and only the last 52 weeks are scored.
 played_from: 2021-04-12

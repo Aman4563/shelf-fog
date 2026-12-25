@@ -246,16 +246,43 @@ def test_the_cause_is_asked_at_the_two_fixed_levels() -> None:
     assert found.share == pytest.approx(0.5) and found.level == 1.375
 
 
+def measured(noise: Any, *calendars: int) -> Any:
+    """7% from every level, with this noise in both kinds of draws, and on each calendar so many."""
+    drawn = {kind: 0.07 + noise for kind in ("product", "store")}
+    by_calendar = [(share, 100) for share in calendars or (7, 7, 7, 7)]
+    return [SimpleNamespace(drawn=drawn, share=0.07, by_calendar=by_calendar)] * 3
+
+
 def test_how_often_a_true_difference_would_be_claimed() -> None:
     """Noise of 1% on whole products from every level, by hand with the normal distribution."""
-    rng = np.random.default_rng(5)
-    drawn = {kind: 0.07 + rng.normal(0, 0.01, 40_000) for kind in ("product", "store")}
-    some = [SimpleNamespace(drawn=drawn, share=0.07)] * 3
+    some = measured(np.random.default_rng(5).normal(0, 0.01, 40_000))
     for true, wanted in ((3, 0.5), (4, 0.841), (5, 0.977), (10, 1.0)):
-        assert chance(some, true / 100, 0.05, 0.03) == pytest.approx(wanted, abs=0.01)
+        for sign in (1, -1):
+            found = chance(some, sign * true / 100, 0.05, 0.03)
+            assert found == pytest.approx(wanted, abs=0.01)
     # At 1% an interval reaches 2.58 of these to each side, which is less than 3%.
     assert chance(some, 0.04, 0.01, 0.03) == pytest.approx(0.841, abs=0.01)
     assert chance(some, 0.02, 0.05, 0.0) == pytest.approx(0.516, abs=0.02)
+
+
+def test_that_chance_is_another_one_for_a_cheaper_planner() -> None:
+    """An exponential noise of 2% reaches 2 points down and far up.
+
+    So 5% more is always measured above 3%, and the interval ends before zero. For 5% less, the
+    interval reaches 5.38 points towards zero. Fewer than 0.38 points less are measured in
+    1 - exp(-0.81) of all years.
+    """
+    some = measured(np.random.default_rng(6).exponential(0.02, 40_000) - 0.02)
+    assert chance(some, 0.05, 0.05, 0.03) == 1
+    assert chance(some, -0.05, 0.05, 0.03) == pytest.approx(0.555, abs=0.01)
+
+
+def test_that_chance_needs_one_sign_on_all_calendars() -> None:
+    """One calendar lies 6 points below the others' mean of 7%, which 5% more must make up for."""
+    noise = np.random.default_rng(7).normal(0, 0.01, 40_000)
+    some = measured(noise, 1, 9, 9, 9)
+    assert chance(some, 0.05, 0.05, 0.03) == pytest.approx(0.159, abs=0.01)
+    assert chance(some, -0.05, 0.05, 0.03) == pytest.approx(0.977, abs=0.01)
 
 
 # What is refused.
@@ -453,6 +480,21 @@ def test_the_numbers_beside_are_the_right_ones() -> None:
     assert "it picks none, which costs +42.9% against the cheapest, drop" in text
     assert "   trees/floor/share, from the levels 1, 1.5 and 2: 8 and 1; 8 and 1; 8 and 1" in text
     assert "   trees/floor/share/every-4: at level 1 +0.0%, +0.0%, +10.0%; at level 1.5" in text
+
+
+def test_the_chances_are_printed_for_both_directions() -> None:
+    found = runs(noisy(3, 60))
+    text = report(found, LEARNED)
+    for number, answer in enumerate(answers(found, LEARNED), 1):
+        for true in (3, 5, 10):
+            said = [
+                " to ".join(f"{chance(answer.gaps, sign * true / 100, p, 0.03):.0%}" for p in steps)
+                for sign, steps in ((1, (0.01, 0.05)), (-1, (0.01, 0.05)))
+            ]
+            assert (
+                f"   {number}. if it is {true}%: dearer {said[0]}, cheaper {said[1]}\n"
+                in f"{text}\n"
+            )
 
 
 def test_the_command_refuses_in_one_sentence(tmp_path: Path, capsys: Any, monkeypatch: Any) -> None:

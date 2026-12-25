@@ -315,22 +315,18 @@ def cause(answer: Answer, fixed: Gap) -> str:
 def chance(some: Sequence[Gap], true: float, error: float, least: float) -> float:
     """How often a true difference of this size would be claimed in a year as noisy as this one.
 
-    It is taken to be the same from every level. A year shows it with the error of one draw. What it
-    shows must reach the least that is claimed, and its interval must end before zero. That interval
-    is as wide as here, and leaves out the share ``error`` of the draws.
-
-    This is the smaller chance of the two kinds of draws, for a dearer and for a cheaper planner.
-    All twelve pairs need one sign as well, which can only lower it.
+    ``true`` is above zero for a dearer planner and below it for a cheaper one, and the same from
+    every level. A year shows it with the error of one draw, and each calendar lies as far from the
+    others as here. What it shows must reach the least that is claimed, its interval must end before
+    zero, and no calendar may say otherwise. That interval is as wide as here, and leaves out the
+    share ``error`` of the draws. This is the smaller chance of the two kinds of draws.
     """
-    noise = [np.stack([one.drawn[kind] - one.share for one in some]) for kind in KINDS]
-    ends = [np.percentile(off, [50 * error, 100 - 50 * error], axis=1) for off in noise]
-    low, high = np.min(ends, axis=0)[0], np.max(ends, axis=0)[1]
-    needed = ((1, np.maximum(least, -low)), (-1, np.maximum(least, high)))
-    return min(
-        float((true + sign * off >= bar[:, None]).all(axis=0).mean())
-        for off in noise
-        for sign, bar in needed
-    )
+    sign = 1 if true > 0 else -1
+    noise = [sign * np.stack([one.drawn[kind] - one.share for one in some]) for kind in KINDS]
+    reach = [-np.percentile(off, 50 * error, axis=1) for off in noise]
+    apart = [[sign * (more / base - one.share) for more, base in one.by_calendar] for one in some]
+    needed = np.max([*reach, -np.min(apart, axis=1)], axis=0).clip(least)
+    return min(float((abs(true) + off >= needed[:, None]).all(axis=0).mean()) for off in noise)
 
 
 # What is printed.
@@ -563,18 +559,21 @@ class Printer:
         lines = [
             "12. HOW SMALL A DIFFERENCE CAN A YEAR LIKE THIS SHOW? Half the width of each",
             "    interval, by product and by store. Then how often a true difference would be",
-            "    claimed at most, if the question had to pass the first step of Holm's method, and",
-            "    if only the last. A true one that is just as large as the least that is claimed",
-            "    is measured below it about half the time.",
+            "    claimed in a year as noisy as this one, with calendars as far apart: if the",
+            "    question had to pass the first step of Holm's method, and if only the last. A",
+            "    true one that is just as large as the least that is claimed is measured below it",
+            "    about half the time.",
         ]
         for number, answer in enumerate(self.answers, 1):
             for one in answer.gaps:
                 half = [(high - low) / 2 for low, high in map(one.interval, KINDS)]
                 lines.append(f"   {number}. from level {one.level:g}: {half[0]:.1%}, {half[1]:.1%}")
             for true in TRUE:
-                least = rule.least / 100
-                often = [chance(answer.gaps, true / 100, step, least) for step in steps]
-                lines.append(f"   {number}. if it is {true}%: {often[0]:.0%} to {often[1]:.0%}")
+                said = []
+                for word, size in (("dearer", true / 100), ("cheaper", -true / 100)):
+                    often = (chance(answer.gaps, size, p, rule.least / 100) for p in steps)
+                    said.append(f"{word} {' to '.join(f'{share:.0%}' for share in often)}")
+                lines.append(f"   {number}. if it is {true}%: {', '.join(said)}")
         return lines
 
     def whole(self) -> str:
