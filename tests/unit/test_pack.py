@@ -14,6 +14,7 @@ from eval.pack import (
     alarms_files,
     check,
     grid_files,
+    look_back_files,
     put,
     refits_files,
     rounds_files,
@@ -66,7 +67,7 @@ def test_the_open_dates_are_written_out_here_too() -> None:
     """Not taken from periods.py: a slip there must not open this lock as well."""
     from eval.periods import TUNE, VALIDATE
 
-    early, late = {"rounds", "tune", "alarms"}, {"grid", "refits"}
+    early, late = {"rounds", "tune", "look-back", "alarms"}, {"grid", "refits"}
     assert set(SCORED) == early | late
     for step, scored in SCORED.items():
         span = TUNE if step in early else VALIDATE
@@ -201,6 +202,19 @@ def test_the_step_for_the_alarms_publishes_their_levels_and_how_they_were_found(
         alarms_files(folder, settings)
     with pytest.raises(Refused, match="nothing"):
         alarms_files(tmp_path / "empty", settings)
+
+
+def test_the_step_for_the_look_back_publishes_trials_on_the_tuning_year_only(
+    tmp_path: Path,
+) -> None:
+    save(tmp_path / "look-back.json", LEVELS | {"tuning_year": [1]})
+    (name,) = files = look_back_files(tmp_path)
+    assert name == "look-back.json" and json.loads(files[name])["tuning_year"] == [1]
+    save(tmp_path / "look-back.json", LEVELS | {"span": "validate", "scored_to": "2023-04-10"})
+    with pytest.raises(Refused, match=r"^look-back\.json"):
+        look_back_files(tmp_path)
+    with pytest.raises(Refused, match="nothing"):
+        look_back_files(tmp_path / "empty")
 
 
 SIMULATED = {name: CELL[name] for name in CELL if name not in ("planner", "cost")} | {

@@ -45,6 +45,7 @@ SCORED = {
     "rounds": ("tune", "2021-10-18", "2022-04-11"),
     "tune": ("tune", "2021-10-18", "2022-04-11"),
     "grid": ("validate", "2022-04-18", "2023-04-10"),
+    "look-back": ("tune", "2021-10-18", "2022-04-11"),
     "alarms": ("tune", "2021-10-18", "2022-04-11"),
     "refits": ("validate", "2022-04-18", "2023-04-10"),
 }
@@ -52,6 +53,7 @@ RESULTS = {
     "rounds": CACHE / "tune",
     "tune": CACHE / "tune",
     "grid": CACHE / "grid",
+    "look-back": CACHE / "look-back",
     "alarms": CACHE / "alarms",
     "refits": CACHE / "refits",
 }
@@ -107,15 +109,22 @@ def refits_files(folder: Path) -> dict[str, str]:
     return grid_files(folder, "refits")
 
 
-def alarms_files(folder: Path, settings: Path = FILE) -> dict[str, str]:
-    """The levels that were chosen, and how many alarms they raised on the tuning year."""
-    path = folder / "alarms.json"
+def only_file(folder: Path, step: str) -> dict[str, str]:
+    """For a step that writes one record, named after itself."""
+    path = folder / f"{step}.json"
     if not path.exists():
         raise Refused("there is nothing to publish")
-    return {
-        "settings.json": settings.read_text(encoding="utf-8"),
-        path.name: let_out(path, "alarms")[0],
-    }
+    return {path.name: let_out(path, step)[0]}
+
+
+def look_back_files(folder: Path) -> dict[str, str]:
+    """What was tried before the look back for empty shelves was chosen."""
+    return only_file(folder, "look-back")
+
+
+def alarms_files(folder: Path, settings: Path = FILE) -> dict[str, str]:
+    """The levels that were chosen, and how many alarms they raised on the tuning year."""
+    return {"settings.json": settings.read_text(encoding="utf-8")} | only_file(folder, "alarms")
 
 
 def trials(folder: Path, step: str) -> list[tuple[dict[str, Any], float]]:
@@ -154,6 +163,7 @@ PACKED: dict[str, Callable[[Path], dict[str, str]]] = {
     "rounds": rounds_files,
     "tune": tune_files,
     "grid": grid_files,
+    "look-back": look_back_files,
     "alarms": alarms_files,
     "refits": refits_files,
 }
