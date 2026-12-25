@@ -27,8 +27,9 @@
   --stripes: repeating-linear-gradient(135deg, #e05c14 0 4px, var(--missed) 4px 8px);
 }
 
-/* The typeface has narrow spaces. In small text some words would run together. */
-* { box-sizing: border-box; word-spacing: 0.06em; }
+/* The typeface has narrow spaces, and its kerning makes those after a k or an r narrower still. In small
+   text words would run together, so there the spaces are wider and nothing is kerned. */
+* { box-sizing: border-box; word-spacing: 0.06em; font-kerning: none; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 400 1rem/1.45 "Archivo", system-ui, sans-serif; }
 h1, h2, h3, p, dl, dd, ul, table { margin: 0; padding: 0; }
 p, li { text-wrap: pretty; }
@@ -46,7 +47,7 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .what { margin: -0.25rem auto -0.25rem 0; padding: 0.25rem 0; font-size: 0.8125rem; line-height: 1.35; }
 .banner { color: var(--soft); font-size: 0.8125rem; line-height: 1.35; }
 .words { min-height: 10.5rem; padding: 0.75rem var(--gutter) 0; }
-h1, h2 { word-spacing: normal; }
+h1, h2 { word-spacing: normal; font-kerning: normal; }
 h1 { width: fit-content; max-width: 20ch; font-size: clamp(1.75rem, 1.1rem + 2.75vw, 3.75rem); font-weight: 660; font-stretch: 104%; line-height: 1.02; letter-spacing: -0.018em; text-wrap: balance; }
 h1:focus { outline: none; } /* a keyboard comes here after the fog, and there is nothing to press */
 .lead { width: fit-content; max-width: 40rem; margin-top: 0.625rem; font-size: clamp(1rem, 0.93rem + 0.35vw, 1.25rem); line-height: 1.38; }
@@ -81,7 +82,9 @@ h1:focus { outline: none; } /* a keyboard comes here after the fog, and there is
 .key b { color: var(--ink); font-weight: 780; }
 .key i { display: inline-block; width: 1rem; height: 0.625rem; margin-right: 0.375rem; border: 1.5px solid #2a5a42; border-radius: 2px; }
 .key .way { border-style: dashed; }
-.said { min-height: 1.4em; font-size: 1.125rem; font-weight: 620; line-height: 1.4; }
+/* Two lines have room from the start, or all below would jump with each sentence. */
+.said { min-height: 2.8em; font-size: 1.125rem; font-weight: 620; line-height: 1.4; }
+.done .said { min-height: 1.4em; }
 .signpost { margin-top: 0.75rem; }
 .beside { white-space: nowrap; }
 .unit { display: inline-block; width: 1.5rem; height: 1rem; margin-right: 0.3125rem; border-radius: 2px; background: var(--ground); vertical-align: -0.125rem; padding: 0.25rem 0.1875rem; }
@@ -100,9 +103,10 @@ h1:focus { outline: none; } /* a keyboard comes here after the fog, and there is
 .till .facts div { display: flex; gap: 0.3125rem; align-items: baseline; }
 .till .facts dd { font-size: 1.0625rem; }
 .till .early { color: var(--soft); font-size: 0.8125rem; line-height: 1.35; }
+/* What a thumb is about to press stays where it is from week to week, whatever the words around it. */
 form { display: grid; gap: 0.625rem; margin-top: 0.5rem; }
-.amount { display: flex; align-items: center; gap: 0.375rem; }
-.amount label { flex: 1; font-size: 0.875rem; line-height: 1.25; }
+.amount { display: flex; align-items: flex-end; gap: 0.375rem; min-height: 3rem; }
+.amount label { flex: 1; align-self: center; font-size: 0.875rem; line-height: 1.25; }
 .amount label b { display: block; font-size: 1.0625rem; font-weight: 680; }
 .amount button { flex: none; width: 3rem; height: 3rem; border: 2px solid var(--ink); border-radius: 50%; background: #fff; font-size: 1.625rem; font-weight: 500; line-height: 1; }
 .amount button:hover { background: #e2eae1; }
@@ -115,10 +119,10 @@ form { display: grid; gap: 0.625rem; margin-top: 0.5rem; }
 .go:hover { background: #1d5038; }
 .again { flex: 1.15; min-height: 3.25rem; padding: 0 0.75rem; border: 2px solid var(--ink); border-radius: 6px; background: none; font-size: 0.9375rem; font-weight: 620; line-height: 1.2; text-align: center; }
 .again:hover { background: #e2eae1; }
-.rest { display: flex; justify-content: space-between; gap: 1rem; }
+.rest { display: flex; justify-content: space-between; gap: 1rem; min-height: 2.5rem; }
 .quiet { padding: 0.125rem 0; border: 0; background: none; color: var(--soft); font-size: 0.9375rem; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; }
 .quiet:hover { color: var(--ink); }
-.anew { margin-left: auto; text-align: right; }
+.anew { flex: none; margin-left: auto; text-align: right; }
 .anew small { display: block; color: var(--soft); font-size: 0.75rem; line-height: 1.1; }
 .anew [hidden] + small { display: none; }
 .money { padding: 0.75rem var(--gutter) 1rem; }
@@ -218,7 +222,7 @@ legend { padding: 0; font-weight: 620; }
 .findings p { margin-top: 0.375rem; }
 .ways { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; margin-top: 1.5rem; font-weight: 640; }
 .ways .note { margin: 0; font-weight: 400; }
-.minute h2 { font-size: 1.25rem; word-spacing: 0.06em; scroll-margin-top: 1.5rem; }
+.minute h2 { font-size: 1.25rem; word-spacing: 0.06em; font-kerning: none; scroll-margin-top: 1.5rem; }
 .minute ul { max-width: 46rem; margin-top: 0.625rem; list-style: none; }
 .minute li { padding: 0.3125rem 0; }
 footer { padding: 1rem var(--gutter) 2rem; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.8125rem; }
@@ -238,6 +242,7 @@ footer p + p { margin-top: 0.25rem; }
    cover most of the page, so there it stands at its place. */
 @media (max-width: 59.99rem) and (max-height: 36rem) { .room { height: 6rem; } }
 @media (max-width: 59.99rem) and (max-height: 30rem) { .till { position: static; } }
+@media (max-width: 21.99rem) { .rest { min-height: 3rem; } } /* here these words take two lines */
 
 @media (min-width: 60rem) {
   .top { padding-top: 1.25rem; }
@@ -248,7 +253,7 @@ footer p + p { margin-top: 0.25rem; }
   .boards > :nth-child(n + 3) { display: none; } /* one long shelf instead of two */
   .rail { height: 2.25rem; font-size: 0.875rem; }
   .rail .now { padding: 0.25rem 0.375rem; }
-  .desk { display: grid; grid-template: "know form money" auto "facts form money" 1fr / minmax(0, 1fr) auto minmax(0, 0.9fr); gap: 0 clamp(2rem, 4vw, 4rem); align-items: start; padding: 1.25rem var(--gutter); }
+  .desk { display: grid; grid-template: "know form money" auto "facts form money" 1fr / minmax(0, 1fr) 26rem minmax(0, 0.9fr); gap: 0 clamp(2rem, 4vw, 4rem); align-items: start; padding: 1.25rem var(--gutter); }
   .early { display: none; }
   .said { font-size: 1.1875rem; }
   .know { grid-area: know; padding: 0; }
@@ -257,6 +262,7 @@ footer p + p { margin-top: 0.25rem; }
   .till .facts div { display: block; }
   .till .facts dd { font-size: 1.25rem; }
   form { grid-area: form; margin: 0; }
+  .rest { min-height: 0; }
   .amount label { min-width: 13.5rem; }
   .amount input { width: 5rem; font-size: 2.75rem; }
   .money { grid-area: money; }
@@ -279,7 +285,7 @@ footer p + p { margin-top: 0.25rem; }
 
 /* Not wide enough for three columns: what the shop knows on the left, the order on the right. */
 @media (min-width: 60rem) and (max-width: 74.99rem) {
-  .desk { grid-template: "know form" auto "facts form" auto "early form" auto "money form" 1fr / minmax(0, 1fr) auto; }
+  .desk { grid-template: "know form" auto "facts form" auto "early form" auto "money form" 1fr / minmax(0, 1fr) 26rem; }
   #prices { display: block; grid-area: early; margin-top: 0.375rem; }
   .money { margin-top: 1rem; }
 }

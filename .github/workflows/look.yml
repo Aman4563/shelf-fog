@@ -1,0 +1,44 @@
+name: Look
+
+# Takes pictures of the page and runs some of its tests. Runs on throwaway branches only.
+on:
+  push:
+    branches: ["runs/page-look*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: look-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        what: [pictures, chromium, webkit]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - run: npm ci --prefix web
+      - run: npx playwright install --with-deps ${{ matrix.what == 'webkit' && 'webkit' || 'chromium' }}
+        working-directory: web
+      - run: npm run build --prefix web
+      - run: bash look/look.sh ${{ matrix.what }}
+        working-directory: web
+        env:
+          OUT: ${{ runner.temp }}/out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ${{ matrix.what }}
+          path: ${{ runner.temp }}/out
+          retention-days: 3
+          if-no-files-found: error
