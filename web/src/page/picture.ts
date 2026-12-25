@@ -2,9 +2,10 @@
  * The picture: the half year as one long shelf, one pack for each unit. Fog lies over all that a shop
  * can't know. Until the end it is given the shop's log and nothing else.
  *
- * Three layers lie on each other: the ground with the packs, the fog, and the outlines of the stock that
- * the shop knows of. While the fog drifts, the other two stay as they are. When a week passes or the fog
- * lifts, only the weeks that look different are drawn again.
+ * Layers lie on each other: the ground, the packs, the fog, and the outlines of the stock that the shop
+ * knows of. While the fog drifts, the others stay as they are. When a week passes or the fog lifts, only
+ * the weeks that look different are drawn again. Without a graphics card a browser copies the whole of
+ * every layer for each picture, even if nothing on it has changed. So each is as small as it can be.
  */
 import { weeksOf, type Week } from "./account";
 import { $, el } from "./dom";
@@ -95,12 +96,8 @@ const CLOSES = (moment: number) => smooth(part(moment, 0.5, 1));
 
 export function createPicture(): Picture {
   const scene = $("scene");
-  const [view, mist, plan] = ["view", "mist", "plan"].map((id) => $<HTMLCanvasElement>(id)) as [
-    HTMLCanvasElement,
-    HTMLCanvasElement,
-    HTMLCanvasElement,
-  ];
-  const [ground, air, sketch] = [view, mist, plan].map((one) => one.getContext("2d")!) as [Pen, Pen, Pen];
+  const pens = ["ground", "view", "mist", "plan"].map((id) => $<HTMLCanvasElement>(id).getContext("2d")!);
+  const [ground, shelf, air, sketch] = pens as [Pen, Pen, Pen, Pen];
 
   let place: Layout | null = null;
   /** The sizes that the layers were made for, to leave them alone while these are the same. */
@@ -108,7 +105,6 @@ export function createPicture(): Picture {
   let fog: Fog;
   let picture: ImageData;
   let pixels: Uint32Array;
-  let green: CanvasGradient;
   let stripes: CanvasPattern;
 
   let shown: Shown = { log: null, units: 0, wanted: null };
@@ -161,18 +157,9 @@ export function createPicture(): Picture {
     const sizes = JSON.stringify([width, height, pitch, devicePixelRatio, boards.map(({ top, base }) => [top, base])]);
     if (made.sizes === sizes && made.words === words) return { short, empty: false };
     made = { sizes, words };
-    for (const one of [view, plan]) {
-      one.width = Math.round(width * dots);
-      one.height = Math.round(height * dots);
-    }
-    for (const pen of [ground, sketch]) pen.setTransform(dots, 0, 0, dots, 0, 0);
-    green = ground.createLinearGradient(0, 0, 0, height);
-    green.addColorStop(0, "#1f6a49");
-    green.addColorStop(0.5, "#17573c");
-    green.addColorStop(1, "#0b2e20");
-    ground.fillStyle = green;
-    ground.fillRect(0, 0, width, height);
-    stripes = striped(ground, wide);
+    paintGround();
+    spread(shelf, { left: 0, right: width, top: boards[0]!.top, bottom: boards.at(-1)!.base });
+    stripes = striped(shelf, wide);
     drawn = new Map();
     sketched = blown = "";
 
@@ -198,12 +185,46 @@ export function createPicture(): Picture {
       words: free,
       margin: wide ? 90 : 34,
     });
-    [mist.width, mist.height] = [fog.columns, fog.rows];
-    mist.style.height = `${fog.height}px`;
+    [air.canvas.width, air.canvas.height] = [fog.columns, fog.rows];
+    air.canvas.style.height = `${fog.height}px`;
     picture = air.createImageData(fog.columns, fog.rows);
     pixels = new Uint32Array(picture.data.buffer);
     settle();
     return { short, empty: true };
+  }
+
+  /** Gives a layer its part of the scene, with nothing on it. Its pen still counts from the scene's corner. */
+  function spread(pen: Pen, { left, right, top, bottom }: Box): void {
+    const { canvas } = pen;
+    const { dots } = place!;
+    // Whole pixels, or the packs would be blurred. Four pixels of the page are whole ones on most screens,
+    // even where one of them is 1.25 or 1.5 on the screen.
+    const [x, y] = [left, top].map((edge) => Math.floor(4 * Math.floor(edge / 4) * dots)) as [number, number];
+    const [width, height] = [Math.ceil(4 * Math.ceil(right / 4) * dots) - x, Math.ceil(4 * Math.ceil(bottom / 4) * dots) - y];
+    if (canvas.width !== width || canvas.height !== height) [canvas.width, canvas.height] = [width, height];
+    pen.setTransform(dots, 0, 0, dots, -x, -y);
+    pen.clearRect(x / dots, y / dots, width / dots, height / dots);
+    // Moved by a transform, it needs no new layout, and nothing on the page counts as a jump.
+    const lies = {
+      transform: `translate(${x / dots}px, ${y / dots}px)`,
+      width: `${width / dots}px`,
+      height: `${height / dots}px`,
+    };
+    for (const [name, value] of Object.entries(lies)) {
+      if (canvas.style.getPropertyValue(name) !== value) canvas.style.setProperty(name, value);
+    }
+  }
+
+  /** The ground is the same from the left to the right, so one column of pixels is enough. */
+  function paintGround(): void {
+    const { canvas } = ground;
+    [canvas.width, canvas.height] = [1, Math.round(place!.height * place!.dots)];
+    const green = ground.createLinearGradient(0, 0, 0, canvas.height);
+    green.addColorStop(0, "#1f6a49");
+    green.addColorStop(0.5, "#17573c");
+    green.addColorStop(1, "#0b2e20");
+    ground.fillStyle = green;
+    ground.fillRect(0, 0, 1, canvas.height);
   }
 
   // ---- where things are ----
@@ -310,7 +331,7 @@ export function createPicture(): Picture {
     pen.stroke();
   }
 
-  // ---- the ground, and the packs of each week ----
+  // ---- the packs of each week ----
 
   /** Draws a week again if it looks different now. `look` says all that decides what `draw` draws. */
   function column(week: number, look: string, draw: () => void): void {
@@ -324,8 +345,7 @@ export function createPicture(): Picture {
     const left = pixels(leftOf(week) + pitch * 0.045, Math.floor);
     const right = pixels(leftOf(week) + pitch * 0.955, Math.ceil);
     const top = boards[boards.indexOf(board) - 1]?.base ?? 0;
-    ground.fillStyle = green;
-    ground.fillRect(left, top, right - left, board.base - top);
+    shelf.clearRect(left, top, right - left, board.base - top);
     draw();
   }
 
@@ -335,9 +355,9 @@ export function createPicture(): Picture {
     const past = log && wide ? log.before.slice(-boards[0]!.past) : [];
     past.forEach((sold, i) =>
       column(i - past.length, `before ${sold}`, () => {
-        ground.globalAlpha = 0.4 + 0.1 * i;
-        solid(ground, packs(i - past.length, 0, sold), "#5e9478", "rgb(8 40 26 / 25%)");
-        ground.globalAlpha = 1;
+        shelf.globalAlpha = 0.4 + 0.1 * i;
+        solid(shelf, packs(i - past.length, 0, sold), "#5e9478", "rgb(8 40 26 / 25%)");
+        shelf.globalAlpha = 1;
       }),
     );
     for (let t = 0; t < (log?.weeks ?? 0); t++) {
@@ -352,25 +372,39 @@ export function createPicture(): Picture {
       const missed = wanted ? Math.round((wanted[t]! - week.sold) * part(clearedAt(t), 0.35, 0.95)) : 0;
       column(t, `${sold} ${week.start} ${flies} ${missed}`, () => {
         const had = flies > 0 ? Math.max(week.start - week.arrived, sold) : week.start;
-        const kept = (all: Pack[]) => hollow(ground, all, "#a3c7b1", wide ? 1.5 : 1);
-        solid(ground, packs(t, 0, sold), "#f6faf4", "rgb(12 46 32 / 15%)");
+        const kept = (all: Pack[]) => hollow(shelf, all, "#a3c7b1", wide ? 1.5 : 1);
+        solid(shelf, packs(t, 0, sold), "#f6faf4", "rgb(12 46 32 / 15%)");
         kept(packs(t, sold, had));
         kept(above(packs(t, had, week.start), flies));
-        solid(ground, packs(t, week.sold, week.sold + missed), stripes, "rgb(130 40 0 / 20%)");
+        solid(shelf, packs(t, week.sold, week.sold + missed), stripes, "rgb(130 40 0 / 20%)");
       });
     }
   }
 
   // ---- what the shop knows of the weeks to come stands in the fog as outlines ----
 
+  /** The week that passes and the next three: no others have outlines. */
+  function planned(): Box {
+    const { boards, pitch } = place!;
+    const first = Math.max(weeks.length - 1, 0);
+    const near = [0, 1, 2, 3].map((i) => first + i).filter((week) => week < boards.at(-1)!.to);
+    const [lefts, over] = [near.map(leftOf), near.map(boardOf)];
+    return {
+      left: Math.min(...lefts),
+      right: Math.max(...lefts) + pitch,
+      top: Math.min(...over.map(({ top }) => top)),
+      bottom: Math.max(...over.map(({ base }) => base)),
+    };
+  }
+
   function paintPlan(): void {
-    const { wide, width, height } = place!;
+    const { wide } = place!;
     const { log, units } = shown;
     const now = weeks.length;
     const key = JSON.stringify([log && [now, log.shelf.at(-1), log.transit.at(-1)], units, passed, fit]);
     if (sketched === key) return;
     sketched = key;
-    sketch.clearRect(0, 0, width, height);
+    spread(sketch, planned());
     if (!log) return;
     const paper = "rgb(235 239 232 / 90%)";
     const dashes = wide ? [4, 3] : [2.5, 1.5];

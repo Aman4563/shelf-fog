@@ -49,11 +49,25 @@ async function draws(page: Page, ms: number): Promise<boolean> {
 // ---- the fog by itself ----
 
 test("the fog drifts, and nothing else does", async ({ still }) => {
-  const [ground, fog, plan] = await pixels(still);
+  const { mist, ...rest } = await pixels(still);
   await still.clock.runFor(4000);
-  const later = await pixels(still);
-  expect(later[1]).not.toBe(fog);
-  expect([later[0], later[2]]).toEqual([ground, plan]);
+  const { mist: later, ...then } = await pixels(still);
+  expect(later).not.toBe(mist);
+  expect(then).toEqual(rest);
+});
+
+test("what stands still is no larger than it must be", async ({ still }) => {
+  // Without a graphics card, a browser copies the whole of every layer for each picture of the fog.
+  const { scene, view, plan, ground } = await still.evaluate(() => {
+    const { clientWidth, clientHeight } = document.querySelector("#scene")!;
+    const size = (id: string) => {
+      const { width, height } = document.querySelector<HTMLCanvasElement>(`#${id}`)!;
+      return width * height;
+    };
+    return { scene: clientWidth * clientHeight, view: size("view"), plan: size("plan"), ground: size("ground") };
+  });
+  expect(view).toBeLessThan(0.5 * scene);
+  expect(plan + ground).toBeLessThan(0.1 * scene);
 });
 
 test("it comes to rest a minute after the last touch, and the next touch wakes it", async ({ still }) => {
@@ -153,15 +167,15 @@ test("a week passes in 0.4 seconds, and leaves the picture that a still page has
   expect(after).not.toEqual(start);
   await still.clock.runFor(1000);
   const later = await pixels(still);
-  expect([later[0], later[2]], "it is over").toEqual([after[0], after[2]]);
+  const known = ({ ground, view, plan }: typeof later) => ({ ground, view, plan });
+  expect(known(later), "it is over").toEqual(known(after));
 
   const page = await (await browser.newContext({ viewport: DESK, reducedMotion: "reduce" })).newPage();
   await page.goto(still.url());
   await expect(go(page)).toHaveText("Order 12");
   await page.evaluate(() => document.fonts.ready);
   for (let week = 0; week <= last; week++) await order(page, units);
-  const [ground, , plan] = await pixels(page);
-  expect([later[0], later[2]]).toEqual([ground, plan]);
+  expect(known(later)).toEqual(known(await pixels(page)));
   const marks = (one: Page) => one.locator("#marks").innerHTML();
   expect(await marks(still)).toBe(await marks(page));
 });
@@ -319,8 +333,7 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
     await page.goto(site.url);
     await expect(go(page)).toHaveText("Order 12");
     const cdp = await page.context().newCDPSession(page);
-    // GitHub's machines have no graphics card and are slow enough as they are.
-    await cdp.send("Emulation.setCPUThrottlingRate", { rate: process.env.CI ? 1 : 4 });
+    await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
     /** Milliseconds from a click until the page says what `right` waits for, and that is on the screen. */
     const wait = (id: string, where: string, right: string) =>
       page.evaluate(

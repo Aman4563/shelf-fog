@@ -130,23 +130,25 @@ export async function liftFog(page: Page): Promise<void> {
   await expect(page.locator(".old")).toHaveCount(0);
 }
 
-/** All pixels of the picture, layer by layer. */
-export const pixels = (page: Page): Promise<string[]> =>
-  page.locator(".scene > canvas").evaluateAll((layers) =>
-    layers.map((layer) => (layer as HTMLCanvasElement).toDataURL()),
+/** All pixels of the picture, layer by layer from the lowest to the one on top. */
+export const pixels = (page: Page): Promise<Record<"ground" | "view" | "mist" | "plan", string>> =>
+  page.locator(".scene > canvas").evaluateAll(
+    (layers) =>
+      Object.fromEntries(layers.map((layer) => [layer.id, (layer as HTMLCanvasElement).toDataURL()])) as never,
   );
 
 /** Gives the page `whole()`: its picture as it is seen, with all layers on one canvas. */
 export function whole(): void {
   Object.assign(window, {
     whole() {
-      const layers = [...document.querySelectorAll<HTMLCanvasElement>(".scene > canvas")];
+      const scene = document.querySelector("#scene")!.getBoundingClientRect();
+      const dots = Math.min(devicePixelRatio, 2);
       const all = document.createElement("canvas");
-      [all.width, all.height] = [layers[0]!.width, layers[0]!.height];
-      const dots = all.width / layers[0]!.clientWidth;
+      [all.width, all.height] = [scene.width * dots, scene.height * dots];
       const pen = all.getContext("2d", { willReadFrequently: true })!;
-      for (const layer of layers) {
-        pen.drawImage(layer, 0, 0, layer.clientWidth * dots, layer.clientHeight * dots);
+      for (const layer of document.querySelectorAll<HTMLCanvasElement>(".scene > canvas")) {
+        const { left, top, width, height } = layer.getBoundingClientRect();
+        pen.drawImage(layer, (left - scene.left) * dots, (top - scene.top) * dots, width * dots, height * dots);
       }
       return { pen, dots };
     },
@@ -232,6 +234,10 @@ export function watch(): void {
   };
   pen.clearRect = function (x, y, w, h) {
     gone(this.canvas.id, x, y, w, h);
+    // A layer that moves along with the weeks is cleared as a whole, with all that it showed elsewhere.
+    const { a, d, e, f } = this.getTransform();
+    const complete = Math.max(x * a + e, y * d + f) < 0.01 && w * a > this.canvas.width - 0.01 && h * d > this.canvas.height - 0.01;
+    if (complete) watched.packs = watched.packs.filter(({ layer }) => layer !== this.canvas.id);
     clearRect.call(this, x, y, w, h);
   };
   pen.putImageData = function (...all: unknown[]) {

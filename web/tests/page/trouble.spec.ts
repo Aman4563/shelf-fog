@@ -106,7 +106,7 @@ test("without its styles the page still runs, and the picture comes with them", 
     const styles = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `${old.href}?` });
     old.replaceWith(styles);
   });
-  await expect.poll(height).toBeGreaterThan(300);
+  await expect.poll(height).not.toBe(150);
   await expect(page.locator(".rail span").first()).toBeVisible();
   await order(page, 10);
   expect(wrong).toEqual([]);

@@ -100,7 +100,7 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
     };
 
     await same("at the start");
-    const [calm] = [await pixels(a)];
+    const calm = await pixels(a);
     await both((page) => page.clock.runFor(3000));
     await same("after three seconds of wind");
     expect(await pixels(a), "the fog has moved").not.toEqual(calm);
@@ -224,6 +224,80 @@ test("fog lies above each shelf that ended empty, and only there and over the we
   });
   expect(Math.min(dark, clear)).toBeGreaterThan(2);
   for (const coming of light.slice(played)) expect(coming).toBeGreaterThan(150);
+});
+
+for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE })) {
+  test(`on a ${name}, what the shop knows of the weeks to come stands over these weeks`, async ({ page, open }) => {
+    await page.setViewportSize(viewport);
+    await open();
+    /** How much of the layer of outlines is over the next three weeks, one by one, and how much is elsewhere. */
+    const inked = () =>
+      page.evaluate(() => {
+        const plan = document.querySelector<HTMLCanvasElement>("#plan")!;
+        const at = plan.getBoundingClientRect();
+        const { data } = plan.getContext("2d")!.getImageData(0, 0, plan.width, plan.height);
+        const names = [...document.querySelectorAll<HTMLElement>(".rail :is(.now, .due)")].filter(
+          (name) => name.offsetHeight > 0,
+        );
+        const [one, two] = [...document.querySelectorAll<HTMLElement>(".rail span:not(.past)")].filter(
+          (name) => name.offsetHeight > 0,
+        );
+        const pitch = two!.offsetLeft - one!.offsetLeft;
+        const weeks = names.map((name) => {
+          const rail = name.parentElement!.getBoundingClientRect();
+          const { height } = name.parentElement!.previousElementSibling!.getBoundingClientRect();
+          return { middle: rail.left + name.offsetLeft, base: rail.top, room: rail.top - height, ink: 0 };
+        });
+        let elsewhere = 0;
+        for (let i = 3; i < data.length; i += 4) {
+          if (data[i] === 0) continue;
+          const [x, y] = [((i - 3) / 4) % plan.width, Math.floor((i - 3) / 4 / plan.width)];
+          const [left, top] = [at.left + (x * at.width) / plan.width, at.top + (y * at.height) / plan.height];
+          const week = weeks.find(
+            ({ middle, base, room }) => Math.abs(left + 0.5 - middle) < pitch / 2 && top < base && top > room,
+          );
+          if (week) week.ink++;
+          else elsewhere++;
+        }
+        return { weeks: weeks.map(({ ink }) => ink), elsewhere };
+      });
+    // On a phone the weeks from 14 on stand on the lower board.
+    for (let played = 0; played < 23; played++) {
+      await ended(page);
+      const { weeks, elsewhere } = await inked();
+      expect(weeks, `after ${played} weeks`).toHaveLength(3);
+      for (const ink of weeks) expect(ink, `after ${played} weeks`).toBeGreaterThan(30);
+      expect(elsewhere, `after ${played} weeks`).toBe(0);
+      await order(page, 12);
+    }
+  });
+}
+
+test("the layers of packs lie on whole pixels, or they would be blurred", async ({ browser }) => {
+  const site = await serve();
+  for (const deviceScaleFactor of [1.25, 2, 3]) {
+    const page = await (await browser.newContext({ viewport: PHONE, deviceScaleFactor })).newPage();
+    await page.goto(site.url);
+    await expect(page.locator("#go")).toHaveText("Order 12");
+    for (let week = 1; week <= 4; week++) {
+      await order(page, 12);
+      await ended(page);
+      const layers = await page.locator(":is(#view, #plan)").evaluateAll((all) =>
+        (all as HTMLCanvasElement[]).map((one) => {
+          const { width, height, transform } = getComputedStyle(one);
+          const { e, f } = new DOMMatrix(transform);
+          const dots = Math.min(devicePixelRatio, 2);
+          return { box: [e, f, parseFloat(width), parseFloat(height)], own: [one.width / dots, one.height / dots] };
+        }),
+      );
+      for (const { box, own } of layers) {
+        expect(box.map((length) => length % 1), `week ${week} at ${deviceScaleFactor}`).toEqual([0, 0, 0, 0]);
+        expect(own).toEqual(box.slice(2));
+      }
+    }
+    await page.context().close();
+  }
+  site.close();
 });
 
 // Slow, middle and fast: such a shelf holds a few packs, or up to a hundred.
