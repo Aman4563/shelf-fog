@@ -56,6 +56,32 @@ def open_log(shop: Shop, history: Observed | None = None, all_sales_shown: bool 
     )
 
 
+def log_of(
+    sold: Units,
+    empty: Flags | None = None,
+    hidden: Flags | None = None,
+    nothing: Flags | None = None,
+    opened: int = 0,
+) -> ShopLog:
+    """A log that says just this. All rows open in the week ``opened``."""
+    size, weeks = sold.shape
+    none = np.zeros(sold.shape, np.bool_)
+    is_open = np.broadcast_to(np.arange(weeks + 1) >= opened, (size, weeks + 1))
+    return ShopLog(
+        rows=rows(size),
+        start=MONDAY,
+        every=WEEK,
+        open=is_open,
+        sold=sold,
+        ended_empty=none if empty is None else empty,
+        not_observed=none if hidden is None else hidden,
+        nothing_to_sell=none if nothing is None else nothing,
+        ordered=np.zeros(sold.shape, np.int64),
+        shelf=np.zeros((size, weeks + 1, 1), np.int64),
+        transit=np.zeros((size, weeks + 1, 2), np.int64),
+    )
+
+
 def cut_off_sales(spread: float, size: int = 160, weeks: int = 60) -> tuple[Units, Flags]:
     """Made-up sales of a shop where 6 units a week are wanted, and the marks of empty shelves.
 

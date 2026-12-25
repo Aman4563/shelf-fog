@@ -1,11 +1,14 @@
 """Four numbers that a shop can watch, and the alarms they raise. All sales here are made up."""
 
+import hashlib
+import json
 import math
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
-from support.build import MONDAY, WEEK, flags, open_log, recorded, rows, units
+from support.build import MONDAY, WEEK, flags, log_of, open_log, recorded, units
 from support.planners import SETTINGS
 
 from shelffog import roster
@@ -30,40 +33,15 @@ from shelffog.monitor import (
     watched,
 )
 from shelffog.planner import LevelPlanner
-from shelffog.rules import VN2, Flags, Stock, Units
-from shelffog.settings import LOST, Settings, read_settings
+from shelffog.rules import VN2, Stock, Units
+from shelffog.settings import FILE, LOST, Settings, read_settings
 from shelffog.shop import Demand, Shop, replay_with_notes
 
+ROOT = Path(__file__).resolve().parents[2]
 LOG2 = math.log(2)
 ONE = Usual(1.0, 0.0)  # every forecast usually misses by one unit
 # Far out, so that only what is meant to raise an alarm does.
 LEVELS = {SALES: (-3.0, 3.0), IN_STOCK: (-3.0, 3.0), EMPTY: (None, 5.0), CENSORED: (-3.0, 3.0)}
-
-
-def log_of(
-    sold: Units,
-    empty: Flags | None = None,
-    hidden: Flags | None = None,
-    nothing: Flags | None = None,
-    opened: int = 0,
-) -> ShopLog:
-    """A log that says just this. All rows open in the week ``opened``."""
-    size, weeks = sold.shape
-    none = np.zeros(sold.shape, np.bool_)
-    is_open = np.broadcast_to(np.arange(weeks + 1) >= opened, (size, weeks + 1))
-    return ShopLog(
-        rows=rows(size),
-        start=MONDAY,
-        every=WEEK,
-        open=is_open,
-        sold=sold,
-        ended_empty=none if empty is None else empty,
-        not_observed=none if hidden is None else hidden,
-        nothing_to_sell=none if nothing is None else nothing,
-        ordered=np.zeros(sold.shape, np.int64),
-        shelf=np.zeros((size, weeks + 1, 1), np.int64),
-        transit=np.zeros((size, weeks + 1, 2), np.int64),
-    )
 
 
 def always(forecast: float, log: ShopLog) -> np.ndarray:
@@ -265,6 +243,17 @@ def test_an_alarm_looks_back_over_13_weeks_and_no_further() -> None:
         far = [t for t, one in zip(range(18, 41), drift, strict=True) if one > 5]
         # Week 20 is known on the morning of week 21, and is one of the last 13 until that of 33.
         assert (far[0], far[-1]) == (21, 33)
+
+
+def test_the_share_of_empty_shelves_looks_back_over_26_weeks_and_no_further() -> None:
+    empty = np.zeros((1, 60), np.bool_)
+    empty[0, 30] = True
+    log = log_of(np.ones((1, 60), np.int64), empty)
+    drift = [float(EmptyShare(3, 0.3).drift(log, always(3, log), t)[0]) for t in range(28, 61)]
+    width = math.sqrt(26 * 0.3 * 0.7)
+    # Week 30 is known on the morning of week 31, and is one of the last 26 until that of 56.
+    with_it = [31 <= t <= 56 for t in range(28, 61)]
+    assert drift == pytest.approx([(one - 26 * 0.3) / width for one in with_it])
 
 
 def test_what_was_wanted_behind_an_empty_shelf() -> None:
@@ -556,26 +545,21 @@ def test_the_four_numbers_of_a_planner() -> None:
 
 # The levels that ship.
 
-# A known gap. When all four numbers are watched together, "empty" can't raise an alarm: its level
-# lies a hair above what a shelf reaches that sold out in 13 weeks of 13. The results in
-# docs/alarms.md were made with these levels, and that page says so.
-MUTE = {(forecaster, "together", EMPTY, "too high") for forecaster in ("trees", "average")}
-
 
 def mute_sides(settings: Settings) -> set[tuple[str, str, str, str]]:
     """The sides of the numbers that even the strongest changes can't push past their level.
 
-    Each row was forecast 10 units for three weeks. The first one sells nothing and the second one
-    ten times as much, and both have goods left. The third one sells out every week. ("empty" has
-    one side only: a shelf that empties too rarely is no cause for alarm.)
+    Each row was forecast 10 units for three weeks, for half a year. The first one sells nothing and
+    the second one ten times as much, and both have goods left. The third one sells out every week.
+    ("empty" has one side only: a shelf that empties too rarely is no cause for alarm.)
     """
     assert settings.spread is not None
-    log = log_of(np.repeat(units([0], [33], [3]), 13, 1), np.repeat(flags([0], [0], [1]), 13, 1))
+    log = log_of(np.repeat(units([0], [33], [3]), 26, 1), np.repeat(flags([0], [0], [1]), 26, 1))
     mute = set()
     for forecaster, alarms in settings.alarms.items():
         planned = settings.targets[forecaster][LOST[0]]
         for one in monitors(3, planned, alarms.usual, settings.spread):
-            drift = one.drift(log, always(10, log), 13)
+            drift = one.drift(log, always(10, log), 26)
             for way, levels in (("alone", alarms.alone), ("together", alarms.together)):
                 low, high = levels[one.name]
                 if high is None or not (drift > high).any():
@@ -586,10 +570,9 @@ def mute_sides(settings: Settings) -> set[tuple[str, str, str, str]]:
 
 
 def test_each_side_of_each_number_can_raise_an_alarm() -> None:
-    """All but the known gap. Whoever closes it takes it out of ``MUTE``."""
     settings = read_settings()
     assert set(settings.alarms) == {"trees", "average"}
-    assert mute_sides(settings) == MUTE
+    assert mute_sides(settings) == set()
 
 
 @pytest.mark.parametrize("way", ["alone", "together"])
@@ -599,8 +582,36 @@ def test_a_number_that_falls_silent_is_found(name: str, way: str) -> None:
     settings = read_settings()
     alarms = settings.alarms["trees"]
     sides = ("too high",) if name == EMPTY else ("too high", "too low")
-    known = {gap for gap in MUTE if gap[0] == "trees"}
     for far in ((None, None), (-100.0, 100.0)):
         levels = {**getattr(alarms, way), name: far}
         moved = replace(settings, alarms={"trees": replace(alarms, **{way: levels})})
-        assert mute_sides(moved) == known | {("trees", way, name, side) for side in sides}
+        assert mute_sides(moved) == {("trees", way, name, side) for side in sides}
+
+
+def test_the_levels_are_those_of_the_published_run() -> None:
+    """Not the older ones that the results in docs/alarms.md were made with."""
+    records = ROOT / "docs/results"
+    now, before = (
+        json.loads((records / folder / "tuning-year.json").read_text())["files"]["settings.json"]
+        for folder in ("shipped-levels", "alarms")
+    )
+    assert hashlib.sha256(FILE.read_bytes()).hexdigest() == now != before
+
+
+@pytest.mark.parametrize(("forecaster", "weeks"), [("trees", 18), ("average", 21)])
+def test_a_shelf_that_always_sells_out_is_noticed_although_its_forecast_fits(
+    forecaster: str, weeks: int
+) -> None:
+    """The forecast has learned the low sales, so no error shows, however much the row sells.
+
+    docs/method.md, docs/alarms.md and README.md quote these weeks.
+    """
+    log = log_of(np.repeat(units([1], [5], [30]), 60, 1), np.ones((3, 60), np.bool_))
+    watch = roster.watch_of(read_settings(), forecaster, 3)
+    found = look_at_all(log, log.sold * 3.0, watch)
+    mornings = range(weeks, 61, REST)
+    assert found == [(row, "shelf_hides", t) for t in mornings for row in range(3)]
+    # No other number notices it.
+    others = [one for one in watch.monitors if one.name != EMPTY]
+    without = Watch(others, {one.name: watch.levels[one.name] for one in others})
+    assert look_at_all(log, log.sold * 3.0, without) == []

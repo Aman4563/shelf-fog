@@ -3,6 +3,7 @@
 import json
 import subprocess
 import sys
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -11,13 +12,15 @@ from support.planners import SETTINGS
 from support.refits import DRAWS, NUMBERS, PRODUCTS, ROWS, STORES, Files, real, simulated, way_of
 from support.studies import use_test_settings
 
-from eval import gate_trigger
-from eval.changes import Change
+from eval import changes, gate_trigger
+from eval.changes import KINDS, Change
 from eval.gate_loop import CantJudge, Gap, Interval
 from eval.gate_trigger import beats, decide, read, report, ruled_out
 from eval.measure import save_result
+from eval.pack import digest
 from eval.refits import key_of, real_runs
 from shelffog.level import STARTS
+from shelffog.monitor import Usual
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -368,6 +371,65 @@ def test_simulated_results_are_checked_too(
     saved(tmp_path, real(), changed)
     with pytest.raises(CantJudge, match=words):
         report(*read(tmp_path, DRAWS))
+
+
+def code_and_levels_move_on(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(gate_trigger, "code_digest", lambda: "newer")
+    levels = replace(SETTINGS.alarms["trees"], usual=Usual(0.1, 0.1))
+    newer = replace(SETTINGS, alarms={name: levels for name in SETTINGS.alarms})
+    for module in ("measure", "gate_trigger"):
+        monkeypatch.setattr(f"eval.{module}.read_settings", lambda: newer)
+
+
+@pytest.fixture
+def published(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    """Results with a record of their hashes, like the one in this repository."""
+    folder, record = tmp_path / "results", tmp_path / "record.json"
+    saved(folder, real(), simulated())
+    hashes = {path.name: digest(path.read_text()) for path in folder.iterdir()}
+    record.write_text(json.dumps({"files": hashes}))
+    monkeypatch.setattr(gate_trigger, "PUBLISHED", record)
+    return folder
+
+
+def test_the_published_files_are_judged_after_code_and_levels_moved_on(
+    published: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = report(*read(published, DRAWS))
+    code_and_levels_move_on(monkeypatch)
+    assert report(*read(published, DRAWS)) == before
+    # A download has the manifest of its run beside the results.
+    (published / "manifest.json").write_text("{}")
+    assert report(*read(published, DRAWS)) == before
+
+
+@pytest.mark.parametrize("slip", ["a digit", "a file more", "a record of others", "no record"])
+def test_other_files_have_to_be_of_today(
+    published: Path, monkeypatch: pytest.MonkeyPatch, slip: str
+) -> None:
+    one, record = published / f"{Change('raised', 1).key}.json", published.parent / "record.json"
+    if slip == "a digit":
+        text = one.read_text()
+        one.write_text(text.replace("1001", "1002", 1))
+        assert one.read_text() != text
+    elif slip == "a file more":
+        (published / "another.json").write_text("{}")
+    elif slip == "a record of others":
+        record.write_text(record.read_text().replace(digest(one.read_text()), digest("")))
+    else:
+        record.unlink()
+    assert report(*read(published, DRAWS))
+    code_and_levels_move_on(monkeypatch)
+    with pytest.raises(CantJudge, match="out of date"):
+        read(published, DRAWS)
+
+
+def test_the_record_of_the_published_run_names_every_file_that_is_judged() -> None:
+    record = json.loads(gate_trigger.PUBLISHED.read_text())
+    judged = [key for key, _ in real_runs()]
+    judged += [Change(kind, draw).key for kind in KINDS for draw in range(changes.DRAWS)]
+    assert set(record["files"]) == {f"{key}.json" for key in judged}
+    assert record["commit"].startswith("2f3e8a1") and record["step"] == "refits"
 
 
 def test_an_empty_folder_gives_no_verdict(tmp_path: Path) -> None:
