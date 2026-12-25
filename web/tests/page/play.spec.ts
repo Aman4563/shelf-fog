@@ -50,6 +50,20 @@ test("the whole half year with a keyboard alone", async ({ open }) => {
   expect([await answer.textContent(), await costs.textContent()]).not.toEqual(atOne);
 });
 
+test("a click right after a number was typed counts", async ({ open }) => {
+  const page = await open();
+  await page.locator("#units").fill("15");
+  const go = page.locator("#go");
+  await expect(go).toHaveText("Order 15");
+  const words = await go.evaluateHandle((button) => button.firstChild);
+  await go.hover();
+  await page.mouse.down();
+  // Now the field has lost the focus. Safari forgets the click if the words under it were put in anew.
+  expect(await go.evaluate((button, before) => button.firstChild === before, words)).toBe(true);
+  await page.mouse.up();
+  await expect(page.locator("#ask")).toContainText("Order for week 4");
+});
+
 test("the buttons order one more, one less, until the shelf is empty, and to the end", async ({
   open,
 }) => {

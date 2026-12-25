@@ -53,12 +53,16 @@ export function createPicture(): Picture {
   const view = $<HTMLCanvasElement>("view");
   const pen = view.getContext("2d")!;
   let place: Layout;
+  /** Safari runs the script before the styles are there. No shelf has a size then, so nothing is drawn. */
+  let styled = false;
 
   function measure(weeks: number) {
     // The style sheet shows one long shelf on a wide page, and two on a narrow one.
     const shown = (kind: string) =>
       [...$("boards").querySelectorAll<HTMLElement>(kind)].filter((part) => part.offsetHeight > 0);
     const [rooms, rails] = [shown(".room"), shown(".rail")];
+    styled = rooms.length > 0;
+    if (!styled) return { short: false };
     const width = scene.clientWidth;
     const wide = rooms.length === 1;
     const gutter = parseFloat(getComputedStyle($("words")).paddingLeft);
@@ -120,6 +124,7 @@ export function createPicture(): Picture {
   }
 
   function draw(log: ShelfLog | null, units: number, wanted: number[] | null): void {
+    if (!styled) return;
     const { wide, short, width, height, pitch, boards } = place;
     const weeks = log ? weeksOf(log) : [];
     const before = log?.before ?? [];
@@ -287,6 +292,7 @@ export function createPicture(): Picture {
   }
 
   function weekAt(x: number, y: number): number | null {
+    if (!styled) return null;
     const { left, top } = scene.getBoundingClientRect();
     const board = place.boards.find((one) => y - top > one.top && y - top < one.base + 30);
     if (!board) return null;

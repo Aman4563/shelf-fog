@@ -75,6 +75,31 @@ test("a browser without workers gets a sentence too", async ({ page }) => {
   site.close();
 });
 
+test("without its styles the page still runs, and the picture comes with them", async ({ page }) => {
+  // Safari runs the script without waiting for the style sheet, so each visit there starts like this.
+  let missing = true;
+  const site = await serve({ "\\.css$": (text) => (missing ? null : text) });
+  const wrong: string[] = [];
+  page.on("pageerror", (error) => wrong.push(String(error)));
+  await page.goto(site.url);
+  await order(page, 10);
+  await expect(page.locator("#said")).toContainText(`Week 1: ${weeks[0]!.sold} sold`);
+  const height = () => page.locator("#view").evaluate((view) => (view as HTMLCanvasElement).height);
+  expect(await height()).toBe(150); // what a canvas has by itself: nothing was measured or drawn
+
+  missing = false;
+  await page.evaluate(() => {
+    const old = document.querySelector<HTMLLinkElement>("link[rel=stylesheet]")!;
+    const styles = Object.assign(document.createElement("link"), { rel: "stylesheet", href: `${old.href}?` });
+    old.replaceWith(styles);
+  });
+  await expect.poll(height).toBeGreaterThan(300);
+  await expect(page.locator(".rail span").first()).toBeVisible();
+  await order(page, 10);
+  expect(wrong).toEqual([]);
+  site.close();
+});
+
 test("if the page's own script is missing, a sentence comes up by itself", async ({ page }) => {
   const site = await serve({ "/index-.*js$": () => null });
   await page.goto(site.url);
