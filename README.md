@@ -63,10 +63,10 @@ and ordered, the stock, and marks of 0 or 1, for example for a shelf that ended 
 
 Everything in it is checked first: no week is missing, no two rows share a name or are the same product in
 one store, units and stock are whole numbers of 0 or more, and no row sold more than it had. A week in
-which a row sold all it had must be marked as one that ended empty. Without that mark, the shelf looks like
-one with goods left, and the next orders get too small. If something is wrong, the command names it, with
-the row and the week, and writes nothing. It doesn't check whether the stock of one week follows from that
-of the week before.
+which a row sold all it had must be marked as one that ended empty, and if it had nothing, also as one with
+nothing to sell. Without the first mark, the next orders get too small, and without the second one too
+large. If something is wrong, the command names it, with the row and the week, and writes nothing. It
+doesn't check whether the stock of one week follows from that of the week before.
 
 The trees learn every 13 weeks. Alarms are for a person to read and change no order. They come from four
 numbers. One of them counts the weeks that sold out, and goes off after 18 such weeks in a row at the

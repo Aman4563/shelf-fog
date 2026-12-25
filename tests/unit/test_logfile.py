@@ -280,6 +280,10 @@ WRONG: dict[str, tuple[Callable[[Log], None], str]] = {
         noted(shelf=[3], transit=[2, 9], sold=5),
         f"{THIS} sold 5 {HERE}, which is all it had, but its shelf isn't marked as empty",
     ),
+    "nothing there, and only marked as empty": (
+        noted(shelf=[0], transit=[0, 9], sold=0, ended_empty=1),
+        f"{THIS} had nothing to sell {HERE}, but the week isn't marked so",
+    ),
     "nothing there and no mark": (
         noted(shelf=[0], transit=[0, 9], sold=0),
         f"{THIS} had nothing to sell {HERE}, but its shelf isn't marked as empty",

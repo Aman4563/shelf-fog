@@ -18,7 +18,8 @@ and the week.
 
 - An open row that sold all it had, or had nothing, needs the mark ``ended_empty`` for that week,
   unless the week is ``not_observed``. Without the mark, its shelf looks like one with goods left,
-  and the next orders get too small.
+  and the next orders get too small. If it had nothing, the week needs the mark ``nothing_to_sell``
+  too. Without that, it counts as a shelf that sold out, and the next orders get too large.
 - A byte-order mark at the front of the file is refused, and so is a code above 1,000,000,000, such
   as a bar code of 13 digits for a ``product``.
 - Not checked is whether the stock of two mornings fits what was delivered and sold between them,
@@ -235,6 +236,10 @@ def _refuse_contradictions(
         (
             is_open[:, :-1] & (sold > there[:, :-1]),
             "sold {sold} in the week of {day}, but had only {there} to sell",
+        ),
+        (
+            sold_all & (sold == 0) & ~nothing,
+            "had nothing to sell in the week of {day}, but the week isn't marked so",
         ),
     ]:
         for row, week in np.argwhere(wrong)[:1].tolist():
