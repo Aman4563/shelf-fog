@@ -260,8 +260,8 @@ already run its planners on all 599 rows over these weeks. A row code is the sto
 - The page's shop holds only these rows. So the season factors come from these 12 rows alone, and one
   of them, 60-23, made 70% of all their sales before the game: its season sets that of all. For each
   of the 12 rows the planners here order more than the same ones among all 599, and on 4-124 they pay
-  about three times as much. The page says that they order more, and a test checks it. The level of
-  `share` comes from these rows alone too: it is one level for all shelves of a shop.
+  about three times as much. The page says that they order more, and why. The level of `share`, one for
+  all shelves of a shop, comes from these rows alone too, but in these 26 weeks it is the same in both.
 - The visitor and the three planners start alike on 17 October 2022, with the study's opening stock
   and the real history before. The 26 weeks up to 10 April 2023 are played.
 - The planners are the moving average of 26 weeks under the views `none` and `floor`, and the same
@@ -302,8 +302,10 @@ its shop would see. `cd web && npm ci && npm run dev` opens it. It is not online
   and forecasts the next three weeks together, as in the study. 24 of these forecasts have all their
   weeks inside the game. Their mean error, in packs, is worked out by what was sold and by what was
   wanted. The first one is what the study's own function gives, and a test compares the two.
-- **Three prices.** The visitor's orders are the same at each price of a missed sale. The planners aim at
-  another share of empty shelves for each price, so they order anew.
+- **Three prices.** The orders are the same at each price of a missed sale, and only the bill changes. The
+  visitor's are given. The planners aim at another share of empty shelves for each price. But here fewer
+  shelves emptied than any of these aims allows, so at each price the level went down whenever it was
+  looked at, every fourth week, and the orders came out the same.
 - **"Wanted" is what the real shop sold.** Its own shelf may have been empty too, so even that number can
   be too low. The page says so below its result.
 - **Every sentence at the end follows from the numbers.** A test plays all 12 products in six ways, reads
