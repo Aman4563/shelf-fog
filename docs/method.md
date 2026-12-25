@@ -292,6 +292,36 @@ uv run shelffog fetch vn2
 cd web && npm ci && npx playwright install chromium webkit && npm test
 ```
 
+### One shelf in its place
+
+A visitor runs one shelf, and one shelf can be luck. So the page also shows what each way to order costs
+on all 573 shelves that opened on 17 October 2022, added up over the 26 weeks:
+
+| A missed sale costs | The same order every week | `none` | `floor` | Shown all sales |
+|---|---|---|---|---|
+| €1.00 | €33,593 | €27,032 | €26,912 | €26,811 |
+| €0.40 | €27,377 | €22,001 | €22,015 | €22,102 |
+| €0.20 | €25,305 | €20,324 | €20,383 | €20,533 |
+
+With the same order, each shelf orders every week what it sold in an average one of the last 13 before
+the game. That is what the page proposes to its visitor. The planners are those of the page, in their
+shop of 599 shelves.
+
+**This was measured after we had seen the results on the page, and the planners weren't changed for it.**
+On 4-124, the shelf that the page opens with, the same order every week costs €74.60 and the planners
+€140.40 to €143.00, with a missed sale at €1. Part of the reason is the season. These are the same
+planners at the same levels, if they expected every week of the year to sell alike:
+
+| A missed sale costs | `none` | `floor` | Shown all sales |
+|---|---|---|---|
+| €1.00 | €22,570 | €22,457 | €22,453 |
+| €0.40 | €14,717 | €14,915 | €15,879 |
+| €0.20 | €12,099 | €12,401 | €13,687 |
+
+On 4-124 they would have paid €80.40, €82.60 and €83.40 at €1. So in this half year it cost the planners
+more to expect last year's season again, and the page says so. That is one half year. It doesn't show that
+a season is of no use.
+
 ### The page
 
 On [the page](../web/src/page/) a visitor orders stock for one product over half a year, and sees what
