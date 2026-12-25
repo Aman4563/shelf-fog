@@ -11,7 +11,7 @@ from eval.changes import KINDS
 from eval.gate_trigger import report
 from eval.pack import OPEN
 from eval.periods import VALIDATE
-from eval.rehearsal import WANTED, draws_for, needed, rehearse, shop
+from eval.rehearsal import WANTED, ceiling, draws_for, needed, rehearse, shop
 
 
 def test_the_made_up_shop_has_the_size_of_the_real_one_and_says_what_it_is() -> None:
@@ -32,6 +32,16 @@ def test_draws_for_a_wanted_precision_by_hand() -> None:
     values = values * 0.02 / values.std(ddof=1)
     assert draws_for(values) == 62
     assert draws_for(np.full(10, 0.3)) == 1
+
+
+def test_what_a_perfect_alarm_could_notice() -> None:
+    # Without a change, it goes off as often as allowed: 5 per 100 rows and year, for 13 weeks.
+    quiet = ceiling(np.full(300, 3.0), 1.0, spread=0.65)
+    assert quiet == pytest.approx(0.05 * 13 / 52, abs=0.008)
+    # A row that sells much and hardly varies can't be missed. One of 1 unit a week mostly is.
+    assert ceiling(np.full(300, 500.0), 0.7, spread=0.01) > 0.99
+    small, large = (ceiling(np.full(300, size), 0.7, spread=0.65) for size in (1.0, 50.0))
+    assert quiet < small < 0.05 < large < 0.5
 
 
 def test_a_rehearsal_goes_through_the_whole_step(
