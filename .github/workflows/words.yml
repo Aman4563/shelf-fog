@@ -26,5 +26,15 @@ jobs:
       - run: npm ci --prefix web
       - run: npx playwright install --with-deps chromium webkit
         working-directory: web
-      - run: node plant-words.mjs
+      - run: npm run build
         working-directory: web
+      - run: npx playwright test -c spots.config.ts spots
+        working-directory: web
+        env:
+          OUT: ${{ runner.temp }}/out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/out
+          retention-days: 3

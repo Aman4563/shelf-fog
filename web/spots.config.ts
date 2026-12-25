@@ -1,0 +1,1 @@
+export default { testDir: "look", workers: 1, timeout: 90_000, reporter: "list", projects: [{ name: "chromium", use: { browserName: "chromium" } }, { name: "webkit", use: { browserName: "webkit" } }] };
