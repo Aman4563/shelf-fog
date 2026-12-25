@@ -134,7 +134,7 @@ h2 + p { max-width: 40rem; margin-top: 0.625rem; }
 .judged > header { padding: 2.25rem var(--gutter) 1.25rem; }
 .pair { display: grid; }
 .half { padding: 1.125rem var(--gutter) 0.625rem; }
-.half h3 { max-width: 24rem; font-size: 1rem; font-weight: 620; line-height: 1.3; }
+.half h3 { max-width: 24rem; font-size: 1rem; font-weight: 620; line-height: 1.3; text-wrap: balance; }
 .half .off { display: flex; align-items: baseline; gap: 0.5rem; font-size: 1.0625rem; }
 .half .off b { font-size: clamp(3.25rem, 2.2rem + 3.4vw, 5.5rem); font-weight: 740; line-height: 1; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
 .half svg { display: block; width: 100%; height: 8.5rem; margin-top: 0.5rem; }
