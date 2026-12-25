@@ -1,0 +1,421 @@
+"""The file of a shop's log is checked before anybody plans by it. All shops here are made up."""
+
+import copy
+import json
+from collections.abc import Callable
+from dataclasses import replace
+from datetime import date, timedelta
+from pathlib import Path
+from typing import Any
+
+import numpy as np
+import pytest
+from support.logs import played
+from support.studies import SHORT, made_up, use_test_settings
+from typer.testing import CliRunner
+
+from shelffog.cli import app
+from shelffog.logfile import LogError, read_log, save_log
+from shelffog.registry import fingerprint
+
+FIRST, LAST = "2021-04-12", "2021-10-04"  # the 26 weeks of the shop
+ROW, WEEK = 4, 20  # a row that is open in this week, which begins on DAY
+DAY = "2021-08-30"
+Log = dict[str, Any]
+
+
+@pytest.fixture(autouse=True)
+def ready(monkeypatch: pytest.MonkeyPatch) -> None:
+    use_test_settings(monkeypatch)
+
+
+@pytest.fixture(scope="module")
+def right(tmp_path_factory: pytest.TempPathFactory) -> Log:
+    """A log that is right, as it stands in its file."""
+    path = tmp_path_factory.mktemp("right") / "log.json"
+    with pytest.MonkeyPatch.context() as patch:
+        use_test_settings(patch)
+        save_log(path, played().log, 0, "MADE UP")
+    found: Log = json.loads(path.read_text())
+    return found
+
+
+def test_a_log_comes_back_as_it_was(tmp_path: Path) -> None:
+    log = played().log
+    for first in (0, 13):  # nothing is open or ordered before week 13
+        save_log(tmp_path / "log.json", log, first, "MADE UP")
+        again, begins = read_log(tmp_path / "log.json")
+        assert fingerprint(again) == fingerprint(log) and begins == first
+
+
+def test_the_file_says_what_it_holds(right: Log) -> None:
+    assert right["what"] == "MADE UP"
+    assert (
+        right["weeks"] == [str(date(2021, 4, 12) + timedelta(weeks=week)) for week in range(26)]
+        and right["weeks"][-1] == LAST
+    )
+    assert right["first_order"] == FIRST
+    assert right["rows"][0] == {"id": "0-0", "store": 0, "product": 0, "groups": {"Division": 0}}
+    # One entry for each week, and for the stock one more: the morning after the last week.
+    lengths = {name: {len(line) for line in right[name]} for name in right if name in LISTS}
+    weekly = {"sold", "ordered", "ended_empty", "not_observed", "nothing_to_sell"}
+    assert lengths == {name: {26 if name in weekly else 27} for name in LISTS}
+    # The tests below change a row that is open and sells by then.
+    assert right["weeks"][WEEK] == DAY and right["open"][ROW][WEEK] == 1
+    assert right["sold"][ROW][WEEK] > 0
+
+
+LISTS = (
+    "sold",
+    "ordered",
+    "ended_empty",
+    "not_observed",
+    "nothing_to_sell",
+    "open",
+    "shelf",
+    "transit",
+)
+
+
+def put(name: str, value: object, week: int = WEEK) -> Callable[[Log], None]:
+    """Another value for the row in this week."""
+
+    def change(log: Log) -> None:
+        log[name][ROW][week] = value
+
+    return change
+
+
+def together(*changes: Callable[[Log], None]) -> Callable[[Log], None]:
+    def change(log: Log) -> None:
+        for one in changes:
+            one(log)
+
+    return change
+
+
+def without_a_week(log: Log) -> None:
+    del log["weeks"][WEEK]
+    for name in LISTS:
+        for line in log[name]:
+            del line[WEEK]
+
+
+def dated(place: int, value: object) -> Callable[[Log], None]:
+    def change(log: Log) -> None:
+        log["weeks"][place] = value
+
+    return change
+
+
+def named(place: int, **values: object) -> Callable[[Log], None]:
+    def change(log: Log) -> None:
+        log["rows"][place] |= values
+
+    return change
+
+
+def nameless(log: Log) -> None:
+    del log["rows"][ROW]["id"]
+
+
+def ungrouped(log: Log) -> None:
+    del log["rows"][ROW]["groups"]
+
+
+def shorter(name: str) -> Callable[[Log], None]:
+    def change(log: Log) -> None:
+        log[name][ROW].pop()
+
+    return change
+
+
+def fewer(name: str) -> Callable[[Log], None]:
+    def change(log: Log) -> None:
+        log[name].pop()
+
+    return change
+
+
+def whole(name: str, value: object) -> Callable[[Log], None]:
+    def change(log: Log) -> None:
+        log[name] = value
+
+    return change
+
+
+THIS, HERE = 'row "1-0"', f"in the week of {DAY}"
+UNITS = "not a whole number from 0 to 1,000,000,000"
+WRONG: dict[str, tuple[Callable[[Log], None], str]] = {
+    # Weeks.
+    "a week is missing": (
+        without_a_week,
+        f"the week of {DAY} is missing: 2021-09-06 comes right after 2021-08-23",
+    ),
+    "a week comes twice": (
+        dated(WEEK, "2021-08-23"),
+        f"the week after 2021-08-23 begins on {DAY}, not on 2021-08-23",
+    ),
+    "a week is short": (
+        dated(WEEK, "2021-08-28"),
+        f"the week after 2021-08-23 begins on {DAY}, not on 2021-08-28",
+    ),
+    "another way to write a date": (
+        dated(0, "12.04.2021"),
+        '"weeks" holds "12.04.2021", which is no date like 2021-04-12',
+    ),
+    "a date without dashes": (
+        dated(0, "20210412"),
+        '"weeks" holds "20210412", which is no date like 2021-04-12',
+    ),
+    "a day that never was": (
+        dated(2, "2021-04-31"),
+        '"weeks" holds "2021-04-31", which is no date like 2021-04-12',
+    ),
+    "the end of all days": (
+        dated(25, "9999-12-31"),
+        '"weeks" holds "9999-12-31", which is no date like 2021-04-12',
+    ),
+    "a number for a date": (dated(0, 7), '"weeks" holds 7, which is no date like 2021-04-12'),
+    "no weeks at all": (
+        whole("weeks", []),
+        '"weeks" has to be a list of the dates on which the weeks begin',
+    ),
+    "a first order before the log": (
+        whole("first_order", "2021-04-05"),
+        "the first order was on 2021-04-05, when no week of this log begins",
+    ),
+    "a first order long after it": (
+        whole("first_order", "2021-10-18"),
+        "the first order was on 2021-10-18, when no week of this log begins",
+    ),
+    "a number for the first order": (
+        whole("first_order", 0),
+        '"first_order" holds 0, which is no date like 2021-04-12',
+    ),
+    # Rows.
+    "no rows": (whole("rows", {}), '"rows" has to be a list of all products in their stores'),
+    "two rows with one name": (named(7, id="1-0"), 'rows 5 and 8 are both named "1-0"'),
+    "a row without a name": (nameless, 'row 5 has no "id", a text that names it'),
+    "a number for a name": (named(ROW, id=11), 'row 5 has no "id", a text that names it'),
+    "a row without groups": (ungrouped, f'{THIS} has no "groups"'),
+    "a list of groups": (named(ROW, groups=[1]), f'{THIS} has [1] as "groups", not an object'),
+    "a store that isn't a number": (named(ROW, store="1"), f'{THIS} has "1" as "store", {UNITS}'),
+    "a store hidden by a group": (
+        named(ROW, store="1", groups={"store": 1}),
+        f'{THIS} has "1" as "store", {UNITS}',
+    ),
+    "a group that isn't one": (
+        named(ROW, groups={"Size": 1.5}),
+        f'{THIS} has 1.5 as "Size", {UNITS}',
+    ),
+    "a name that needs care": (
+        together(named(ROW, id="Müsli\n5 kg"), put("sold", -1)),
+        f'row "Müsli\\n5 kg" has -1 under "sold" {HERE}, {UNITS}',
+    ),
+    "a line is missing": (fewer("sold"), '"sold" has to hold a line for each of the 24 rows'),
+    "a week too few in a row": (
+        shorter("sold"),
+        f'{THIS} has 25 entries under "sold", not 26: '
+        "one for each week from 2021-04-12 to 2021-10-04",
+    ),
+    "a morning too few": (
+        shorter("open"),
+        f'{THIS} has 26 entries under "open", not 27: '
+        "one for each morning from 2021-04-12 to 2021-10-11",
+    ),
+    "a number for a line": (
+        whole("sold", [3] * 24),
+        'row "0-0" has no entries under "sold", not 26: '
+        "one for each week from 2021-04-12 to 2021-10-04",
+    ),
+    # Units.
+    "a part of a unit": (put("sold", 3.7), f'{THIS} has 3.7 under "sold" {HERE}, {UNITS}'),
+    "less than nothing": (put("ordered", -1), f'{THIS} has -1 under "ordered" {HERE}, {UNITS}'),
+    "a text": (put("sold", "3"), f'{THIS} has "3" under "sold" {HERE}, {UNITS}'),
+    "a gap": (put("sold", None), f'{THIS} has null under "sold" {HERE}, {UNITS}'),
+    "a mark for a number": (put("sold", True), f'{THIS} has true under "sold" {HERE}, {UNITS}'),
+    "not a number": (put("sold", float("nan")), f'{THIS} has NaN under "sold" {HERE}, {UNITS}'),
+    "no end": (put("sold", float("inf")), f'{THIS} has Infinity under "sold" {HERE}, {UNITS}'),
+    "far too many": (
+        put("sold", 10**50),
+        f'{THIS} has 1{"0" * 35} ... under "sold" {HERE}, {UNITS}',
+    ),
+    "a list for a number": (put("sold", [3]), f'{THIS} has [3] under "sold" {HERE}, {UNITS}'),
+    # Marks.
+    "a mark of 2": (
+        put("ended_empty", 2),
+        f'{THIS} has 2 under "ended_empty" {HERE}, not 0 or 1',
+    ),
+    "a mark as text": (put("open", "yes"), f'{THIS} has "yes" under "open" on {DAY}, not 0 or 1'),
+    # Stock.
+    "a shelf below zero": (put("shelf", [-2]), f'{THIS} has -2 under "shelf" on {DAY}, {UNITS}'),
+    "a shelf without its brackets": (
+        put("shelf", 5),
+        f'{THIS} has 5 under "shelf" on {DAY}, not a list of length 1',
+    ),
+    "a delivery too many": (
+        put("transit", [1, 1, 1]),
+        f'{THIS} has [1, 1, 1] under "transit" on {DAY}, not a list of length 2',
+    ),
+    "sold more than there was": (
+        together(put("shelf", [3]), put("transit", [2, 9]), put("sold", 6)),
+        f"{THIS} sold 6 {HERE}, but had only 5 to sell",
+    ),
+    # Marks that contradict something else.
+    "sold without a record": (
+        together(put("not_observed", 1), put("ended_empty", 0), put("nothing_to_sell", 0)),
+        f"{THIS} has sales or an empty shelf {HERE}, which is marked as not observed",
+    ),
+    "empty without a record": (
+        together(put("not_observed", 1), put("sold", 0), put("ended_empty", 1)),
+        f"{THIS} has sales or an empty shelf {HERE}, which is marked as not observed",
+    ),
+    "bare and not empty": (
+        together(put("sold", 0), put("ended_empty", 0), put("nothing_to_sell", 1)),
+        f"{THIS} had nothing to sell {HERE}, but its shelf isn't marked as empty",
+    ),
+    "sold from a bare shelf": (
+        together(put("sold", 4), put("ended_empty", 1), put("nothing_to_sell", 1)),
+        f"{THIS} sold 4 {HERE}, which is marked as one with nothing to sell",
+    ),
+    "ordered and not open": (
+        together(put("open", 0), put("ordered", 4)),
+        f"{THIS} was ordered on {DAY}, but isn't open then",
+    ),
+    "open before the first order": (
+        whole("first_order", DAY),
+        f'row "0-0" is open on 2021-07-19, before the first order on {DAY}',
+    ),
+    # Parts.
+    "no name for the shop": (whole("what", None), '"what" has to say whose log this is'),
+}
+
+
+@pytest.mark.parametrize("name", WRONG)
+def test_a_wrong_log_is_refused_in_one_sentence(name: str, right: Log, tmp_path: Path) -> None:
+    """It names what is wrong and in which row, and the command writes nothing."""
+    change, sentence = WRONG[name]
+    log = copy.deepcopy(right)
+    change(log)
+    path = tmp_path / "log.json"
+    path.write_text(json.dumps(log))
+    with pytest.raises(LogError) as caught:
+        read_log(path)
+    assert str(caught.value) == f"log.json: {sentence}"
+    assert_refused(path, str(caught.value), tmp_path)
+
+
+def assert_refused(path: Path, sentence: str, folder: Path) -> None:
+    assert sentence.startswith("log.json") and "\n" not in sentence and len(sentence) < 200
+    words = ["run", "--until", LAST, "--log", str(path), "--out", str(folder / "weeks")]
+    result = CliRunner().invoke(app, words)
+    assert result.exit_code == 1 and result.stdout == ""
+    assert result.stderr == sentence + "\n"
+    assert {one.name for one in folder.iterdir()} == {"log.json"}
+
+
+@pytest.mark.parametrize("name", ["what", "weeks", "first_order", "rows", *LISTS])
+def test_a_missing_part_is_named(name: str, right: Log, tmp_path: Path) -> None:
+    path = tmp_path / "log.json"
+    path.write_text(json.dumps({key: value for key, value in right.items() if key != name}))
+    with pytest.raises(LogError, match=f'there is no "{name}"') as caught:
+        read_log(path)
+    assert_refused(path, str(caught.value), tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("content", "words"),
+    [
+        (b"", "no JSON"),
+        (b"row,week,sold\n1-1,2021-04-12,3\n", "no JSON"),
+        (b"\xff\xfe\x00", "no JSON"),
+        (b"[]", "one JSON object"),
+        (b"3", "one JSON object"),
+        (b"{}", 'there is no "what"'),
+    ],
+)
+def test_something_else_is_no_log(content: bytes, words: str, tmp_path: Path) -> None:
+    path = tmp_path / "log.json"
+    path.write_bytes(content)
+    with pytest.raises(LogError, match=words) as caught:
+        read_log(path)
+    assert_refused(path, str(caught.value), tmp_path)
+
+
+def test_whatever_stands_in_a_log_nothing_but_a_sentence_comes_back(
+    right: Log, tmp_path: Path
+) -> None:
+    """Values at drawn places are swapped for drawn ones. Many of these logs are still right."""
+    rng, refused = np.random.default_rng(4), 0
+    junk = [None, "", "x", -1, 0, 1, 2, 3.0, 3.5, 1e400, 10**40, [], [1], {}, True, "9999-12-31"]
+    for _ in range(300):
+        log = copy.deepcopy(right)
+        place: Any = log
+        key: Any = str(rng.choice(list(log)))
+        while isinstance(place[key], list | dict) and place[key] and rng.random() < 0.8:
+            place = place[key]
+            key = list(place)[rng.integers(len(place))] if isinstance(place, dict) else None
+            key = int(rng.integers(len(place))) if key is None else key
+        place[key] = junk[rng.integers(len(junk))]
+        path = tmp_path / "log.json"
+        path.write_text(json.dumps(log))
+        try:
+            read_log(path)
+        except LogError as error:
+            refused += 1
+            assert "\n" not in str(error)
+    assert 150 < refused < 300
+
+
+# What a log may say.
+
+
+def test_a_shop_can_write_its_own_log(tmp_path: Path) -> None:
+    """Two rows for three weeks, by hand. The first order is still to come for one of them."""
+    log = {
+        "what": "MADE UP by hand",
+        "weeks": ["2024-01-01", "2024-01-08", "2024-01-15"],
+        "first_order": "2024-01-08",
+        "rows": [
+            {"id": "tea", "store": 1, "product": 7, "groups": {"kind": 1}},
+            {"id": "jam", "store": 1, "product": 8, "groups": {}},
+        ],
+        # Before the first order, a shelf held at least what was sold. Nobody has to know how much.
+        "sold": [[4, 5, 0], [9, 2, 1.0]],
+        "ordered": [[0, 6, 3], [0, 0, 0]],
+        "ended_empty": [[0, 1, 0], [0, 0, 0]],
+        "not_observed": [[0, 0, 1], [0, 0, 0]],
+        "nothing_to_sell": [[0, 0, 0], [0, False, 0]],
+        "open": [[0, 1, 1, 1], [0, 0, 0, True]],
+        "shelf": [[[0], [3], [0], [4]], [[0], [0], [0], [4]]],
+        "transit": [[[0, 0], [2, 4], [4, 6], [6, 3]], [[0, 0], [0, 0], [0, 0], [2, 0]]],
+    }
+    path = tmp_path / "log.json"
+    path.write_text(json.dumps(log))
+    found, first = read_log(path)
+    assert first == 1 and [row.id for row in found.rows] == ["tea", "jam"]
+    assert found.date_of(found.now) == date(2024, 1, 22) and found.sold[1].tolist() == [9, 2, 1]
+    assert found.position.tolist() == [13, 6] and found.open_now.tolist() == [True, True]
+    words = ["run", "--until", "2024-01-22", "--log", str(path), "--out", str(tmp_path / "weeks")]
+    result = CliRunner().invoke(app, words)
+    assert result.exit_code == 0 and "3 new weeks" in result.output
+    assert set(json.loads((tmp_path / "weeks/2024-01-22.json").read_text())["orders"]) == {
+        "tea",
+        "jam",
+    }
+
+
+def test_a_yardstick_has_no_shop_log(tmp_path: Path) -> None:
+    study = made_up()
+    _, log = study.open(SHORT, 10, all_sales_shown=True)
+    with pytest.raises(LogError, match="all sales"):
+        save_log(tmp_path / "log.json", log, 0, "MADE UP")
+    assert not (tmp_path / "log.json").exists()
+
+
+def test_only_weekly_logs_have_a_file(tmp_path: Path) -> None:
+    daily = replace(played().log, every=timedelta(days=1))
+    with pytest.raises(LogError, match="7 days"):
+        save_log(tmp_path / "log.json", daily, 0, "MADE UP")
+    assert not (tmp_path / "log.json").exists()
