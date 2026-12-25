@@ -220,7 +220,7 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
   }) => {
     await page.setViewportSize(viewport);
     await open();
-    /** The least contrast between each text and the picture behind it. */
+    /** Behind the lines of each text: its least contrast with the picture, and the most between two spots of it. */
     const contrasts = () =>
       page.evaluate(() => {
         const view = document.querySelector<HTMLCanvasElement>("#view")!;
@@ -236,24 +236,35 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
         return parts
           .filter((part) => part.offsetHeight > 0)
           .map((part) => {
-            const box = part.getBoundingClientRect();
-            const area = [box.left - at.left, box.top - at.top, box.width, box.height];
-            const { data } = pen.getImageData(...(area.map((n) => Math.round(n * dots)) as [number, number, number, number]));
             const ink = light(getComputedStyle(part).color.match(/[\d.]+/g)!.map(Number));
-            let least = 21;
-            for (let i = 0; i < data.length; i += 4) {
-              const [dark, bright] = [ink, light(data.subarray(i, i + 3))].sort((a, b) => a - b);
-              least = Math.min(least, (bright! + 0.05) / (dark! + 0.05));
+            const text = document.createRange();
+            text.selectNodeContents(part);
+            let [least, darkest, lightest] = [21, 1, 0];
+            for (const line of [...text.getClientRects()].filter(({ width }) => width > 1)) {
+              const area = [line.left - at.left, line.top - at.top, line.width, line.height];
+              const { data } = pen.getImageData(...(area.map((n) => Math.round(n * dots)) as [number, number, number, number]));
+              for (let i = 0; i < data.length; i += 4) {
+                const spot = light(data.subarray(i, i + 3));
+                const [dark, bright] = [ink, spot].sort((a, b) => a - b);
+                least = Math.min(least, (bright! + 0.05) / (dark! + 0.05));
+                [darkest, lightest] = [Math.min(darkest, spot), Math.max(lightest, spot)];
+              }
             }
-            return { words: part.textContent!.slice(0, 30), least };
+            const uneven = (lightest + 0.05) / (darkest + 0.05);
+            return { words: part.textContent!.slice(0, 30), least, uneven };
           });
       });
     const readable = async (parts: number) => {
       const found = await contrasts();
       expect(found).toHaveLength(parts);
-      for (const { words, least } of found) expect(least, words).toBeGreaterThanOrEqual(4.5);
+      for (const { words, least, uneven } of found) {
+        expect(least, words).toBeGreaterThanOrEqual(4.5);
+        expect(uneven, `${words}: nothing was measured`).toBeGreaterThanOrEqual(1);
+      }
     };
     await readable(5);
+    // At the start the fog is all around the words, and keeps its lines away from them.
+    for (const { words, uneven } of await contrasts()) expect(uneven, words).toBeLessThan(1.1);
     for (let week = 0; week < 6; week++) await order(page, 0);
     await readable(5);
     await page.locator("#rush").click();
