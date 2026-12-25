@@ -17,7 +17,7 @@ for (const [wide, tall] of SIZES) {
   test(`${wide}x${tall}`, async ({ browser }) => {
     const site = await serve();
     const phone = wide < 500;
-    const context = await browser.newContext({ viewport: { width: wide, height: tall }, deviceScaleFactor: phone ? 3 : 2, isMobile: phone, hasTouch: phone });
+    const context = await browser.newContext({ viewport: { width: wide, height: tall }, deviceScaleFactor: phone ? 3 : 2, isMobile: phone, hasTouch: phone, forcedColors: process.env.FORCED ? "active" : "none" });
     const page = await context.newPage();
     page.on("console", (line) => console.log("page says:", line.text()));
     page.on("pageerror", (error) => console.log("page broke:", String(error)));
@@ -38,6 +38,7 @@ for (const [wide, tall] of SIZES) {
     await shoot("3-over");
     await page.locator("#go").click();
     await expect(page.locator("#main")).toHaveClass(/done/);
+    if (process.env.PRICE) await page.getByRole("radio", { name: process.env.PRICE }).check();
     await page.waitForTimeout(700);
     await page.evaluate(() => (document.activeElement as HTMLElement).blur());
     await shoot("4-end", true);
