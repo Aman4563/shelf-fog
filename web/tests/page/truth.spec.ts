@@ -25,8 +25,21 @@ async function read(page: Page): Promise<Shown> {
   const prices: Shown["prices"] = {};
   for (const price of PRICES) {
     await button(page, price).check();
+    const won = page.locator("#won");
     prices[price] = {
       answer: await text("#answer"),
+      won: (await won.isVisible()) ? await won.innerText() : "",
+      everywhere: {
+        title: await text("#all"),
+        text: await text("#luck"),
+        rows: await page.locator("#sums li").evaluateAll((rows) =>
+          rows.map((row) => ({
+            who: row.querySelector(".who")!.firstChild!.textContent!,
+            cost: row.querySelector("b")!.textContent!,
+          })),
+        ),
+      },
+      season: await text("#season"),
       bars: await page.locator("#bars li").evaluateAll((rows) =>
         rows.map((row) => ({
           who: row.querySelector(".who")!.firstChild!.textContent!,
@@ -67,7 +80,14 @@ async function wrongBars(page: Page, f: Facts): Promise<string[]> {
     });
   }
 
-  // How far the forecasts were off: bars go up from the forecast, or down.
+  // How far the forecasts were off: bars go up from the forecast, or down. The key names what is there.
+  const signs = {
+    "#hatched": f.forecasts.some((one) => one.dark),
+    "#orange": f.forecasts.some(({ forecast, sold, wanted }) => wanted > Math.max(sold, forecast)),
+  };
+  for (const [id, there] of Object.entries(signs)) {
+    if ((await page.locator(id).isVisible()) !== there) wrong.push(`${id} in the key, there: ${there}`);
+  }
   const offs = f.forecasts.map(({ forecast, sold, wanted }) => [sold - forecast, wanted - forecast]);
   const [high, low] = [Math.max(1, ...offs.flat()), Math.min(-1, ...offs.flat())];
   for (const [id, by] of [["bysales", 0], ["bydemand", 1]] as const) {
@@ -157,9 +177,14 @@ test("the sentences that never change fit the data file", async ({ open }) => {
   expect(text).toContain("Each week a forecast was made from your record and last year’s season:");
   const { shelves } = bundledStudy();
   expect(text).toContain(
-    `The planners knew last year’s season from all ${shelves} shelves of the study. You didn’t.`,
+    `The planners knew last year’s season from all ${shelves} shelves of the study, which you didn’t, and expected it again.`,
   );
   expect(text).toContain("Run this shelf for half a year.");
+  // Whoever runs the shelf again has seen this half year. Both ways to do that say so.
+  await expect(page.locator("#afresh")).toHaveAccessibleDescription("the same half year");
+  await expect(page.locator("#replay + span")).toHaveText(
+    "It is the same half year, so you can know what people will want.",
+  );
   // The licence asks for this: what was changed, for each file with real sales in it.
   for (const file of ["shop.json", "study.json"]) {
     expect(text).toContain(JSON.parse(built(file)).about.changes);

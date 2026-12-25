@@ -15,6 +15,8 @@ const picture = createPicture();
 /** A later order would arrive after the end, so the last two weeks run by themselves. */
 const ORDERS = weeksPlayed - 2;
 const MOST = 999;
+/** After the last order, the button for orders lifts the fog. Not before nobody pressed it for so long. */
+const PAUSE = 500;
 
 const units = $<HTMLInputElement>("units");
 const opening = { head: $("head").textContent, lead: $("lead").textContent };
@@ -27,6 +29,8 @@ let order: number | null = null;
 /** What the page said last, to go back to after a look at another week. */
 let latest: readonly Piece[] = [];
 let busy = false;
+/** Until then, in milliseconds since the page opened, the button does nothing. */
+let resting = 0;
 const isOver = (one: ShelfLog) => one.sold.length === one.weeks;
 
 // ---- asking the shop ----
@@ -51,7 +55,7 @@ async function ask(orders: number[], lift = false): Promise<boolean> {
 
 const WRONG: Record<Trouble, string> = {
   "no worker": "The shop couldn’t open in this browser.",
-  "no data": "The sales file is missing, or it isn’t the one that this page was made for.",
+  "no data": "A data file is missing, or it isn’t the one that this page was made for.",
   "no answer": "The shop stopped answering.",
 };
 
@@ -214,6 +218,7 @@ async function play(until: "once" | "empty" | "end"): Promise<void> {
   }
   show(text);
   reveal();
+  if (isOver(log)) resting = performance.now() + PAUSE;
 }
 
 async function lift(): Promise<void> {
@@ -231,7 +236,10 @@ async function afresh(): Promise<void> {
 
 $("form").addEventListener("submit", (event) => {
   event.preventDefault();
-  void (log && isOver(log) ? lift() : play("once"));
+  if (!log || !isOver(log)) return void play("once");
+  // A finger that goes on clicking after the last order still means orders, and not the fog.
+  if (performance.now() < resting) resting = performance.now() + PAUSE;
+  else void lift();
 });
 $("again").addEventListener("click", () => void play("empty"));
 $("rush").addEventListener("click", () => void play("end"));
