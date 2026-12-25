@@ -69,24 +69,40 @@ const FAULTS = [
 
 const [shard, of] = (process.argv[2] ?? "1/1").split("/").map(Number);
 const lines = [];
+
+/** Builds the page as it is now and runs the tests. Gives the names of those that fail, and how many ran. */
+function test() {
+  execFileSync("npx", ["vite", "build", "--logLevel", "error"], { stdio: "inherit" });
+  const run = spawnSync("npx", ["playwright", "test", "-c", "faults.config.ts"], {
+    encoding: "utf8",
+    maxBuffer: 1 << 28,
+  });
+  const report = JSON.parse(run.stdout.slice(run.stdout.indexOf("{")));
+  const red = [];
+  let ran = 0;
+  const walk = (suite) => {
+    for (const spec of suite.specs ?? []) {
+      ran++;
+      if (!spec.ok) red.push(`${suite.file.replace(/.*\//, "")} › ${spec.title}`);
+    }
+    for (const inner of suite.suites ?? []) walk(inner);
+  };
+  report.suites.forEach(walk);
+  return { red, ran };
+}
+
+// With nothing planted no test may fail, or "noticed" would mean nothing.
+const { red: control, ran } = test();
+lines.push(`CONTROL nothing planted: ${ran} tests, ${control.length} failed\n${control.map((one) => `          ${one}`).join("\n")}`);
+console.log(lines.at(-1));
+
 FAULTS.forEach(([name, file, from, to], i) => {
   if (i % of !== shard - 1) return;
   const right = readFileSync(file, "utf8");
   if (right.split(from).length !== 2) throw new Error(`${name}: not found once in ${file}`);
   writeFileSync(file, right.replace(from, () => to));
   try {
-    execFileSync("npx", ["vite", "build", "--logLevel", "error"], { stdio: "inherit" });
-    const run = spawnSync("npx", ["playwright", "test", "-c", "faults.config.ts"], {
-      encoding: "utf8",
-      maxBuffer: 1 << 28,
-    });
-    const report = JSON.parse(run.stdout.slice(run.stdout.indexOf("{")));
-    const red = [];
-    const walk = (suite) => {
-      for (const spec of suite.specs ?? []) if (!spec.ok) red.push(`${suite.file.replace(/.*\//, "")} › ${spec.title}`);
-      for (const inner of suite.suites ?? []) walk(inner);
-    };
-    report.suites.forEach(walk);
+    const { red } = test();
     lines.push(`${red.length ? "NOTICED" : "MISSED "} ${name}\n${red.map((one) => `          ${one}`).join("\n")}`);
   } finally {
     writeFileSync(file, right);
