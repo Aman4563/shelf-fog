@@ -31,9 +31,11 @@ trees on the usual dates:
 
 - **The trigger learned anew too rarely.** It did so on 31 October 2022 from start 1, on 14 November and
   13 March from 1.5, and on 11 July and 6 March from 2. It waits for as many new alarms as 13 quiet weeks
-  bring. That was 6 to 8 here, because 519 of the 599 rows could be watched on average. By their levels,
-  about 26 alarms a year would go off. There were 13 to 15. (The dates and these alarms are counted from
-  the result files.)
+  bring to the rows watched that morning, 8 if that is all 599. On average, 519 could be watched, and it
+  learned anew after 6 to 8 new alarms. By their levels, about 26 alarms a year would go off. There were
+  13 to 15. (The dates and these alarms are counted from the result files.)
+- **These tables count every refit of the year.** The calendar's fourth, on 10 April 2023, came too late
+  to change a cost. So the like-for-like count is 1, 2 and 2 against 3.
 - **It would not have shipped anyway.** It was measured to cost 0.9% to 2.1% less, and the rule asks for
   3% from every start.
 - **Its lower cost doesn't speak for alarms.** Other dates for the same calendar do as much, as
@@ -41,7 +43,8 @@ trees on the usual dates:
 
 ## Refits every 4 weeks
 
-They stand beside the trigger, and no rule judges them.
+They stand beside the trigger, and no rule judges them. Of their 13 refits, 12 came in time to change a
+cost.
 
 | Against | Start | By product | By store | Measured | Every 4 weeks | The other |
 |---|---|---|---|---|---|---|
@@ -106,7 +109,8 @@ four does that for any planner.**
 
 - `sales`, the error that most shops report, follows from no start of any planner.
 - `censored` follows in 3 of the 6 runs of the moving average, `in-stock` and `empty` in 1 each. In the 6
-  runs of the trees, no number does. There are 48 links, so one of them could well pass by luck alone.
+  runs of the trees, none of the four does. (The plain score does in one of them, but isn't judged.)
+  There are 48 links, so one of them could well pass by luck alone.
 - **For the trees, `empty` pointed the wrong way.** Their extra cost was measured higher when fewer
   shelves emptied, in all 6 runs. By product and by store, the intervals of these links lie below zero.
   By week, they reach above it. It fits how these trees lose money: in all 6 runs, holding more goods
@@ -197,29 +201,41 @@ count.
 ### SIMULATED: which rows raise an alarm
 
 These are watched rows with an alarm within 13 weeks of the change, beyond those that would have had one
-without it. All four numbers are watched together.
+without it. All four numbers are watched together. Right are the alarms that suspect a fall after
+thinning and a rise after raising, out of all alarms in the 150 draws.
 
-| Change | Forecasts | Start | By draw | By product | By store | Measured | Their share of the units sold | The same without the change |
-|---|---|---|---|---|---|---|---|---|
-| Thinned | Trees | 1 | +0.0% to +0.1% | −0.3% to +0.3% | −0.1% to +0.3% | +0.0% | 0.6% | 5.8% |
-| | | 1.5 | +0.3% to +0.4% | +0.1% to +0.5% | +0.2% to +0.6% | +0.3% | 0.4% | 0.6% |
-| | | 2 | +0.3% to +0.3% | +0.1% to +0.5% | +0.2% to +0.6% | +0.3% | 0.4% | 0.3% |
-| | Moving average | 1 | +0.3% to +0.4% | +0.1% to +0.8% | +0.2% to +0.7% | +0.4% | 3.9% | 1.2% |
-| | | 1.5 | +0.3% to +0.4% | +0.2% to +0.7% | +0.3% to +0.7% | +0.4% | 4.4% | 2.4% |
-| | | 2 | +0.8% to +0.9% | +0.4% to +1.3% | +0.6% to +1.3% | +0.8% | 10.3% | 3.8% |
-| Raised | Trees | 1 | +0.3% to +0.4% | +0.0% to +0.9% | +0.0% to +0.8% | +0.3% | 15.6% | 5.8% |
-| | | 1.5 | +0.3% to +0.3% | +0.0% to +0.7% | +0.0% to +0.4% | +0.3% | 9.8% | 0.6% |
-| | | 2 | +0.0% to +0.1% | −0.0% to +0.1% | +0.0% to +0.1% | +0.0% | 1.0% | 0.3% |
-| | Moving average | 1 | −0.0% to +0.0% | −0.1% to +0.1% | −0.2% to +0.1% | +0.0% | 3.4% | 1.2% |
-| | | 1.5 | −0.2% to −0.2% | −0.5% to +0.0% | −0.6% to −0.0% | −0.2% | 1.2% | 2.4% |
-| | | 2 | −0.3% to −0.3% | −0.8% to +0.0% | −0.9% to +0.0% | −0.3% | 1.0% | 3.8% |
+| Change | Forecasts | Start | By draw | By product | By store | Measured | Their share of the units sold | The same without the change | Right suspicions |
+|---|---|---|---|---|---|---|---|---|---|
+| Thinned | Trees | 1 | +0.0% to +0.1% | −0.3% to +0.3% | −0.1% to +0.3% | +0.0% | 0.6% | 5.8% | 249 of 381 |
+| | | 1.5 | +0.3% to +0.4% | +0.1% to +0.5% | +0.2% to +0.6% | +0.3% | 0.4% | 0.6% | 328 of 539 |
+| | | 2 | +0.3% to +0.3% | +0.1% to +0.5% | +0.2% to +0.6% | +0.3% | 0.4% | 0.3% | 308 of 511 |
+| | Moving average | 1 | +0.3% to +0.4% | +0.1% to +0.8% | +0.2% to +0.7% | +0.4% | 3.9% | 1.2% | 562 of 740 |
+| | | 1.5 | +0.3% to +0.4% | +0.2% to +0.7% | +0.3% to +0.7% | +0.4% | 4.4% | 2.4% | 681 of 832 |
+| | | 2 | +0.8% to +0.9% | +0.4% to +1.3% | +0.6% to +1.3% | +0.8% | 10.3% | 3.8% | 859 of 1224 |
+| Raised | Trees | 1 | +0.3% to +0.4% | +0.0% to +0.9% | +0.0% to +0.8% | +0.3% | 15.6% | 5.8% | 123 of 601 |
+| | | 1.5 | +0.3% to +0.3% | +0.0% to +0.7% | +0.0% to +0.4% | +0.3% | 9.8% | 0.6% | 4 of 525 |
+| | | 2 | +0.0% to +0.1% | −0.0% to +0.1% | +0.0% to +0.1% | +0.0% | 1.0% | 0.3% | 0 of 334 |
+| | Moving average | 1 | −0.0% to +0.0% | −0.1% to +0.1% | −0.2% to +0.1% | +0.0% | 3.4% | 1.2% | 57 of 472 |
+| | | 1.5 | −0.2% to −0.2% | −0.5% to +0.0% | −0.6% to −0.0% | −0.2% | 1.2% | 2.4% | 36 of 393 |
+| | | 2 | −0.3% to −0.3% | −0.8% to +0.0% | −0.9% to +0.0% | −0.3% | 1.0% | 3.8% | 6 of 397 |
 
 - **A change of 30% in the whole shop is hardly noticed.** It adds alarms in fewer than 1 of 100 rows,
   also when a number is watched alone. In some cases fewer rows raise one than without it.
-- **What the alarm suspects says little.** After a fall, "demand fell" was right in 62% of the trees'
-  alarms and 75% of the moving average's. In the same weeks without the change, 59% and 71% of the alarms
-  said so too. After a rise, "demand rose" was right in 9% and 8%, against 2% and 8% without it. (The
-  figures without the change were counted from the result files after the verdict.)
+- **What the alarm suspects says little.** After a fall, "demand fell" is right, but almost the same
+  share of alarms says so without one. After a rise, hardly any alarm says that demand rose. Most of the
+  trees' alarms say that the shelf hides demand. That isn't wrong, because more shelves empty then. Most
+  of the moving average's say that demand fell.
+
+**SIMULATED: what these alarms suspect**, and in brackets what they suspect in the same weeks without the
+change. The right suspicion is in bold. These shares are over all three starts, and were counted from the
+result files after the verdict:
+
+| Change | Forecasts | Demand fell | Demand rose | The shelf hides demand |
+|---|---|---|---|---|
+| Thinned | Trees | **62%** (59%) | 0% (2%) | 38% (39%) |
+| | Moving average | **75%** (71%) | 2% (8%) | 23% (21%) |
+| Raised | Trees | 39% (59%) | **9%** (2%) | 52% (39%) |
+| | Moving average | 63% (71%) | **8%** (8%) | 29% (21%) |
 
 ## What this doesn't show
 
