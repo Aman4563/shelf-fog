@@ -13,7 +13,7 @@ export default defineConfig({
     {
       name: "webkit",
       use: { browserName: "webkit" },
-      testMatch: /page\/(play|trouble)\.spec\.ts/,
+      testMatch: /page\/(?!truth).+\.spec\.ts/, // what the page says is the same everywhere
       timeout: 90_000, // it is slow where it has no graphics card
     },
   ],

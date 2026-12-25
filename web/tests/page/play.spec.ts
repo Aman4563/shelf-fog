@@ -11,11 +11,13 @@ const ROW = shop.rows.indexOf("4-124");
 const focused = (page: Page) => page.evaluate(() => document.activeElement?.id);
 const said = (page: Page) => page.locator("#said");
 
-test("the whole half year with a keyboard alone", async ({ open }) => {
+test("the whole half year with a keyboard alone", async ({ open, browserName }) => {
   const page = await open();
+  // On a Mac, Safari goes to text fields only, unless the Option key is down or a setting says so.
+  const tab = browserName === "webkit" && process.platform === "darwin" ? "Alt+Tab" : "Tab";
   const tabTo = async (id: string) => {
     for (let i = 0; i < 30; i++) {
-      await page.keyboard.press("Tab");
+      await page.keyboard.press(tab);
       if ((await focused(page)) === id) return;
     }
     throw new Error(`no way to ${id} with the Tab key`);
@@ -43,7 +45,7 @@ test("the whole half year with a keyboard alone", async ({ open }) => {
   const atOne = [await answer.textContent(), await costs.textContent()];
   await tabTo("");
   while (!(await page.evaluate(() => document.activeElement?.matches("[name=price]")))) {
-    await page.keyboard.press("Tab");
+    await page.keyboard.press(tab);
   }
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("radio", { name: "€0.40" })).toBeChecked();
