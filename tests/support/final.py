@@ -9,7 +9,7 @@ from eval.rule import SHOWN, Cell, Rule
 
 ROWS = 60
 PRODUCTS, STORES = [i % 20 for i in range(ROWS)], [i % 6 for i in range(ROWS)]
-FACTS = {"kind": "final", "digest": "made-up", "door": "made-up", "reason": "", "earlier": []}
+FACTS = {"kind": "final", "door": "made-up", "merged": True, "reason": "", "earlier": []}
 Costs = Callable[[Cell], Any]
 
 # Written out by hand: what is done every 1, 4 or 13 weeks in a run of 157, by how much later.
@@ -70,6 +70,6 @@ def made_up_runs(rule: Rule, cost: Costs, **door: Any) -> dict[Cell, dict[str, A
             "dead_but_wanted": [i < 1 for i in range(ROWS)],
             "refits": [0, *on(4 if cell.arm.way else 13, cell.weeks, 13)],
             "tuned": on(MOVES[cell.arm.tuner], cell.weeks, MOVES[cell.arm.tuner]),
-            "door": FACTS | {"rule": rule.sha} | door,
+            "door": FACTS | {"rule": rule.sha, "digest": rule.digest} | door,
         }
     return found

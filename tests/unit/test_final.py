@@ -58,10 +58,12 @@ def test_it_opens_if_nothing_speaks_against_it() -> None:
     assert (span.periods, span.scored) == (157, slice(105, 157))
     assert year.door == {
         "kind": "final",
+        "label": LEARNED.label,
         "rule": digest(RULE.read_bytes()),
         "door": digest((ROOT / "eval/final.py").read_bytes()),
         "digest": LEARNED.digest,
         "main": "abc",
+        "merged": True,
         "reason": "",
         "earlier": [],
     }
@@ -384,10 +386,22 @@ def test_it_stays_shut_if_main_or_github_cannot_be_asked(
     monkeypatch.setattr("urllib.request.urlopen", down)
     with pytest.raises(Shut, match="list of runs can't be read: no network"):
         look()
-    assert [wait for wait in waits if wait >= 1] == [2, 5]  # subprocess takes short naps itself
+    assert [wait for wait in waits if wait >= 1] == [5, 20]  # subprocess takes short naps itself
     main.rename(main.with_name("gone"))
     with pytest.raises(Shut, match="git fetch failed"):
         look(github(MINE))
+
+
+def test_github_may_be_busy_twice(here: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    busy = [Shut("busy"), Shut("busy")]
+
+    def ask(address: str) -> Any:
+        if busy:
+            raise busy.pop()
+        return github(MINE)(address)
+
+    monkeypatch.setattr("time.sleep", lambda _: None)
+    assert runs_before(ask) == [] and busy == []
 
 
 # The command.

@@ -1,8 +1,9 @@
 # The final test
 
-One year of the weekly sales was kept back: 17 April 2023 to 8 April 2024. It is played once, by
-[a rule](../eval/final.yaml) that was written before. This page explains that rule. **The year has not been
-played yet.** Whatever comes out will carry this label:
+One year of the weekly sales was kept back: 17 April 2023 to 8 April 2024. The planners of this repository
+play it once, by [a rule](../eval/final.yaml) that was written before. This page explains that rule. **They
+have not played it yet.** [Part of the year was seen before](#what-was-seen-before), so whatever comes out
+will carry this label:
 
 > Exploratory. Part of this year was seen while the project was designed, and no second dataset has
 > confirmed it.

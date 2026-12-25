@@ -4,8 +4,8 @@ Usage: uv run python eval/gate_final.py FOLDER
        uv run python eval/gate_final.py FOLDER --earlier OTHER    if the year was played before
        uv run python eval/gate_final.py FOLDER --earlier-left-nothing
 
-final.yaml is the rule, written before the year was played: what is compared, what counts and what
-is said in each case. docs/final-test.md explains it.
+final.yaml is the rule, written before any planner of this repository had played that year: what is
+compared, what counts and what is said in each case. docs/final-test.md explains it.
 
 - What a row costs is added up over the four calendars first. Then one planner is compared with
   another from each starting level: the difference as a share of the second one's cost.
@@ -117,6 +117,8 @@ def check(results: Results, rule: Rule) -> None:
         raise CantJudge("the runs were made with changes that are in no commit")
     if one["door"]["rule"] != rule.sha:
         raise CantJudge("the runs were made under another rule than this one")
+    if one["door"]["digest"] != rule.digest:
+        raise CantJudge("the runs were made by other code than the rule names")
     known, periods = weeks_played(one, rule)
     everywhere = ("code", "commit", "libraries", "machine", "door", "rows", *KINDS.values())
     known |= {name: one[name] for name in everywhere} | {"lost_sale": rule.lost_sale}
@@ -373,7 +375,7 @@ def verdict(number: int, answer: Answer, year: str) -> list[str]:
         f"   {number}. {answer.question.asks} {answer.outcome.replace('_', ' ').upper()}",
         f"      {sentence(answer, year)}",
         f"      p {answer.p:.4f}, by Holm's method {answer.held:.4f}: {yes(answer.sure)}; at least "
-        f"{answer.rule.least}% from every level: {yes(answer.large)} (smallest {smallest:.1%}); "
+        f"{answer.rule.least}% from every level: {yes(answer.large)} (smallest {smallest:.2%}); "
         f"one sign in all pairs: {yes(answer.alike)} (dearer in {more}, cheaper in {less})",
     ]
 
@@ -447,7 +449,8 @@ class Printer:
             f"Rule {rule.sha}",
             f"Door {door['door']}",
             f"Digest {door['digest']}",
-            f"Commit {one['commit']}, {one['machine']}",
+            f"Commit {one['commit']}, {'one' if door['merged'] else 'not one'} of main",
+            f"Machine {one['machine']}",
         ]
         if door["reason"]:
             lines.append(f"NOT THE FIRST RUN. Why it was run once more: {door['reason']}")

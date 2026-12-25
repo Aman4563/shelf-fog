@@ -89,6 +89,8 @@ def test_there_is_a_sentence_for_every_outcome_of_every_question() -> None:
         sentence = question.says[outcome].format(**numbers)
         assert sentence.startswith("Exploratory") and sentence.endswith(".")
         assert "17 April 2023" in sentence and "{" not in sentence
+        # It has to be true if somebody quotes it alone.
+        assert "in a simulated shop, on the sales of the year from" in sentence.lower()
         assert numbers["each" if outcome == "not_shown" else "range"] in sentence
         said.add(sentence)
     assert len(said) == 15

@@ -290,7 +290,7 @@ def broken(change: Callable[[dict[str, Any]], None], name: str, weeks: int = 0) 
         ("all_sales_shown", True),
         ("truth_tuned", True),
         ("refits", [0, 13, 26, 39, 52]),
-        ("door", {"rule": LEARNED.sha, "kind": "final", "digest": "other"}),
+        ("door", {"rule": LEARNED.sha, "kind": "final", "digest": LEARNED.digest}),
     ],
 )
 def test_one_run_that_is_something_else_is_refused(what: str, value: object) -> None:
@@ -327,6 +327,8 @@ def test_runs_under_another_rule_or_from_changed_files_are_refused(tmp_path: Pat
     copy.write_text(RULE.read_text().replace("The Mondays.", "The Mondays!"))
     with pytest.raises(CantJudge, match="under another rule"):
         check(runs(flat({})), read_rule(copy))
+    with pytest.raises(CantJudge, match="by other code than the rule names"):
+        check(runs(flat({}), digest="0" * 64), LEARNED)
 
 
 # The whole step.
@@ -403,7 +405,7 @@ def test_every_verdict_is_said_in_the_words_of_the_rule() -> None:
         own = {name: question.says[name].partition("{")[0] for name in OUTCOMES}
         part = text[text.index(f"{question.asks} {outcome.replace('_', ' ').upper()}") :]
         assert part.split("\n")[1].strip().startswith(own[outcome])
-    assert "in the year from 17 April 2023, trees that take what a sold-out shelf" in text
+    assert "on the sales of the year from 17 April 2023, trees that take what a sold-out" in text
     assert "cost 10.0% to 10.0% more than the same trees shown all sales." in text
     assert "+0.0%, +0.0% and +0.0% (from the levels 1, 1.5 and 2)" in text
 
@@ -414,7 +416,7 @@ def rehearsed(found: Runs) -> Runs:
         result |= {"span": "validate", "scored_from": "2022-04-18", "scored_to": "2023-04-10"}
         for name in ("refits", "tuned"):
             result[name] = [week for week in result[name] if week < 105]
-        result["door"] = result["door"] | {"kind": "rehearsal"}
+        result["door"] = result["door"] | {"kind": "rehearsal", "merged": False}
     return found
 
 
@@ -422,8 +424,8 @@ def test_a_rehearsal_says_that_it_is_one() -> None:
     text = report(rehearsed(runs(flat({OWN: 1100}))), LEARNED)
     assert text.startswith("REHEARSAL. It plays the comparing year once more")
     assert "nothing below is a finding" in text[:200]
-    assert LEARNED.label not in text
-    assert "17 April 2023" not in text and "in the year from 18 April 2022" in text
+    assert LEARNED.label not in text and "Commit made-up, not one of main" in text
+    assert "17 April 2023" not in text and "the sales of the year from 18 April 2022" in text
 
 
 def test_a_rehearsal_is_never_taken_for_the_test() -> None:

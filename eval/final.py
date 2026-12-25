@@ -32,6 +32,7 @@ import urllib.request
 from collections.abc import Callable, Mapping
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
+from functools import partial
 from multiprocessing import get_context
 from pathlib import Path
 from typing import Any
@@ -141,19 +142,25 @@ def on_main(name: str) -> bytes | None:
 
 
 def fetched(address: str) -> Any:
-    """What GitHub answers, after three tries."""
     token = os.environ.get("GITHUB_TOKEN")
     headers = {"Accept": "application/vnd.github+json"}
     headers |= {"Authorization": f"Bearer {token}"} if token else {}
     request = urllib.request.Request(address, headers=headers)  # noqa: S310
-    for wait in (2, 5, None):
+    try:
+        with urllib.request.urlopen(request, timeout=30) as answer:  # noqa: S310
+            return json.load(answer)
+    except (OSError, ValueError) as error:
+        raise Shut(f"GitHub's list of runs can't be read: {error}") from None
+
+
+def patiently[T](ask: Callable[[], T]) -> T:
+    """GitHub is busy now and then. It gets three tries, and the last one counts."""
+    for wait in (5, 20):
         try:
-            with urllib.request.urlopen(request, timeout=30) as answer:  # noqa: S310
-                return json.load(answer)
-        except (OSError, ValueError) as error:
-            if wait is None:
-                raise Shut(f"GitHub's list of runs can't be read: {error}") from None
+            return ask()
+        except Shut:
             time.sleep(wait)
+    return ask()
 
 
 def runs_before(ask: Callable[[str], Any]) -> list[str]:
@@ -166,7 +173,7 @@ def runs_before(ask: Callable[[str], Any]) -> list[str]:
     address = f"https://api.github.com/repos/{repository}/actions/workflows/{name}/runs"
     runs: list[Any] = []
     while True:
-        page = ask(f"{address}?per_page=100&page={len(runs) // 100 + 1}")
+        page = patiently(partial(ask, f"{address}?per_page=100&page={len(runs) // 100 + 1}"))
         runs += page["workflow_runs"]
         if len(page["workflow_runs"]) < 100:
             break
@@ -183,13 +190,14 @@ def runs_before(ask: Callable[[str], Any]) -> list[str]:
 
 def look(ask: Callable[[str], Any] = fetched) -> Facts:
     """Everything that the door has to know. Fails if a part of it can't be looked up."""
-    git("fetch", "--quiet", "origin", "main")
+    patiently(partial(git, "fetch", "--quiet", "origin", "main"))
     earlier = []
     if (ROOT / PUBLISHED).exists() or on_main(PUBLISHED) is not None:
         earlier.append(f"results in {PUBLISHED}")
     if any((CACHE / FINAL).glob("*.json")):
         earlier.append("results on this machine")
-    beside = [line for line in git("status", "-z", "--ignored").decode().split("\0") if line]
+    status = git("status", "-z", "--untracked-files=normal", "--ignored").decode()
+    beside = [line for line in status.split("\0") if line]
     ignored = [line[3:] for line in beside if line.startswith("!! ")]
     attempt = os.environ.get("GITHUB_RUN_ATTEMPT", "1")
     if attempt != "1":
@@ -233,10 +241,12 @@ def enter(kind: str, rule: Rule, reason: str, facts: Facts) -> Year:
     found = problems(facts, rule, reason)
     door = {
         "kind": kind,
+        "label": rule.label if kind == FINAL else "Rehearsal. It plays a year that was known.",
         "rule": rule.sha,
         "door": digest(Path(__file__).read_bytes()),
         "digest": facts.digest,
         "main": facts.main,
+        "merged": facts.merged,
         "reason": reason,
         "earlier": list(facts.earlier),
     }
