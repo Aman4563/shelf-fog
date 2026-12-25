@@ -79,7 +79,8 @@ jobs:
       max-parallel: 3
       matrix:
         kind:
-          - trees/ and not count-trees/
+          - trees/ and not count-trees/ and late
+          - trees/ and not count-trees/ and not late
           - count-trees/none/
           - count-trees/floor/
           - count-trees/censored/

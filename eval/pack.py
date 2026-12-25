@@ -7,7 +7,8 @@ Heavy runs use machines that GitHub lends for free. Anyone can read their logs a
 they keep, and they keep only what this script lets out. It is a second lock beside the one in
 ``periods.py``, and doesn't rely on it. A result gets out only if it was made from the open sales,
 which are known here by their hash, and scored in the year that belongs to the step. One result that
-breaks this stops them all.
+breaks this stops them all. Only the step of the final test takes the sales of its year. It and its
+rehearsal want every run that the rule asks for, with the mark of the door on each.
 
 Beside the results lies ``manifest.json``: the source of the sales and its licence, the machine, the
 libraries, the commit and the hash of every file. This script never prints a result.
@@ -30,6 +31,7 @@ if __name__ == "__main__":  # so that this file can be run by its path
 from eval.arms import TRUTH
 from eval.grid import CACHE
 from eval.measure import ROOT, commit, libraries, machine
+from eval.rule import read_rule
 from shelffog.data import sources
 from shelffog.registry import write_whole
 from shelffog.settings import FILE
@@ -38,6 +40,11 @@ from shelffog.settings import FILE
 OPEN = {
     "vn2": "59cede11a087be1f17b27d95866322d1e49865ccda9b23f1523847c5b6e1baf5",
     "vn2-zeros": "830841148b77165774fa3ba1f0bdbb1b0b890a27925ba7da1d6c38e055cb8ca1",
+}
+# The same up to the week of 8 April 2024. For the final test and no other step.
+CLOSED = {
+    "vn2": "a8aaf1501106b9113273c7e78867b4b39ab70b84f37e8ce2a04362436783a1df",
+    "vn2-zeros": "aebddb31535feaae57f24b30b0e43f5fb0c7bcdd9d5812fc443f0aac2e5843da",
 }
 # The span and the scored weeks that belong to each step. Written out here as well, so that a slip
 # in periods.py opens nothing.
@@ -48,6 +55,8 @@ SCORED = {
     "look-back": ("tune", "2021-10-18", "2022-04-11"),
     "alarms": ("tune", "2021-10-18", "2022-04-11"),
     "refits": ("validate", "2022-04-18", "2023-04-10"),
+    "rehearsal": ("validate", "2022-04-18", "2023-04-10"),
+    "final": ("final", "2023-04-17", "2024-04-08"),
 }
 RESULTS = {
     "rounds": CACHE / "tune",
@@ -56,6 +65,8 @@ RESULTS = {
     "look-back": CACHE / "look-back",
     "alarms": CACHE / "alarms",
     "refits": CACHE / "refits",
+    "rehearsal": CACHE / "rehearsal",
+    "final": CACHE / "final",
 }
 TOTALS = ("cost", "lost_units", "emptied", "judged")
 LOCKS = ("uv.lock", "data.lock")
@@ -73,8 +84,9 @@ def digest(text: str) -> str:
 
 def refusal(result: Mapping[str, Any], step: str) -> str | None:
     """Why this result may not get out, or None."""
-    if result.get("study") not in OPEN or result.get("sales") != OPEN[result["study"]]:
-        return "it was not made from the open sales"
+    known, kind = (CLOSED, "sales of the final test") if step == "final" else (OPEN, "open sales")
+    if result.get("study") not in known or result.get("sales") != known[result["study"]]:
+        return f"it was not made from the {kind}"
     scored = tuple(result.get(name) for name in ("span", "scored_from", "scored_to"))
     if scored != SCORED[step]:
         return f"it was scored as {scored[0]!r}, {scored[1]} to {scored[2]}"
@@ -107,6 +119,27 @@ def grid_files(folder: Path, step: str = "grid") -> dict[str, str]:
 def refits_files(folder: Path) -> dict[str, str]:
     """Those on the real sales and the SIMULATED ones. Each of the latter says so twice."""
     return grid_files(folder, "refits")
+
+
+def door_files(folder: Path, step: str) -> dict[str, str]:
+    """Every run that the rule of the final test asks for. Each one came through the door for it."""
+    rule, files = read_rule(), grid_files(folder, step)
+    missing = {f"{cell.key}.json" for cell in rule.cells()} ^ set(files)
+    if missing:
+        raise Refused(f"{len(missing)} runs are missing or too many, one of them {min(missing)}")
+    for name, text in files.items():
+        door = json.loads(text).get("door", {})
+        if (door.get("kind"), door.get("rule")) != (step, rule.sha):
+            raise Refused(f"{name} stays inside: it didn't come through the door for this step")
+    return files
+
+
+def rehearsal_files(folder: Path) -> dict[str, str]:
+    return door_files(folder, "rehearsal")
+
+
+def final_files(folder: Path) -> dict[str, str]:
+    return door_files(folder, "final")
 
 
 def only_file(folder: Path, step: str) -> dict[str, str]:
@@ -166,6 +199,8 @@ PACKED: dict[str, Callable[[Path], dict[str, str]]] = {
     "look-back": look_back_files,
     "alarms": alarms_files,
     "refits": refits_files,
+    "rehearsal": rehearsal_files,
+    "final": final_files,
 }
 
 

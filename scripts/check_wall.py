@@ -10,7 +10,8 @@ usual ways around an import statement are refused too.
 In the folder eval, which may open both, a shop is only run by ``replay``. So nothing is measured
 that is not in the roster, whose planners are all tested for peeking. There, only periods.py makes a
 ``Demand``, and it refuses the dates that are kept for a final test, unless it is shown the ``Key``.
-Only final.py may take that key. Only studies.py reads the files and makes a ``Shop``.
+Only final.py may take that key, and nobody may import final.py. Only studies.py reads the files and
+makes a ``Shop``.
 
 Exit 0 when the wall holds, 1 with one line per problem, 2 when a file can't be read. Standard
 library only.
@@ -59,6 +60,7 @@ KEEPERS = {
     "load_vn2": "studies.py",
     "load_lt": "studies.py",
 }
+DOOR = "eval.final"  # run by hand or by the workflow, never by another module
 PRIVATE = {"_demand", "_entries", "_not_observed", "_opens", "_roster", "_start", "_wanted"}
 FRAMES = {
     "__closure__",
@@ -144,6 +146,8 @@ def evaluation_refusal(node: ast.AST, name: str) -> str | None:
                 return f"{taken}: {roster}"
             if KEEPERS.get(taken, name) != name:
                 return f"{taken} is for {KEEPERS[taken]} only"
+            if DOOR in (module, f"{module}.{taken}"):
+                return f"{DOOR} is run, not imported"
             whole = ("shelffog.shop", "shelffog.data", "eval.periods")
             if module in whole and taken in ("", "*"):
                 return f"{module}: import names, not the whole module"

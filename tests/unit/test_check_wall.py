@@ -1,4 +1,5 @@
 import importlib.util
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -147,6 +148,9 @@ def test_a_leak_in_a_folder_is_found(
         ("from eval.periods import VALIDATE, Span", False),
         ("key = periods.Key()", True),
         ("key = span.opened_by", True),
+        ("from eval.final import enter", True),
+        ("from eval import final", True),
+        ("import eval.final as door", True),
         ("wanted = periods.Demand(sales)", True),
         ("replay(shop, 'moving average', log)", False),
         ("size = tuner.step", False),
@@ -182,6 +186,13 @@ def test_the_final_test_alone_takes_the_key_to_its_year() -> None:
     assert not check.evaluation_problems("final.py", line)
     for name in ("grid.py", "studies.py", "gate_final.py", "deep/final.py"):
         assert check.evaluation_problems(name, line)
+
+
+def test_no_test_on_the_real_sales_can_open_that_year() -> None:
+    """tests/data reads the real files. All other tests make up their sales."""
+    for path in sorted((ROOT / "tests" / "data").rglob("*.py")):
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"\bKey\b|opened_by|eval\.final|import .*\bfinal\b", text), path
 
 
 def test_an_empty_folder_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
