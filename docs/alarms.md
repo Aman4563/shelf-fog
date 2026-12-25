@@ -76,8 +76,9 @@ cost.
 | | 2 | −1.8% to −0.5% | −1.9% to −0.6% | −1.3% | €47,132.0, 13 refits | €47,730.2, 2 refits |
 
 They were measured to cost less than both from every start, and all intervals against the usual dates lie
-below zero. That is worth a rule of its own, written before a year that nobody has looked at. It is not a
-result yet, also because of what comes next.
+below zero. That is worth a rule of its own, written before another year is played. It is not a result yet,
+also because of what comes next. [The final test](final-test.md) asks it, on a year of which
+[part was seen before](final-test.md#what-was-seen-before).
 
 ## The dates alone move the cost
 

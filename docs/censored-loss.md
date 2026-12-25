@@ -92,8 +92,9 @@ None of that decides anything.
 
 ## What was known when this was written
 
-- The 3% and the 90% were fixed before any planner had run on the real sales. How to read them, from
-  every start and with both intervals, was fixed on 24 December.
+- The 3% and the 90% were fixed before any planner of this repository had run on the real sales;
+  [an earlier private trial had](final-test.md#what-was-seen-before). (*These last words were added on 26
+  December.*) How to read them, from every start and with both intervals, was fixed on 24 December.
 - By then the older trees had run on the validation year, on another kind of machine. `floor` recovered
   about 80%, 70% and 32% of their damage from the starts 1, 1.5 and 2. **So the second half of the rule
   was unlikely to be met, and a drop was unlikely, whatever the new trees do.**

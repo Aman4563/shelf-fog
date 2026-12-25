@@ -11,6 +11,7 @@ from eval.arms import read_truth
 from eval.rule import OUTCOMES, RULE, Arm, Cell, RuleError, digest, read_rule
 from shelffog.roster import LATE, ROSTER
 
+PAGE = Path(__file__).resolve().parents[2] / "docs" / "final-test.md"
 LEARNED = read_rule()
 FIVE = [
     ("trees/none/share", "YARDSTICK trees/all-sales/share"),
@@ -138,6 +139,15 @@ def test_a_file_is_named_after_its_run() -> None:
     )
     fixed = Arm.read("trees/none/truth")
     assert Cell("vn2", fixed, 1.375, 3).planner == "YARDSTICK trees/none/truth@1.375/late-3"
+
+
+def test_the_page_asks_the_same() -> None:
+    page = PAGE.read_text(encoding="utf-8")
+    plain = " ".join(page.replace("\n> ", " ").split())
+    assert LEARNED.label in plain and "17 April 2023 to 8 April 2024" in plain
+    rows = [line.split(" | ") for line in page.splitlines() if re.match(r"\| \d \| ", line)]
+    assert [row[1] for row in rows[:5]] == [question.asks for question in LEARNED.questions]
+    assert len(page.splitlines()) <= 90
 
 
 def test_its_hash_changes_with_one_letter(tmp_path: Path) -> None:
