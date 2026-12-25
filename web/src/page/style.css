@@ -75,6 +75,7 @@ h1:focus { outline: none; } /* a keyboard comes here after the fog, and there is
 .key i { display: inline-block; width: 1rem; height: 0.625rem; margin-right: 0.375rem; border: 1.5px solid #2a5a42; border-radius: 2px; }
 .key .way { border-style: dashed; }
 .said { min-height: 1.4em; font-size: 1.125rem; font-weight: 620; line-height: 1.4; }
+.beside { white-space: nowrap; }
 .unit { display: inline-block; width: 1.5rem; height: 1rem; margin-right: 0.3125rem; border-radius: 2px; background: var(--ground); vertical-align: -0.125rem; padding: 0.25rem 0.1875rem; }
 .unit::before { content: ""; display: block; height: 100%; border-radius: 1.5px; background: var(--pack); }
 .unit.left::before { background: none; border: 1.5px solid #b5d3c1; }
