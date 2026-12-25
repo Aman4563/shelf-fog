@@ -1,7 +1,7 @@
 name: Check
 
-# A second look at the rule of the final test and its judge, on the older, known year. Runs on throwaway
-# branches only. The logs show counts and rates, and no cost.
+# A second look at the rule of the final test and its judge, on the older, known year and on invented
+# sales. Runs on throwaway branches only. The logs show counts and rates, and no cost.
 on:
   push:
     branches: ["runs/check-*"]
@@ -33,5 +33,12 @@ jobs:
           version: "0.13.9"
       - run: uv sync --locked
       - run: gh run download 51848398556 -D "$RUNNER_TEMP/second"
-      - run: .venv/bin/python check/same.py "$RUNNER_TEMP/second/results"
-      - run: .venv/bin/python check/more_worlds.py "$RUNNER_TEMP/second/results"
+      - name: Fetch the weekly sales, invent the last year and drop the real files
+        run: |
+          for pause in 60 180; do
+            uv run --no-sync shelffog fetch vn2 && break
+            sleep "$pause"
+          done
+          python3 -I check/invent.py .cache/vn2 "$RUNNER_TEMP/fake/vn2"
+          rm -r .cache/vn2
+      - run: .venv/bin/python check/last.py "$RUNNER_TEMP/second/results" "$RUNNER_TEMP/fake" "$RUNNER_TEMP/work"
