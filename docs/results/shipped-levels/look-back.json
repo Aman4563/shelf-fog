@@ -1,0 +1,3204 @@
+{
+ "study": "vn2",
+ "sales": "59cede11a087be1f17b27d95866322d1e49865ccda9b23f1523847c5b6e1baf5",
+ "span": "tune",
+ "scored_from": "2021-10-18",
+ "scored_to": "2022-04-11",
+ "starts": [
+  1.0,
+  1.5,
+  2.0
+ ],
+ "tuning_year": [
+  {
+   "forecaster": "trees",
+   "weeks": 13,
+   "filled": 0.938,
+   "by_the_highest": [
+    4,
+    6,
+    0
+   ],
+   "level": null
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 14,
+   "filled": 0.912,
+   "by_the_highest": [
+    3,
+    5,
+    0
+   ],
+   "level": null
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 15,
+   "filled": 0.87,
+   "by_the_highest": [
+    2,
+    4,
+    0
+   ],
+   "level": 5.678,
+   "sold_out_in_a_row": 15,
+   "sold_out_of_all": 15,
+   "by_empty": [
+    2,
+    4,
+    0
+   ],
+   "alarms": [
+    6,
+    11,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 16,
+   "filled": 0.828,
+   "by_the_highest": [
+    1,
+    1,
+    0
+   ],
+   "level": 5.678,
+   "sold_out_in_a_row": 15,
+   "sold_out_of_all": 16,
+   "by_empty": [
+    3,
+    2,
+    0
+   ],
+   "alarms": [
+    7,
+    9,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 17,
+   "filled": 0.786,
+   "by_the_highest": [
+    1,
+    0,
+    0
+   ],
+   "level": 5.729,
+   "sold_out_in_a_row": 15,
+   "sold_out_of_all": 17,
+   "by_empty": [
+    5,
+    1,
+    0
+   ],
+   "alarms": [
+    9,
+    8,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 18,
+   "filled": 0.744,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 5.925,
+   "sold_out_in_a_row": 16,
+   "sold_out_of_all": 18,
+   "by_empty": [
+    3,
+    0,
+    0
+   ],
+   "alarms": [
+    7,
+    8,
+    14
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 19,
+   "filled": 0.703,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 5.925,
+   "sold_out_in_a_row": 16,
+   "sold_out_of_all": 18,
+   "by_empty": [
+    6,
+    0,
+    0
+   ],
+   "alarms": [
+    10,
+    7,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 20,
+   "filled": 0.661,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 5.925,
+   "sold_out_in_a_row": 16,
+   "sold_out_of_all": 19,
+   "by_empty": [
+    7,
+    0,
+    0
+   ],
+   "alarms": [
+    11,
+    7,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 21,
+   "filled": 0.621,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 6.115,
+   "sold_out_in_a_row": 17,
+   "sold_out_of_all": 20,
+   "by_empty": [
+    4,
+    0,
+    0
+   ],
+   "alarms": [
+    8,
+    7,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 22,
+   "filled": 0.58,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 6.19,
+   "sold_out_in_a_row": 17,
+   "sold_out_of_all": 21,
+   "by_empty": [
+    6,
+    0,
+    0
+   ],
+   "alarms": [
+    10,
+    7,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 23,
+   "filled": 0.541,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 6.3,
+   "sold_out_in_a_row": 18,
+   "sold_out_of_all": 21,
+   "by_empty": [
+    3,
+    1,
+    0
+   ],
+   "alarms": [
+    7,
+    8,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 24,
+   "filled": 0.502,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 6.3,
+   "sold_out_in_a_row": 18,
+   "sold_out_of_all": 22,
+   "by_empty": [
+    5,
+    1,
+    0
+   ],
+   "alarms": [
+    9,
+    8,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 25,
+   "filled": 0.463,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 6.282,
+   "sold_out_in_a_row": 18,
+   "sold_out_of_all": 23,
+   "by_empty": [
+    5,
+    1,
+    0
+   ],
+   "alarms": [
+    9,
+    8,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 26,
+   "filled": 0.425,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 6.37,
+   "sold_out_in_a_row": 18,
+   "sold_out_of_all": 23,
+   "by_empty": [
+    5,
+    1,
+    0
+   ],
+   "alarms": [
+    9,
+    8,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 27,
+   "filled": 0.387,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 6.37,
+   "sold_out_in_a_row": 18,
+   "sold_out_of_all": 24,
+   "by_empty": [
+    7,
+    0,
+    0
+   ],
+   "alarms": [
+    11,
+    7,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 28,
+   "filled": 0.351,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 6.282,
+   "sold_out_in_a_row": 18,
+   "sold_out_of_all": 24,
+   "by_empty": [
+    6,
+    1,
+    0
+   ],
+   "alarms": [
+    10,
+    8,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 29,
+   "filled": 0.316,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 6.385,
+   "sold_out_in_a_row": 18,
+   "sold_out_of_all": 25,
+   "by_empty": [
+    7,
+    0,
+    0
+   ],
+   "alarms": [
+    11,
+    7,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 30,
+   "filled": 0.282,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 6.438,
+   "sold_out_in_a_row": 19,
+   "sold_out_of_all": 26,
+   "by_empty": [
+    7,
+    0,
+    0
+   ],
+   "alarms": [
+    11,
+    7,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 39,
+   "filled": 0.017,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 6.276,
+   "sold_out_in_a_row": 18,
+   "sold_out_of_all": 30,
+   "by_empty": [
+    7,
+    0,
+    0
+   ],
+   "alarms": [
+    11,
+    7,
+    12
+   ]
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 52,
+   "filled": 0.0,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 6.276,
+   "sold_out_in_a_row": 18,
+   "sold_out_of_all": 37,
+   "by_empty": [
+    7,
+    0,
+    0
+   ],
+   "alarms": [
+    11,
+    7,
+    12
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 13,
+   "filled": 0.938,
+   "by_the_highest": [
+    17,
+    11,
+    0
+   ],
+   "level": null
+  },
+  {
+   "forecaster": "average",
+   "weeks": 14,
+   "filled": 0.912,
+   "by_the_highest": [
+    11,
+    10,
+    1
+   ],
+   "level": null
+  },
+  {
+   "forecaster": "average",
+   "weeks": 15,
+   "filled": 0.87,
+   "by_the_highest": [
+    8,
+    7,
+    1
+   ],
+   "level": null
+  },
+  {
+   "forecaster": "average",
+   "weeks": 16,
+   "filled": 0.828,
+   "by_the_highest": [
+    5,
+    4,
+    1
+   ],
+   "level": null
+  },
+  {
+   "forecaster": "average",
+   "weeks": 17,
+   "filled": 0.786,
+   "by_the_highest": [
+    5,
+    4,
+    1
+   ],
+   "level": null
+  },
+  {
+   "forecaster": "average",
+   "weeks": 18,
+   "filled": 0.744,
+   "by_the_highest": [
+    3,
+    2,
+    1
+   ],
+   "level": 6.36,
+   "sold_out_in_a_row": 18,
+   "sold_out_of_all": 18,
+   "by_empty": [
+    3,
+    2,
+    1
+   ],
+   "alarms": [
+    6,
+    4,
+    13
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 19,
+   "filled": 0.703,
+   "by_the_highest": [
+    2,
+    2,
+    1
+   ],
+   "level": 6.36,
+   "sold_out_in_a_row": 18,
+   "sold_out_of_all": 19,
+   "by_empty": [
+    2,
+    3,
+    1
+   ],
+   "alarms": [
+    5,
+    5,
+    13
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 20,
+   "filled": 0.661,
+   "by_the_highest": [
+    2,
+    0,
+    1
+   ],
+   "level": 6.408,
+   "sold_out_in_a_row": 18,
+   "sold_out_of_all": 20,
+   "by_empty": [
+    3,
+    1,
+    1
+   ],
+   "alarms": [
+    6,
+    3,
+    13
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 21,
+   "filled": 0.621,
+   "by_the_highest": [
+    2,
+    0,
+    1
+   ],
+   "level": 6.408,
+   "sold_out_in_a_row": 18,
+   "sold_out_of_all": 20,
+   "by_empty": [
+    4,
+    2,
+    1
+   ],
+   "alarms": [
+    7,
+    4,
+    13
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 22,
+   "filled": 0.58,
+   "by_the_highest": [
+    2,
+    0,
+    0
+   ],
+   "level": 6.59,
+   "sold_out_in_a_row": 19,
+   "sold_out_of_all": 21,
+   "by_empty": [
+    4,
+    2,
+    1
+   ],
+   "alarms": [
+    7,
+    4,
+    13
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 23,
+   "filled": 0.541,
+   "by_the_highest": [
+    2,
+    0,
+    0
+   ],
+   "level": 6.544,
+   "sold_out_in_a_row": 19,
+   "sold_out_of_all": 22,
+   "by_empty": [
+    4,
+    2,
+    1
+   ],
+   "alarms": [
+    7,
+    4,
+    13
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 24,
+   "filled": 0.502,
+   "by_the_highest": [
+    1,
+    0,
+    0
+   ],
+   "level": 6.662,
+   "sold_out_in_a_row": 19,
+   "sold_out_of_all": 23,
+   "by_empty": [
+    4,
+    1,
+    1
+   ],
+   "alarms": [
+    7,
+    3,
+    13
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 25,
+   "filled": 0.463,
+   "by_the_highest": [
+    1,
+    0,
+    0
+   ],
+   "level": 6.836,
+   "sold_out_in_a_row": 20,
+   "sold_out_of_all": 24,
+   "by_empty": [
+    4,
+    1,
+    1
+   ],
+   "alarms": [
+    7,
+    3,
+    13
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 26,
+   "filled": 0.425,
+   "by_the_highest": [
+    1,
+    0,
+    0
+   ],
+   "level": 6.898,
+   "sold_out_in_a_row": 21,
+   "sold_out_of_all": 24,
+   "by_empty": [
+    5,
+    1,
+    1
+   ],
+   "alarms": [
+    8,
+    3,
+    13
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 27,
+   "filled": 0.387,
+   "by_the_highest": [
+    1,
+    0,
+    0
+   ],
+   "level": 7.006,
+   "sold_out_in_a_row": 21,
+   "sold_out_of_all": 25,
+   "by_empty": [
+    3,
+    1,
+    1
+   ],
+   "alarms": [
+    6,
+    3,
+    13
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 28,
+   "filled": 0.351,
+   "by_the_highest": [
+    1,
+    0,
+    0
+   ],
+   "level": 7.006,
+   "sold_out_in_a_row": 21,
+   "sold_out_of_all": 26,
+   "by_empty": [
+    3,
+    1,
+    1
+   ],
+   "alarms": [
+    6,
+    3,
+    13
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 29,
+   "filled": 0.316,
+   "by_the_highest": [
+    1,
+    0,
+    0
+   ],
+   "level": 7.068,
+   "sold_out_in_a_row": 22,
+   "sold_out_of_all": 26,
+   "by_empty": [
+    6,
+    0,
+    1
+   ],
+   "alarms": [
+    9,
+    2,
+    13
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 30,
+   "filled": 0.282,
+   "by_the_highest": [
+    1,
+    0,
+    0
+   ],
+   "level": 7.109,
+   "sold_out_in_a_row": 22,
+   "sold_out_of_all": 27,
+   "by_empty": [
+    6,
+    0,
+    0
+   ],
+   "alarms": [
+    9,
+    2,
+    13
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 39,
+   "filled": 0.017,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 7.235,
+   "sold_out_in_a_row": 23,
+   "sold_out_of_all": 33,
+   "by_empty": [
+    4,
+    2,
+    1
+   ],
+   "alarms": [
+    7,
+    4,
+    14
+   ]
+  },
+  {
+   "forecaster": "average",
+   "weeks": 52,
+   "filled": 0.0,
+   "by_the_highest": [
+    0,
+    0,
+    0
+   ],
+   "level": 7.235,
+   "sold_out_in_a_row": 23,
+   "sold_out_of_all": 40,
+   "by_empty": [
+    4,
+    2,
+    1
+   ],
+   "alarms": [
+    7,
+    4,
+    14
+   ]
+  }
+ ],
+ "simulated_shelves": [
+  {
+   "forecaster": "trees",
+   "weeks": 18,
+   "noticed": {
+    "0.5": 0.00025,
+    "0.8": 0.15375,
+    "0.9": 0.616,
+    "1.0": 1.0
+   }
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 20,
+   "noticed": {
+    "0.5": 0.0005,
+    "0.8": 0.35625,
+    "0.9": 0.868,
+    "1.0": 1.0
+   }
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 26,
+   "noticed": {
+    "0.5": 0.0005,
+    "0.8": 0.462,
+    "0.9": 0.938,
+    "1.0": 1.0
+   }
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 39,
+   "noticed": {
+    "0.5": 0.001,
+    "0.8": 0.8505,
+    "0.9": 0.99825,
+    "1.0": 1.0
+   }
+  },
+  {
+   "forecaster": "trees",
+   "weeks": 52,
+   "noticed": {
+    "0.5": 0.00125,
+    "0.8": 0.939,
+    "0.9": 1.0,
+    "1.0": 1.0
+   }
+  },
+  {
+   "forecaster": "average",
+   "weeks": 18,
+   "noticed": {
+    "0.5": 0.0,
+    "0.8": 0.08875,
+    "0.9": 0.4415,
+    "1.0": 0.972
+   }
+  },
+  {
+   "forecaster": "average",
+   "weeks": 20,
+   "noticed": {
+    "0.5": 0.0,
+    "0.8": 0.09675,
+    "0.9": 0.50025,
+    "1.0": 1.0
+   }
+  },
+  {
+   "forecaster": "average",
+   "weeks": 26,
+   "noticed": {
+    "0.5": 0.0,
+    "0.8": 0.225,
+    "0.9": 0.776,
+    "1.0": 1.0
+   }
+  },
+  {
+   "forecaster": "average",
+   "weeks": 39,
+   "noticed": {
+    "0.5": 0.0,
+    "0.8": 0.4895,
+    "0.9": 0.96325,
+    "1.0": 1.0
+   }
+  },
+  {
+   "forecaster": "average",
+   "weeks": 52,
+   "noticed": {
+    "0.5": 0.00025,
+    "0.8": 0.76425,
+    "0.9": 0.998,
+    "1.0": 1.0
+   }
+  }
+ ],
+ "made_up_shops": [
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 1,
+   "weeks": 13,
+   "per_100_rows": null
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 1,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.36725757468747794,
+     3.9174141299997647
+    ],
+    "later": [
+     0.17235664567451112,
+     3.044967406916363
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 1,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.9793535324999412,
+     4.529510087812228
+    ],
+    "later": [
+     0.34471329134902223,
+     3.044967406916363
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 1,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     1.1017727240624338,
+     4.651929279374721
+    ],
+    "later": [
+     0.7468787979228815,
+     3.274776267815711
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 1,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     1.1017727240624338,
+     4.7743484709372135
+    ],
+    "later": [
+     2.987515191691526,
+     4.883438294111148
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 1,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     1.1017727240624338,
+     4.7743484709372135
+    ],
+    "later": [
+     3.1024196221411997,
+     4.883438294111148
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 1,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.4896767662499706,
+     4.7743484709372135
+    ],
+    "later": [
+     0.8043310131477185,
+     4.07910728096343
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 1,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.9793535324999412,
+     4.896767662499705
+    ],
+    "later": [
+     0.7468787979228815,
+     3.504585128715059
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 1,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.4896767662499706,
+     4.529510087812228
+    ],
+    "later": [
+     0.6894265826980445,
+     3.447132913490222
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 1,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     1.1017727240624338,
+     4.651929279374721
+    ],
+    "later": [
+     0.5170699370235333,
+     3.217324052590874
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 1,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     0.9793535324999412,
+     4.7743484709372135
+    ],
+    "later": [
+     0.40216550657385924,
+     3.159871837366037
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 1,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     0.9793535324999412,
+     4.7743484709372135
+    ],
+    "later": [
+     0.40216550657385924,
+     3.159871837366037
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 2,
+   "weeks": 13,
+   "per_100_rows": null
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 2,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.3703967519054064,
+     4.691692190801814
+    ],
+    "later": [
+     0.11462328616144249,
+     6.246969095798616
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 2,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.8642590877792815,
+     4.691692190801814
+    ],
+    "later": [
+     0.5158047877264912,
+     6.246969095798616
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 2,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.9877246717477504,
+     4.815157774770283
+    ],
+    "later": [
+     0.3438698584843275,
+     6.075034166556452
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 2,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     0.8642590877792815,
+     4.691692190801814
+    ],
+    "later": [
+     1.203544504695146,
+     6.590838954282943
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 2,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     0.8642590877792815,
+     4.691692190801814
+    ],
+    "later": [
+     1.203544504695146,
+     6.590838954282943
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 2,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.9877246717477504,
+     4.444761022864877
+    ],
+    "later": [
+     0.5731164308072124,
+     4.355684874134814
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 2,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.9877246717477504,
+     4.444761022864877
+    ],
+    "later": [
+     0.45849314464576996,
+     4.298373231054093
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 2,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.9877246717477504,
+     4.444761022864877
+    ],
+    "later": [
+     0.687739716968655,
+     4.412996517215536
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 2,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.9877246717477504,
+     4.444761022864877
+    ],
+    "later": [
+     1.0889212185337036,
+     4.814178018780584
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 2,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     0.9877246717477504,
+     4.444761022864877
+    ],
+    "later": [
+     1.7766609355023586,
+     5.5592293788299605
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 2,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     0.9877246717477504,
+     4.444761022864877
+    ],
+    "later": [
+     1.6620376493409161,
+     5.387294449587797
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 3,
+   "weeks": 13,
+   "per_100_rows": null
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 3,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.8602150537634409,
+     4.66973886328725
+    ],
+    "later": [
+     0.2284308557371288,
+     3.1980319803198034
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 3,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.8602150537634409,
+     4.915514592933948
+    ],
+    "later": [
+     0.1713231418028466,
+     3.1980319803198034
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 3,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.9831029185867896,
+     4.792626728110599
+    ],
+    "later": [
+     0.1713231418028466,
+     3.140924266385521
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 3,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     0.8602150537634409,
+     4.66973886328725
+    ],
+    "later": [
+     1.3134774204884907,
+     3.8833245475311897
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 3,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     0.8602150537634409,
+     4.66973886328725
+    ],
+    "later": [
+     1.0850465647513619,
+     3.940432261465472
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 3,
+   "weeks": 13,
+   "per_100_rows": null
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 3,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.6144393241167435,
+     4.423963133640553
+    ],
+    "later": [
+     0.1713231418028466,
+     4.283078545071165
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 3,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     1.1059907834101383,
+     4.915514592933948
+    ],
+    "later": [
+     0.285538569671411,
+     4.283078545071165
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 3,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     1.1059907834101383,
+     4.915514592933948
+    ],
+    "later": [
+     0.4568617114742576,
+     4.397293972939729
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 3,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     1.1059907834101383,
+     4.915514592933948
+    ],
+    "later": [
+     0.7995079950799509,
+     4.911263398348269
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 3,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     1.1059907834101383,
+     4.915514592933948
+    ],
+    "later": [
+     0.7424002811456686,
+     4.797047970479705
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 4,
+   "weeks": 13,
+   "per_100_rows": null
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 4,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.7386888273314867,
+     4.678362573099415
+    ],
+    "later": [
+     0.17194629984789367,
+     3.9547648965015543
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 4,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.9849184364419822,
+     4.924592182209911
+    ],
+    "later": [
+     0.057315433282631216,
+     3.8401340299362916
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 4,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.8618036318867344,
+     4.801477377654663
+    ],
+    "later": [
+     0.22926173313052486,
+     4.069395763066817
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 4,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     0.9849184364419822,
+     4.924592182209911
+    ],
+    "later": [
+     2.4645636311531423,
+     5.846174194828384
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.3,
+   "shop": 4,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     0.9849184364419822,
+     4.924592182209911
+    ],
+    "later": [
+     2.292617331305249,
+     5.903489628111015
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 4,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.4924592182209911,
+     4.5552477685441675
+    ],
+    "later": [
+     1.0889932323699931,
+     6.1327513612415405
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 4,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.6155740227762388,
+     4.801477377654663
+    ],
+    "later": [
+     0.6877851993915747,
+     5.960805061393647
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 4,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.7386888273314867,
+     4.924592182209911
+    ],
+    "later": [
+     1.0889932323699931,
+     6.304697661089434
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 4,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     1.10803324099723,
+     4.5552477685441675
+    ],
+    "later": [
+     1.9487247316094614,
+     5.960805061393647
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 4,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     1.10803324099723,
+     4.5552477685441675
+    ],
+    "later": [
+     0.6304697661089435,
+     4.9864426955889165
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.3,
+   "shop": 4,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     1.10803324099723,
+     4.5552477685441675
+    ],
+    "later": [
+     0.6304697661089435,
+     4.9864426955889165
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 1,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.9904761904761905,
+     4.828571428571428
+    ],
+    "later": [
+     1.258816668317213,
+     9.097811375565312
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 1,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.8666666666666667,
+     4.704761904761905
+    ],
+    "later": [
+     1.2015977288482487,
+     9.040592436096349
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 1,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.9904761904761905,
+     4.828571428571428
+    ],
+    "later": [
+     1.3160356077861772,
+     9.269468193972205
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 1,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.8666666666666667,
+     4.580952380952381
+    ],
+    "later": [
+     2.1743196998206407,
+     9.784438649192882
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 1,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     0.9904761904761905,
+     4.9523809523809526
+    ],
+    "later": [
+     7.552900009903278,
+     14.590829564585878
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 1,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     0.9904761904761905,
+     4.9523809523809526
+    ],
+    "later": [
+     7.381243191496385,
+     14.133078048834165
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 1,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.9904761904761905,
+     4.580952380952381
+    ],
+    "later": [
+     0.5149704552206781,
+     8.296746222999813
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 1,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.9904761904761905,
+     4.9523809523809526
+    ],
+    "later": [
+     0.34331363681378535,
+     8.468403041406706
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 1,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.7428571428571429,
+     4.333333333333333
+    ],
+    "later": [
+     0.5721893946896423,
+     8.23952728353085
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 1,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     1.1142857142857143,
+     4.580952380952381
+    ],
+    "later": [
+     0.9155030315034276,
+     8.411184101937742
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 1,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     1.1142857142857143,
+     4.9523809523809526
+    ],
+    "later": [
+     0.743846213096535,
+     8.868935617689456
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 1,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     1.1142857142857143,
+     4.9523809523809526
+    ],
+    "later": [
+     0.9727219709723919,
+     8.983373496627383
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 2,
+   "weeks": 13,
+   "per_100_rows": null
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 2,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.6130485015679894,
+     4.04612011034873
+    ],
+    "later": [
+     0.28644456196016216,
+     3.781068217874141
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 2,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     1.103487302822381,
+     4.536558911603122
+    ],
+    "later": [
+     0.802044773488454,
+     3.952934955050238
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 2,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.9808776025087831,
+     4.413949211289524
+    ],
+    "later": [
+     1.718667371760973,
+     4.697690816146659
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 2,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     1.103487302822381,
+     4.536558911603122
+    ],
+    "later": [
+     5.098713202890886,
+     7.676714260532346
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 2,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     1.103487302822381,
+     4.536558911603122
+    ],
+    "later": [
+     6.072624713555438,
+     8.536047946412832
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 2,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.9808776025087831,
+     4.781778312230317
+    ],
+    "later": [
+     0.45831129913625945,
+     4.2393795170104
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 2,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     1.103487302822381,
+     4.536558911603122
+    ],
+    "later": [
+     0.6301780363123568,
+     4.1248016922263355
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 2,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.9808776025087831,
+     4.781778312230317
+    ],
+    "later": [
+     0.3437334743521946,
+     4.1248016922263355
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 2,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     1.103487302822381,
+     4.536558911603122
+    ],
+    "later": [
+     0.6874669487043892,
+     4.067512779834303
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 2,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     1.103487302822381,
+     4.536558911603122
+    ],
+    "later": [
+     0.45831129913625945,
+     3.952934955050238
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 2,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     1.103487302822381,
+     4.536558911603122
+    ],
+    "later": [
+     0.5728891239203243,
+     4.067512779834303
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 3,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.9665202946028205,
+     4.71178643618875
+    ],
+    "later": [
+     0.5713218409747629,
+     3.485063229946054
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 3,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.9665202946028205,
+     4.590971399363398
+    ],
+    "later": [
+     0.7998505773646681,
+     3.7707241504334355
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 3,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     1.087335331428173,
+     4.832601473014103
+    ],
+    "later": [
+     1.1997758660470021,
+     4.513442543700627
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 3,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.9665202946028205,
+     4.590971399363398
+    ],
+    "later": [
+     1.3711724183394312,
+     4.284913807310722
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 3,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     1.087335331428173,
+     4.71178643618875
+    ],
+    "later": [
+     4.227781623213246,
+     6.62733335530725
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 3,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     1.087335331428173,
+     4.71178643618875
+    ],
+    "later": [
+     4.056385070920817,
+     6.398804618917345
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 3,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.9665202946028205,
+     4.953416509839456
+    ],
+    "later": [
+     0.5141896568772867,
+     3.999252886823341
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 3,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     1.087335331428173,
+     4.953416509839456
+    ],
+    "later": [
+     0.7427183932671918,
+     3.884988518628388
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 3,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.845705257777468,
+     4.349341325712692
+    ],
+    "later": [
+     0.39992528868233407,
+     3.427931045848578
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 3,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     1.087335331428173,
+     4.953416509839456
+    ],
+    "later": [
+     0.22852873638990517,
+     3.485063229946054
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 3,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     1.087335331428173,
+     4.953416509839456
+    ],
+    "later": [
+     0.45705747277981035,
+     3.7135919663359593
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 3,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     1.087335331428173,
+     4.953416509839456
+    ],
+    "later": [
+     0.5141896568772867,
+     3.7707241504334355
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 4,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.986740672217083,
+     4.810360777058279
+    ],
+    "later": [
+     0.9714712734625698,
+     5.257373950503319
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 4,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.7400555041628122,
+     4.687018193031144
+    ],
+    "later": [
+     1.0286166424897798,
+     5.143083212448899
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 4,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.986740672217083,
+     4.810360777058279
+    ],
+    "later": [
+     1.2000527495714097,
+     5.314519319530529
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 4,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.8633980881899476,
+     4.687018193031144
+    ],
+    "later": [
+     1.8857971778979297,
+     5.714536902720999
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 4,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     0.986740672217083,
+     4.810360777058279
+    ],
+    "later": [
+     2.4001054991428195,
+     5.943118378829839
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.5,
+   "shop": 4,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     0.986740672217083,
+     4.810360777058279
+    ],
+    "later": [
+     2.8572684513604996,
+     6.400281331047519
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 4,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.8633980881899476,
+     4.810360777058279
+    ],
+    "later": [
+     0.6857444283265198,
+     4.800210998285639
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 4,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.986740672217083,
+     4.933703361085414
+    ],
+    "later": [
+     0.6285990592993098,
+     4.628774891204009
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 4,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.986740672217083,
+     4.933703361085414
+    ],
+    "later": [
+     1.3714888566530397,
+     4.971647105367269
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 4,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.8633980881899476,
+     4.810360777058279
+    ],
+    "later": [
+     1.1429073805441998,
+     4.857356367312849
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 4,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     0.986740672217083,
+     4.933703361085414
+    ],
+    "later": [
+     0.7428897973537298,
+     4.685920260231219
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.5,
+   "shop": 4,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     0.986740672217083,
+     4.933703361085414
+    ],
+    "later": [
+     0.7428897973537298,
+     4.914501736340059
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 1,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.9833817932534336,
+     4.793986242110488
+    ],
+    "later": [
+     0.973364604322884,
+     8.93205166319823
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 1,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.8604590690967544,
+     4.67106351795381
+    ],
+    "later": [
+     0.8015943800306103,
+     8.760281438905956
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 1,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.9833817932534336,
+     4.54814079379713
+    ],
+    "later": [
+     0.6298241557383367,
+     7.786916834583072
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 1,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     1.1063045174101127,
+     4.67106351795381
+    ],
+    "later": [
+     2.1184994329380418,
+     8.989308404628988
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 1,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     1.1063045174101127,
+     4.916908966267168
+    ],
+    "later": [
+     4.351512348737599,
+     11.62311851044385
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 1,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     1.1063045174101127,
+     4.916908966267168
+    ],
+    "later": [
+     5.095849987337451,
+     11.90940221759764
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 1,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     1.229227241566792,
+     4.916908966267168
+    ],
+    "later": [
+     1.1451348286151577,
+     2.6338101058148626
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 1,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     1.229227241566792,
+     4.916908966267168
+    ],
+    "later": [
+     1.1451348286151577,
+     2.1184994329380418
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 1,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     1.1063045174101127,
+     4.793986242110488
+    ],
+    "later": [
+     1.2023915700459156,
+     2.061242691507284
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 1,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     1.229227241566792,
+     4.916908966267168
+    ],
+    "later": [
+     1.3741617943381892,
+     2.2330129157995575
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 1,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     1.229227241566792,
+     4.916908966267168
+    ],
+    "later": [
+     0.515310672876821,
+     1.431418535768947
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 1,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     1.229227241566792,
+     4.916908966267168
+    ],
+    "later": [
+     0.22902696572303152,
+     1.2023915700459156
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 2,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.6100279205086694,
+     4.880223364069355
+    ],
+    "later": [
+     0.6275232578550114,
+     6.0470423029664735
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 2,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.8540390887121372,
+     4.758217779967621
+    ],
+    "later": [
+     0.45638055116728105,
+     5.761804458486923
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 2,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.8540390887121372,
+     4.758217779967621
+    ],
+    "later": [
+     1.369141653501843,
+     6.446375285237845
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 2,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.9760446728138711,
+     4.880223364069355
+    ],
+    "later": [
+     2.110760049148675,
+     7.187993680884676
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 2,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     0.9760446728138711,
+     4.880223364069355
+    ],
+    "later": [
+     7.929612076531508,
+     11.751799192557487
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 2,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     0.9760446728138711,
+     4.880223364069355
+    ],
+    "later": [
+     9.469896436721081,
+     12.664560294892048
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 2,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.7320335046104033,
+     4.758217779967621
+    ],
+    "later": [
+     0.6845708267509215,
+     3.194663858170967
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 2,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.9760446728138711,
+     4.514206611764154
+    ],
+    "later": [
+     1.0839038090222923,
+     2.224855186940495
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 2,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.9760446728138711,
+     4.514206611764154
+    ],
+    "later": [
+     1.4261892223977533,
+     2.624188169211866
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 2,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     1.098050256915605,
+     4.514206611764154
+    ],
+    "later": [
+     0.7416183956468316,
+     1.9396173424609444
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 2,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     1.098050256915605,
+     4.514206611764154
+    ],
+    "later": [
+     2.1678076180445847,
+     3.3658065648586977
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 2,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     1.098050256915605,
+     4.514206611764154
+    ],
+    "later": [
+     1.5973319290854835,
+     2.8523784447955065
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 3,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.4936162133940861,
+     4.07233376050121
+    ],
+    "later": [
+     0.8585108139342909,
+     8.12723570524462
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 3,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.9872324267881722,
+     4.565949973895297
+    ],
+    "later": [
+     1.831489736393154,
+     8.928512464916626
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 3,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.4936162133940861,
+     4.07233376050121
+    ],
+    "later": [
+     1.4880854108194375,
+     8.642342193605195
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 3,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.9872324267881722,
+     4.565949973895297
+    ],
+    "later": [
+     2.2321281162291564,
+     9.271916790490343
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 3,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     0.9872324267881722,
+     4.442545920546775
+    ],
+    "later": [
+     7.783831379670904,
+     13.79340707721094
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 3,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     0.9872324267881722,
+     4.442545920546775
+    ],
+    "later": [
+     8.585108139342909,
+     14.136811402784657
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 3,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     0.7404243200911291,
+     4.442545920546775
+    ],
+    "later": [
+     0.11446810852457212,
+     4.06361785262231
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 3,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.9872324267881722,
+     4.689354027243818
+    ],
+    "later": [
+     0.34340432557371636,
+     4.06361785262231
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 3,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.4936162133940861,
+     4.195737813849732
+    ],
+    "later": [
+     0.22893621704914424,
+     4.06361785262231
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 3,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.9872324267881722,
+     4.689354027243818
+    ],
+    "later": [
+     0.34340432557371636,
+     4.235320015409169
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 3,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     0.9872324267881722,
+     4.689354027243818
+    ],
+    "later": [
+     0.8012767596720048,
+     4.693192449507457
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 3,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     0.9872324267881722,
+     4.689354027243818
+    ],
+    "later": [
+     0.915744868196577,
+     4.693192449507457
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 4,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     1.0993657505285412,
+     4.519614752172892
+    ],
+    "later": [
+     0.8004574042309891,
+     7.94739851343625
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 4,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     0.9772140004698144,
+     4.397463002114165
+    ],
+    "later": [
+     0.45740423098913663,
+     7.833047455688965
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 4,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     1.0993657505285412,
+     4.519614752172892
+    ],
+    "later": [
+     0.8576329331046312,
+     8.00457404230989
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 4,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.9772140004698144,
+     4.397463002114165
+    ],
+    "later": [
+     1.6009148084619782,
+     8.461978273299028
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 4,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     0.9772140004698144,
+     4.397463002114165
+    ],
+    "later": [
+     5.317324185248713,
+     11.320754716981131
+    ]
+   }
+  },
+  {
+   "forecaster": "trees",
+   "spread": 0.65,
+   "shop": 4,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     0.9772140004698144,
+     4.397463002114165
+    ],
+    "later": [
+     6.117781589479702,
+     11.492281303602057
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 4,
+   "weeks": 13,
+   "per_100_rows": {
+    "tuning": [
+     1.0993657505285412,
+     4.763918252290345
+    ],
+    "later": [
+     0.9148084619782733,
+     5.603201829616924
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 4,
+   "weeks": 18,
+   "per_100_rows": {
+    "tuning": [
+     1.0993657505285412,
+     4.886070002349072
+    ],
+    "later": [
+     0.8576329331046312,
+     5.717552887364208
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 4,
+   "weeks": 20,
+   "per_100_rows": {
+    "tuning": [
+     0.9772140004698144,
+     4.763918252290345
+    ],
+    "later": [
+     0.5145797598627787,
+     5.431675242995998
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 4,
+   "weeks": 26,
+   "per_100_rows": {
+    "tuning": [
+     0.8550622504110876,
+     4.519614752172892
+    ],
+    "later": [
+     1.1435105774728416,
+     5.317324185248713
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 4,
+   "weeks": 39,
+   "per_100_rows": {
+    "tuning": [
+     1.0993657505285412,
+     4.886070002349072
+    ],
+    "later": [
+     1.2006861063464838,
+     5.946255002858776
+    ]
+   }
+  },
+  {
+   "forecaster": "average",
+   "spread": 0.65,
+   "shop": 4,
+   "weeks": 52,
+   "per_100_rows": {
+    "tuning": [
+     1.0993657505285412,
+     4.886070002349072
+    ],
+    "later": [
+     1.1435105774728416,
+     5.889079473985134
+    ]
+   }
+  }
+ ]
+}

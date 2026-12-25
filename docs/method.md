@@ -515,3 +515,78 @@ every result is there, `eval/gate_trigger.py` judges them, and its whole printou
 
 The no-peeking tests let the planners that learn at other times play 78 made-up shops of 80 weeks in
 which demand jumps. The ways part only after a year, and without a jump hardly any alarm goes off there.
+
+## The alarm levels that ship
+
+*Written on 25 December 2026, after the results in [`docs/alarms.md`](alarms.md) were known. The
+comparing year was not played again for it, and these levels were never judged on that year.*
+
+In that comparison, one of the four numbers was mute: with all four watched together, no shelf could pass
+the level of `empty`. So the levels in [`settings.json`](../src/shelffog/settings.json) are newer ones.
+The rule above still says how they are set, but for one change: **`empty` looks back over 26 weeks.** The
+other three numbers keep to 13. The rate of 5 alarms per 100 rows and year, the equal shares and the
+tuning year stay as they were.
+
+**Why it was mute.** There is a most that `empty` can reach: a shelf that sold out in every week of the
+look back. In the tuning year, too many shelves got there with 13 weeks of 13. They alone would have
+raised 10 alarms with the trees and 28 with the moving average. 30 are allowed for all four numbers, so
+one side of one number gets fewer than these. Its level had to lie above the most that a shelf can reach.
+Over a longer look back, a shelf that stays empty goes on to stand out, and few get to the most.
+
+This is the tuning year of the real sales, with the three starts taken together. *Filled* says how often
+a watched row had been open for the whole look back. *At the most* are the alarms that the highest value
+alone would raise. `empty` *goes off after* so many sold-out weeks in a row, from a row's first week on.
+A row that sold out less often before needs more of them.
+
+| Look back | Filled | Trees: at the most | Goes off after | All four | Moving average: at the most | Goes off after | All four |
+|---|---|---|---|---|---|---|---|
+| 13 weeks | 94% | 10 alarms | never | | 28 alarms | never | |
+| 18 weeks | 74% | 0 | 16 weeks | 29 alarms | 6 | 18 weeks | 23 alarms |
+| 20 weeks | 66% | 0 | 16 weeks | 30 | 3 | 18 weeks | 22 |
+| **26 weeks** | 42% | 0 | **18 weeks** | 29 | 1 | **21 weeks** | 24 |
+| 39 weeks | 2% | 0 | 18 weeks | 30 | 0 | 23 weeks | 25 |
+| 52 weeks | 0% | 0 | 18 weeks | 30 | 0 | 23 weeks | 25 |
+
+And these are **simulated** shelves, which sell out as planned for half a year and more often in the next
+one, and 12 **made-up** shops, each with levels from its own tuning year. Alarms are per 100 watched rows
+and year:
+
+| Look back | Forecasts | Simulated shelves noticed within a year, if 80% of the weeks sell out | If 90% do | Made-up shops: `empty` in the tuning year | In the year after | All four in the year after |
+|---|---|---|---|---|---|---|
+| 18 weeks | Trees | 15% | 62% | 0.8 | 0.6 | 5.8 |
+| | Moving average | 9% | 44% | 1.0 | 0.7 | 4.4 |
+| 20 weeks | Trees | 36% | 87% | 0.9 | 0.8 | 5.9 |
+| | Moving average | 10% | 50% | 0.9 | 0.7 | 4.4 |
+| **26 weeks** | Trees | 46% | 94% | 1.0 | 1.4 | 6.2 |
+| | Moving average | 23% | 78% | 1.1 | 0.9 | 4.4 |
+| 39 weeks | Trees | 85% | 100% | 1.0 | 4.4 | 8.7 |
+| | Moving average | 49% | 96% | 1.1 | 0.9 | 4.6 |
+| 52 weeks | Trees | 94% | 100% | 1.0 | 4.8 | 8.9 |
+| | Moving average | 76% | 100% | 1.1 | 0.8 | 4.6 |
+
+With 13 weeks, a number was mute in 5 of the 12 shops with the trees, and in 1 with the moving average.
+
+**Why 26 weeks.** This was chosen after a look at these trials. Over 18 or 20 weeks, fewer of the shelves
+that sell out nearly always are noticed. Over 39 or 52 weeks more are, but the tuning year is too short
+for that. Hardly any row fills such a look back there, so the level comes from shorter ones. With the
+trees, `empty` then goes off more than four times as often in the year after as in the tuning year.
+
+Two other ways were dropped. If 13 weeks of 13 could raise an alarm, the moving average would have two
+alarms left for the other three numbers. And without `empty`, nothing goes off at a shelf that sells out
+every week, once the forecast has learned its low sales.
+
+**What it still can't do:**
+
+- **It is slow.** With the trees, a shelf has to sell out for 18 weeks in a row from its first one on, or
+  in 23 of the last 26. With the moving average, it is 21, or 24 of 26.
+- **Its level rests on few long look backs**, as the 42% say. On the made-up shops with the trees,
+  `empty` went off more often in the year after, and all four numbers more often than the 5 allowed. The
+  latter held for 18 and 20 weeks too.
+- **How little these alarms notice** was measured with the older levels. Nothing here shows that the new
+  ones do better.
+
+`eval/alarms.py` now refuses to set levels if no row of the tuning year passes the level of some side,
+and [a test](../tests/unit/test_monitor.py) asks the same of the levels that ship.
+[`look_back.py`](../tests/support/look_back.py) makes these trials. Here is
+[what came of them](results/shipped-levels/look-back.json) and the
+[record of that run](results/shipped-levels/look-back-run.json).
