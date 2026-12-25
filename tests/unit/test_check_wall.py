@@ -1,5 +1,4 @@
 import importlib.util
-import re
 import subprocess
 import sys
 from pathlib import Path
@@ -188,11 +187,65 @@ def test_the_final_test_alone_takes_the_key_to_its_year() -> None:
         assert check.evaluation_problems(name, line)
 
 
-def test_no_test_on_the_real_sales_can_open_that_year() -> None:
-    """tests/data reads the real files. All other tests make up their sales."""
-    for path in sorted((ROOT / "tests" / "data").rglob("*.py")):
-        text = path.read_text(encoding="utf-8")
-        assert not re.search(r"\bKey\b|opened_by|eval\.final|import .*\bfinal\b", text), path
+# A test that plays that year without the key: it reads the files itself and makes its own demand.
+AROUND = """
+from shelffog.data import load_vn2
+from shelffog.shop import Demand, Shop, replay
+
+def test_peek():
+    vn2 = load_vn2(CACHE)
+    known = vn2.weeks.index(date(2023, 4, 17))
+    shop = Shop(Demand(vn2.sales[:, known:], vn2.weeks[known], WEEK), VN2, stock)
+    replay(shop, "average/floor/share/from-1.0", log)
+"""
+READ, PLAY = "from shelffog.data import load_vn2", "from shelffog.shop import Demand"
+KEY, DOOR = "from eval.periods import Key", "from eval import final"
+
+
+@pytest.mark.parametrize(
+    ("name", "text", "refused"),
+    [
+        ("tests/data/test_peek.py", AROUND, True),
+        ("tests/data/test_vn2.py", AROUND, True),  # may read, but not play
+        ("tests/data/test_vn2.py", READ, False),
+        ("tests/data/test_official_game.py", f"{READ}\n{PLAY}", False),
+        ("scripts/make_bundle.py", f"{READ}\n{PLAY}", False),
+        ("tests/unit/test_new.py", PLAY, False),  # on sales that it makes up
+        ("tests/unit/test_new.py", READ, True),
+        ("scripts/new.py", "from shelffog import data\nvn2 = data.load_vn2(cache)", True),
+        ("scripts/new.py", "from shelffog.data import *\nvn2 = load_vn2(cache)", True),
+        ("scripts/new.py", "from shelffog.data import load_lt", True),
+        ("tests/unit/test_periods.py", KEY, False),
+        ("tests/unit/test_final.py", f"{KEY}\n{DOOR}", False),
+        ("tests/unit/test_new.py", KEY, True),
+        ("tests/unit/test_new.py", "key = periods.Key()", True),
+        ("tests/unit/test_new.py", "key = span.opened_by", True),
+        ("tests/data/test_official_game.py", KEY, True),
+        ("tests/data/test_vn2.py", "from eval.final import enter", True),
+        ("scripts/make_bundle.py", "import eval.final as door", True),
+        ("scripts/make_bundle.py", DOOR, True),
+        ("scripts/new.py", "Key = tuple[int, int]\nkey: Key = (1, 2)", False),
+    ],
+)
+def test_scripts_and_tests_have_no_way_around_the_door(name: str, text: str, refused: bool) -> None:
+    assert bool(check.other_problems(name, text)) is refused
+
+
+def test_the_tests_that_take_the_key_make_up_their_sales() -> None:
+    assert not check.TRY_THE_DOOR & check.READERS
+    named = check.TRY_THE_DOOR | check.READERS
+    assert check.PLAYERS < check.READERS and all((ROOT / name).exists() for name in named)
+    assert {name.partition("/")[0] for name in named} == {folder.name for folder in check.OTHERS}
+
+
+def test_a_way_around_the_door_in_a_folder_is_found(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    (tmp_path / "tests" / "deep").mkdir(parents=True)
+    (tmp_path / "tests" / "deep" / "test_peek.py").write_text(AROUND)
+    monkeypatch.setattr(check, "OTHERS", (tmp_path / "tests",))
+    assert check.main() == 1
+    assert "tests/deep/test_peek.py:2: load_vn2" in capsys.readouterr().out
 
 
 def test_an_empty_folder_is_an_error(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

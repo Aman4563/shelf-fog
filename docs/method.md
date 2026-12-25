@@ -87,7 +87,9 @@ shop could do, and no copy of the log loses the mark. There, `sold` is the deman
   one, a cache of true demand would give both worlds the same answers and hide itself. A cache must
   be keyed by the content of the log, never by row and period.
 - **Imports.** `scripts/check_wall.py` refuses a module of this package that imports the shop, the
-  evaluation or the recorded sales, or that uses common ways around an import.
+  evaluation or the recorded sales, or that uses common ways around an import. In the evaluation, the
+  scripts and the tests, it refuses the plain ways around
+  [the door of the final test](final-test.md#one-door).
 - **The log itself.** Its fields are a fixed list, and the tests follow every reference from it to
   make sure that it leads to no other data.
 
@@ -234,8 +236,10 @@ the moving average, under the tuner `share`. The other tuner is a cross-check.
 - **For this year and these shops.** The intervals draw products or stores again, 4,000 times. The
   year is one draw, and no interval shows how another year would differ.
 - **Harm from what?** The same two planners also run at their own cheapest fixed level of the tuning
-  period. That is a yardstick. If the damage is there too, hidden demand spoils the forecast. If it
-  isn't clear there, it comes from the swinging tuner.
+  period. That is a yardstick. If the damage is clear there too, not seeing hidden demand costs money
+  even where no tuner moves the level. If it isn't clear there, no cause is shown: it may be the
+  tuner, which keeps moving the level. (Until 26 December 2026 this said that the damage then comes
+  from the tuner, and the judge of the grid still prints that. But what isn't shown is no evidence.)
 - **Ordering too much is not hidden demand.** Extra holding cost, extra lost sales and lost units are
   shown apart. If most of the extra cost is holding cost from any start, the damage is not put down to
   hidden demand.
