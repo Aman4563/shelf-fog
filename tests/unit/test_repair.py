@@ -59,7 +59,7 @@ def test_a_missing_or_negative_forecast_falls_back_to_the_moving_average(missing
 
 
 def test_a_forecast_of_exactly_0_is_a_forecast() -> None:
-    # The mean that stands in for a missing one would give 4. The browser's engine has this case too.
+    # The mean that stands in for a missing one would give 4. The browser's engine has it too.
     log = log_of(units([4, 2]), flags([0, 1]))
     assert repair(log, "floor", np.zeros(1)).value.tolist() == [[4, 2]]
 
