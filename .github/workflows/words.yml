@@ -1,0 +1,30 @@
+name: Words
+
+# One test, on the page as it is and with the fog behind each of the words in turn.
+on:
+  push:
+    branches: ["runs/page-words*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: words-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  words:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - run: npm ci --prefix web
+      - run: npx playwright install --with-deps chromium webkit
+        working-directory: web
+      - run: node plant-words.mjs
+        working-directory: web
