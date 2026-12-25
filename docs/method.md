@@ -335,7 +335,10 @@ its shop would see. `cd web && npm ci && npm run dev` opens it. It is not online
 - **The page can't know.** A worker alone loads what people wanted and what the planners know. Until the
   visitor lifts the fog after the last week, it sends the visitor's own shop log. A test plays two games
   with the same record, one of them with 40 more people behind each empty shelf. Up to the end they are
-  equal in every message, in the page's code and in every pixel of the picture.
+  equal in every message, in the page's code and in every pixel of the picture, and an answer takes as
+  long in both.
+- **Starting again replays the same half year.** So whoever has run it before can know what people will
+  want. The page says so beside the button.
 - **The last two weeks.** Their orders would arrive after the end, so weeks 25 and 26 run by themselves.
 - **The same forecast, judged twice.** Each week the planner with view `none` reads the visitor's record
   and forecasts the next three weeks together, as in the study. It expects the season that the same

@@ -88,6 +88,28 @@ test("the planners' bills are those of Python's planners among all 599, at each 
   });
 });
 
+test("what they would have paid without last year's season is what the engine finds too", () => {
+  const known = learned(shop, study);
+  const flat = { ...known };
+  for (const view of VIEWS) {
+    const { levels, seasons } = known[view];
+    flat[view] = { levels, seasons: seasons.map((week) => week.map(() => 1)) };
+  }
+  shop.rows.forEach((product, row) => {
+    const game = createGame(...oneShelf(shop, demand, row), 10, flat);
+    while (!game.over) game.order([1]);
+    const { planners } = game.result();
+    const half = createHalfYear(shop, demand, study, product);
+    while (!half.over) half.play(1);
+    for (const view of VIEWS) {
+      const { left, lost } = planners[view].ledger;
+      const found = { left: sum(left[0]!), missed: sum(lost[0]!) };
+      expect(half.ending().withoutSeason[view], `${product}, ${view}`).toEqual(found);
+    }
+    expect(half.ending().opened).toEqual(study.opened);
+  });
+});
+
 test("with the season of 12 products alone they ordered too much, as docs/method.md says", () => {
   const sales = shop.history.sold.map(sum);
   expect((sales[shop.rows.indexOf("60-23")]! / sum(sales)).toFixed(2)).toBe("0.70");

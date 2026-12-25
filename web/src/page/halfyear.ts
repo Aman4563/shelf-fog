@@ -79,6 +79,8 @@ export function createHalfYear(
           floor: bill(planners.floor),
           "all-sales": bill(planners["all-sales"]),
         },
+        withoutSeason: study.withoutSeason[shop.rows[row]!]!,
+        opened: study.opened,
       };
     },
   };
