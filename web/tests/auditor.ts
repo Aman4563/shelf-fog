@@ -24,8 +24,8 @@ export interface Facts {
   /** Weeks that ended with an empty shelf, and those of them in which somebody wanted more. */
   empty: number;
   hid: number;
-  /** Each forecast for three weeks, and what came in them. */
-  forecasts: { forecast: number; sold: number; wanted: number }[];
+  /** Each forecast for three weeks, and what came in them. Dark ones have a week that ended empty. */
+  forecasts: { forecast: number; sold: number; wanted: number; dark: boolean }[];
   /** Packs that a forecast was off, on average: by what was sold, and by what was wanted. */
   reported: number;
   real: number;
@@ -86,6 +86,7 @@ export function facts(shop: ShopData, demand: DemandData, row: number, orders: n
       forecast: reader.issued[week]![row]!,
       sold: sum(three.map(({ sold }) => sold)),
       wanted: sum(three.map(({ wanted }) => wanted)),
+      dark: three.some(({ left }) => left === 0),
     };
   });
   const off = (by: "sold" | "wanted") =>

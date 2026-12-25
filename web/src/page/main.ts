@@ -257,6 +257,7 @@ async function start(): Promise<void> {
 }
 
 // Another width, larger letters and a font that came late all move the words that the fog leaves free.
-new ResizeObserver(measure).observe($("scene"));
+measure();
+new ResizeObserver(() => requestAnimationFrame(measure)).observe($("scene"));
 void document.fonts.ready.then(measure);
 void start();

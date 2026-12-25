@@ -55,21 +55,15 @@ export function createPicture(): Picture {
   let place: Layout;
 
   function measure(weeks: number) {
+    // The style sheet shows one long shelf on a wide page, and two on a narrow one.
+    const shown = (kind: string) =>
+      [...$("boards").querySelectorAll<HTMLElement>(kind)].filter((part) => part.offsetHeight > 0);
+    const [rooms, rails] = [shown(".room"), shown(".rail")];
     const width = scene.clientWidth;
-    const wide = width >= 960;
-    const shelves = wide ? 1 : 2;
-    const holder = $("boards");
-    if (holder.children.length !== 2 * shelves) {
-      holder.replaceChildren();
-      for (let i = 0; i < shelves; i++) {
-        holder.append(el("div", { class: "room" }), el("div", { class: "rail" }));
-      }
-    }
-    const rooms = [...holder.querySelectorAll<HTMLElement>(".room")];
-    const rails = [...holder.querySelectorAll<HTMLElement>(".rail")];
+    const wide = rooms.length === 1;
     const gutter = parseFloat(getComputedStyle($("words")).paddingLeft);
     const past = wide ? WEEKS_BEFORE : 0;
-    const each = weeks / shelves;
+    const each = weeks / rooms.length;
     const { left, top } = scene.getBoundingClientRect();
     const pitch = (width - 2 * gutter) / (each + past);
     place = {

@@ -13,7 +13,7 @@ export interface Keeper {
 }
 
 /** A worker that has answered before does so within moments. The files of a new one may take longer. */
-const PATIENCE = { fresh: 10_000, known: 3_000 };
+const PATIENCE = { fresh: 10_000, known: 5_000 };
 
 export function createKeeper(product: string | null): Keeper {
   let worker: Worker | null = null;
