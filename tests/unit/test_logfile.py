@@ -151,6 +151,10 @@ def whole(name: str, value: object) -> Callable[[Log], None]:
 
 
 THIS, HERE = 'row "1-0"', f"in the week of {DAY}"
+BARE = (
+    f"{THIS} had nothing to sell {HERE}, "
+    'so it needs a 1 there under "ended_empty" and under "nothing_to_sell"'
+)
 UNITS = "not a whole number from 0 to 1,000,000,000"
 WRONG: dict[str, tuple[Callable[[Log], None], str]] = {
     # Weeks.
@@ -280,13 +284,14 @@ WRONG: dict[str, tuple[Callable[[Log], None], str]] = {
         noted(shelf=[3], transit=[2, 9], sold=5),
         f"{THIS} sold 5 {HERE}, which is all it had, but its shelf isn't marked as empty",
     ),
+    "nothing there and no mark": (noted(shelf=[0], transit=[0, 9], sold=0), BARE),
     "nothing there, and only marked as empty": (
         noted(shelf=[0], transit=[0, 9], sold=0, ended_empty=1),
-        f"{THIS} had nothing to sell {HERE}, but the week isn't marked so",
+        BARE,
     ),
-    "nothing there and no mark": (
-        noted(shelf=[0], transit=[0, 9], sold=0),
-        f"{THIS} had nothing to sell {HERE}, but its shelf isn't marked as empty",
+    "nothing there, and not marked as empty": (
+        noted(shelf=[0], transit=[0, 9], sold=0, nothing_to_sell=1),
+        BARE,
     ),
     # Marks that contradict something else.
     "sold without a record": (
@@ -338,7 +343,8 @@ def test_a_log_without_its_marks_is_refused(right: Log, tmp_path: Path) -> None:
     assert any(right[name] != none[name] for name in none)
     path = tmp_path / "log.json"
     path.write_text(json.dumps(right | none))
-    with pytest.raises(LogError, match="but its shelf isn't marked as empty") as caught:
+    said = "its shelf isn't marked as empty|it needs a 1 there under"
+    with pytest.raises(LogError, match=said) as caught:
         read_log(path)
     assert_refused(path, str(caught.value), tmp_path)
 

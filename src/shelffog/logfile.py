@@ -221,7 +221,12 @@ def _refuse_contradictions(
             "has sales or an empty shelf in the week of {day}, which is marked as not observed",
         ),
         (
-            (nothing | sold_all & (sold == 0)) & ~empty,
+            sold_all & (sold == 0) & ~(empty & nothing),
+            'had nothing to sell in the week of {day}, so it needs a 1 there under "ended_empty" '
+            'and under "nothing_to_sell"',
+        ),
+        (
+            nothing & ~empty,
             "had nothing to sell in the week of {day}, but its shelf isn't marked as empty",
         ),
         (
@@ -236,10 +241,6 @@ def _refuse_contradictions(
         (
             is_open[:, :-1] & (sold > there[:, :-1]),
             "sold {sold} in the week of {day}, but had only {there} to sell",
-        ),
-        (
-            sold_all & (sold == 0) & ~nothing,
-            "had nothing to sell in the week of {day}, but the week isn't marked so",
         ),
     ]:
         for row, week in np.argwhere(wrong)[:1].tolist():
