@@ -22,20 +22,31 @@ const demand = bundledDemand();
 const ROW = shop.rows.indexOf("4-124");
 const ORDERS = [12, 0, 25, 6, 9, 14, 30, 0, 8, 12, 12, 3, 18, 20, 5, 5, 16, 11, 0, 13, 22, 9, 12, 10];
 
-/** Keeps every message that a worker sends. */
+/** Keeps every message that a worker sends, and how many milliseconds each answer took. */
 function listen(): void {
-  const heard: string[] = [];
+  const [heard, waits]: [string[], number[]] = [[], []];
   const Real = window.Worker;
   window.Worker = class extends Real {
+    asked = 0;
     constructor(address: string | URL, options?: WorkerOptions) {
       super(address, options);
-      this.addEventListener("message", ({ data }) => heard.push(JSON.stringify(data)));
+      this.addEventListener("message", ({ data }) => {
+        waits.push(performance.now() - this.asked);
+        heard.push(JSON.stringify(data));
+      });
+    }
+    override postMessage(message: unknown): void {
+      this.asked = performance.now();
+      super.postMessage(message);
     }
   };
-  Object.assign(window, { heard });
+  Object.assign(window, { heard, waits });
 }
 const heard = (page: Page) =>
   page.evaluate(() => (window as unknown as { heard: string[] }).heard);
+const waits = (page: Page) =>
+  page.evaluate(() => (window as unknown as { waits: number[] }).waits);
+const middle = (list: number[]) => list.toSorted((a, b) => a - b)[Math.floor(list.length / 2)]!;
 
 /** On a phone the page scrolls gently after an order. Waits until it stands still, and says where. */
 const standing = (page: Page) =>
@@ -49,13 +60,9 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
     browser,
   }) => {
     const more = structuredClone(demand.wanted);
-    let changed = 0;
-    byHand(shop, demand, ROW, ORDERS).forEach(({ left }, week) => {
-      if (left > 0) return;
-      more[ROW]![week]! += 40;
-      changed++;
-    });
-    expect(changed).toBeGreaterThan(5);
+    const empty = byHand(shop, demand, ROW, ORDERS).flatMap(({ left }, week) => (left ? [] : [week]));
+    for (const week of empty) more[ROW]![week]! += 40;
+    expect(empty.length).toBeGreaterThan(5);
 
     const visit = async (site: Site) => {
       const page = await (await browser.newContext({ viewport })).newPage();
@@ -82,6 +89,12 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
     expect(await standing(b)).toBe(await standing(a));
     const [seenA, seenB] = [await a.screenshot({ fullPage: true }), await b.screenshot({ fullPage: true })];
     expect(seenB.equals(seenA)).toBe(true);
+    // Nor does an answer take longer when more was missed: a visitor could feel that. The first answer
+    // comes before any order. A single one can be late, the middle one of so many can't.
+    const [soon, late] = [await waits(a), await waits(b)].map((all) =>
+      middle(empty.filter((week) => week < 24).map((week) => all[week + 1]!)),
+    );
+    expect(Math.abs(late! - soon!), "milliseconds between two answers").toBeLessThan(50);
     // Only the shop's own log was ever sent, and it knows no demand.
     for (const message of await heard(a)) {
       const { id, log, ending, ...rest } = JSON.parse(message);
@@ -103,7 +116,7 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
     await liftFog(b);
     expect(await pixels(b)).not.toBe(await pixels(a));
     const wanted = Number((await a.locator("#head").innerText()).match(/\d+/)![0]);
-    await expect(b.locator("#head")).toContainText(`People wanted ${wanted + 40 * changed}.`);
+    await expect(b.locator("#head")).toContainText(`People wanted ${wanted + 40 * empty.length}.`);
     for (const site of sites) site.close();
   });
 }

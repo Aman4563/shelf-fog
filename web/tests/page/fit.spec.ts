@@ -177,7 +177,91 @@ test("with a visitor's own few colours, nothing is told by a lost fill", async (
   expect(new Set([held, lost, behind]).size).toBe(3);
   const [chosen, other] = await fills(".stops span");
   expect(chosen).not.toBe(other);
+  // The line of the forecast, and the dash that explains it, stand out from what lies behind them.
+  const lines = await page.locator(".half").evaluateAll((halves) =>
+    halves.map((half) => ({
+      behind: getComputedStyle(half).backgroundColor,
+      between: getComputedStyle(half).backgroundImage,
+      line: getComputedStyle(half.querySelector(".zero")!).fill,
+      dash: getComputedStyle(half.querySelector(".line")!, "::before").backgroundColor,
+      words: getComputedStyle(half).color,
+    })),
+  );
+  expect(lines).toHaveLength(2);
+  for (const { behind, between, line, dash, words } of lines) {
+    expect([line, dash]).toEqual([words, words]);
+    expect(words).not.toBe(behind);
+    expect(between).toBe("none");
+  }
 });
+
+test("whoever is in a hurry gets from the top to the one-minute part, and back to the game", async ({
+  open,
+  page,
+}) => {
+  await page.setViewportSize(PHONE);
+  await open();
+  await order(page, 5);
+  const link = page.getByRole("link", { name: "What is this?" });
+  await link.scrollIntoViewIfNeeded();
+  await link.click();
+  const minute = page.getByRole("heading", { name: "If you have one minute" });
+  await expect(minute).toBeInViewport({ ratio: 1 });
+  await expect(page.locator("#go")).not.toBeInViewport(); // the order bar doesn't lie above it
+  await page.goBack();
+  await expect(link).toBeInViewport();
+  await expect(page.locator("#ask")).toContainText("Order for week 4");
+});
+
+for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE })) {
+  test(`the words above the shelf can be read on a ${name}, whatever lies behind them`, async ({
+    open,
+    page,
+  }) => {
+    await page.setViewportSize(viewport);
+    await open();
+    /** The least contrast between each text and the picture behind it. */
+    const contrasts = () =>
+      page.evaluate(() => {
+        const view = document.querySelector<HTMLCanvasElement>("#view")!;
+        const pen = view.getContext("2d")!;
+        const [at, dots] = [view.getBoundingClientRect(), view.width / view.clientWidth];
+        const light = (colour: Iterable<number>) =>
+          [...colour]
+            .slice(0, 3)
+            .map((part) => part / 255)
+            .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
+            .reduce((all, part, i) => all + part * [0.2126, 0.7152, 0.0722][i]!, 0);
+        const parts = [...document.querySelectorAll<HTMLElement>(".mark, .what, .banner, #head, .lead")];
+        return parts
+          .filter((part) => part.offsetHeight > 0)
+          .map((part) => {
+            const box = part.getBoundingClientRect();
+            const area = [box.left - at.left, box.top - at.top, box.width, box.height];
+            const { data } = pen.getImageData(...(area.map((n) => Math.round(n * dots)) as [number, number, number, number]));
+            const ink = light(getComputedStyle(part).color.match(/[\d.]+/g)!.map(Number));
+            let least = 21;
+            for (let i = 0; i < data.length; i += 4) {
+              const [dark, bright] = [ink, light(data.subarray(i, i + 3))].sort((a, b) => a - b);
+              least = Math.min(least, (bright! + 0.05) / (dark! + 0.05));
+            }
+            return { words: part.textContent!.slice(0, 30), least };
+          });
+      });
+    const readable = async (parts: number) => {
+      const found = await contrasts();
+      expect(found).toHaveLength(parts);
+      for (const { words, least } of found) expect(least, words).toBeGreaterThanOrEqual(4.5);
+    };
+    await readable(5);
+    for (let week = 0; week < 6; week++) await order(page, 0);
+    await readable(5);
+    await page.locator("#rush").click();
+    await expect(page.locator("#go")).toHaveText("Lift the fog");
+    await liftFog(page);
+    await readable(6);
+  });
+}
 
 test("nothing moves when a visitor asks for that", async ({ open, page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });

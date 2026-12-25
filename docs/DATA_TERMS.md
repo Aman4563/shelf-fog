@@ -29,8 +29,9 @@ simulated shop charges what the publisher's does.
 to the week of 10 April 2023, under the same licence. We changed them in this way: we chose rows,
 left out later weeks, and wrote the sales of weeks marked as out of stock as 0, with a mark. A third
 file holds what one of all 599 pairs sold in each week, on average. From 17 October 2022 on, these are
-the sales of [simulated shops](method.md#the-shop-in-the-browser). The files themselves name the source
-and the rule that chose the rows.
+the sales of [simulated shops](method.md#the-shop-in-the-browser). It also holds what such shops left
+over and missed in half a year, summed over 573 pairs. The files themselves name the source and the rule
+that chose the rows.
 [`scripts/make_bundle.py`](../scripts/make_bundle.py) makes them again, and a test compares. The rule
 reads only the sales before the game and which weeks have no usable record, never a planner's result.
 The study had already run its planners on all 599 rows over these weeks.

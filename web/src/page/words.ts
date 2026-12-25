@@ -2,6 +2,7 @@
  * Every sentence that depends on the game. Each one follows from the numbers it is given, so none of
  * them takes for granted who paid less or whether anything was missed.
  */
+import type { View } from "../engine/game";
 import { judged, meanError, totals, weeksOf } from "./account";
 import type { Bill, Ending, ShelfLog } from "./messages";
 
@@ -99,8 +100,20 @@ const PEOPLE = {
     name: "Planner that corrects sold-out weeks",
     about: "counts them as at least what it expected",
   },
-  "all-sales": { name: "Planner shown everything", about: "no shop has this" },
+  "all-sales": {
+    name: "Planner that also sees missed sales",
+    about: "week by week, afterwards; no shop can",
+  },
 };
+const PLANNERS: View[] = ["none", "floor", "all-sales"];
+
+/** What a bill comes to at one price of a missed sale. All prices are tenths of a euro. */
+const costs =
+  (lostSale: number, holdCost: number) =>
+  ({ left, missed }: Bill): number =>
+    holdCost * left + lostSale * missed;
+/** Under 3% apart it hardly matters who paid less. */
+const close = (gap: number, all: number) => 100 * Math.abs(gap) < 3 * all;
 
 /** What each of the four paid, at one price of a missed sale. Prices are tenths of a euro. */
 export function bills(ending: Ending, lostSale: number, holdCost: number) {
@@ -117,18 +130,85 @@ export function bills(ending: Ending, lostSale: number, holdCost: number) {
   });
 }
 
-/** Does believing the record matter at this price? Under 3% it hardly does. */
-export function answer(ending: Ending, lostSale: number, holdCost: number): string {
-  const cost = ({ left, missed }: Bill) => holdCost * left + lostSale * missed;
-  const [none, all] = [cost(ending.bills.none), cost(ending.bills["all-sales"])];
+/** Does believing the record matter at this price, on this shelf? */
+export function answer({ bills }: Ending, lostSale: number, holdCost: number): string {
+  const [none, all] = [bills.none, bills["all-sales"]].map(costs(lostSale, holdCost)) as [number, number];
   const gap = none - all;
   if (gap === 0) {
-    return "Here it makes no difference: the planner that believes its record paid exactly as much as the one shown everything.";
+    return "Here it makes no difference: the planner that believes its record paid exactly as much as the one that also sees missed sales.";
   }
-  if (100 * Math.abs(gap) < 3 * all) {
-    return "Here it hardly matters: the planner that believes its record paid about as much as the one shown everything.";
+  if (close(gap, all)) {
+    return "Here it hardly matters: the planner that believes its record paid about as much as the one that also sees missed sales.";
   }
   return gap > 0
-    ? `Believing the record cost ${euro(gap)} more than being shown everything.`
-    : `Believing the record even cost ${euro(-gap)} less than being shown everything.`;
+    ? `Believing the record cost ${euro(gap)} more than also seeing the missed sales.`
+    : `Believing the record even cost ${euro(-gap)} less than also seeing the missed sales.`;
+}
+
+/** Said only if it is so. In every other case the bars say enough. */
+export function won({ bills }: Ending, lostSale: number, holdCost: number): string {
+  const cost = costs(lostSale, holdCost);
+  const least = PLANNERS.every((view) => cost(bills.you) < cost(bills[view]));
+  return least ? "You paid less than all three planners." : "";
+}
+
+/** How bills compare with another one, by their differences to it in whole percent. */
+function compared(differences: readonly number[]): string {
+  const [low, high] = [Math.min(...differences), Math.max(...differences)];
+  if (low === 0 && high === 0) return "about as much as";
+  if (low < 0 && high > 0) return `between ${-low}% less and ${high}% more than`;
+  const [from, to, way] = low < 0 ? [-high, -low, "less"] : [low, high, "more"];
+  return `${from === to ? "" : `${from}% to `}${to}% ${way} than`;
+}
+
+/** One shelf in its place: what each way to order cost on all shelves of the first morning together. */
+export function everywhere({ opened }: Ending, lostSale: number, holdCost: number) {
+  const cost = costs(lostSale, holdCost);
+  const same = cost(opened.sameOrder);
+  const planners = PLANNERS.map((view) => ({ ...PEOPLE[view], paid: cost(opened.planners[view]) }));
+  const whole = (tenths: number) => `€${Math.round(tenths / 10).toLocaleString("en-US")}`;
+  const differences = planners.map(({ paid }) => Math.round((100 * (paid - same)) / same));
+
+  const [none, all] = [cost(opened.planners.none), cost(opened.planners["all-sales"])];
+  const gap = none - all;
+  const percent = ((100 * Math.abs(gap)) / all).toFixed(1);
+  const believing =
+    percent === "0.0"
+      ? "cost about as much as"
+      : gap > 0
+        ? `cost ${percent}% more than`
+        : `even cost ${percent}% less than`;
+  return {
+    title: `All ${opened.shelves} shelves that opened that morning`,
+    text:
+      `One shelf can be luck. Over all of them, the planners paid ${compared(differences)} the same ` +
+      `order every week. What the record hides ${close(gap, all) ? "hardly " : ""}mattered: believing ` +
+      `the record ${believing} also seeing the missed sales.`,
+    rows: [
+      {
+        name: "The same order every week",
+        about: "each shelf its own past average, as the button proposes",
+        cost: whole(same),
+      },
+      ...planners.map(({ name, about, paid }) => ({ name, about, cost: whole(paid) })),
+    ],
+  };
+}
+
+/** What last year's season did to the planners, which had expected it again. */
+export function seasonal({ bills, withoutSeason, opened }: Ending, lostSale: number, holdCost: number): string {
+  const cost = costs(lostSale, holdCost);
+  const dearer = (paid: Record<View, Bill>, without: Record<View, Bill>) =>
+    ["none", "one", "two", "all three"][
+      PLANNERS.filter((view) => cost(paid[view]) > cost(without[view])).length
+    ]!;
+  const here = dearer(bills, withoutSeason);
+  const all = dearer(opened.planners, opened.withoutSeason);
+  if (here === all) {
+    return `This half year that cost ${all} of them more than expecting no season, here and over all ${opened.shelves} shelves.`;
+  }
+  return (
+    `Over all ${opened.shelves} shelves, that cost ${all} of them more this half year than expecting no ` +
+    `season. Here it cost ${here} of them more.`
+  );
 }
