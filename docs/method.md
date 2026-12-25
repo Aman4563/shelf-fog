@@ -583,7 +583,8 @@ every week, once the forecast has learned its low sales.
   `empty` went off more often in the year after, and all four numbers more often than the 5 allowed. The
   latter held for 18 and 20 weeks too.
 - **How little these alarms notice** was measured with the older levels. Nothing here shows that the new
-  ones do better.
+  ones do better. What the rule above says about alarms and refits in made-up shops was found with the
+  older look back too, so `tests/support/rehearsal.py` gives other figures now.
 
 **The levels** were then set in a run of its own. `empty` goes off above 6.37 with the trees, where a
 shelf can reach 7.737, and above 6.898 with the moving average, where it can reach 7.864. `eval/alarms.py`
