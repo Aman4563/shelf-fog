@@ -4,7 +4,7 @@ What does an empty shelf hide from a shop?
 
 When a product sells out, the shop records what it sold, not what people wanted. A stock planner that learns from those records orders less, sells out again and learns less again. This project measures what that costs and which fix is worth paying for, on real sales.
 
-> **Status:** in development. One result is published so far: a [training loss that knows what an empty shelf means](docs/censored-loss.md) was not shown to help, in two runs.
+> **Status:** in development. Two results are published so far. A [training loss that knows what an empty shelf means](docs/censored-loss.md) was not shown to help, in two runs. Whether a model should [learn anew when an alarm goes off](docs/alarms.md) stays open, because the alarm hardly went off. And none of four numbers that a shop could watch was shown to follow what a planner loses by not seeing all sales.
 
 ## What is here today
 
@@ -40,7 +40,32 @@ Too few of its rows are complete enough to build results on: see the
 [How the shop works](docs/method.md) explains the rules, what a planner may see and how that is
 checked.
 
-There is also a page on which you run one shelf for half a year, on real sales, and see only what the
+## One week after another
+
+A weekly job can call a planner on a shop's own log. No real shop's log is here. So the first line writes
+the log of a **simulated** shop, where people want what was recorded as sold. The second one orders from
+it:
+
+```sh
+uv run python eval/shop_log.py
+uv run shelffog run --until 2022-06-06
+```
+
+There is one file per week in `.cache/shop/weeks/`. It says what to order, whether the trees have learned
+anew, which rows raise an alarm and what the alarm suspects, and which version wrote it. A second call
+gives the same files again. If one would come out differently, the command stops and overwrites nothing.
+So a log with a new product needs a new folder. Only the form of a log is checked, not whether its weeks
+and units add up.
+
+The trees learn every 13 weeks. Alarms are for a person to read and change no order. One of the four
+numbers behind them is mute: `empty`, the share of weeks that sold out, can't raise an alarm here,
+because its level lies just out of reach. [Their page](docs/alarms.md) says why, and how little these
+alarms notice. With `--planner trees/floor/share/from-1.0/on-alarms`, the trees learn anew by alarms
+instead, which wasn't shown to be better.
+
+## In the browser
+
+There is a page on which you run one shelf for half a year, on real sales, and see only what the
 shop sees. The shop and three of the planners run [in your browser](docs/method.md#the-shop-in-the-browser),
 and every number equals Python's. It is not online yet:
 

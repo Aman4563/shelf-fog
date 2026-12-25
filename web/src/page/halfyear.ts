@@ -1,16 +1,12 @@
 /**
- * One visitor's half year. They order one of the shop's 12 products, the other eleven get their past
- * average. Until the last week was played, it gives out the visitor's own shop log and nothing else.
+ * One visitor's half year with one shelf. Until the last week was played, it gives out the visitor's own
+ * shop log and nothing else.
  */
-import {
-  createGame,
-  type DemandData,
-  type Ledger,
-  type ShopData,
-} from "../engine/game";
+import { createGame, type DemandData, type Ledger, type ShopData } from "../engine/game";
 import { newPlanner, planOrder } from "../engine/planner";
 import type { Bill, Ending, ShelfLog } from "./messages";
-import { openingRow, pastAverage, soldBefore } from "./products";
+import { oneShelf, openingRow, soldBefore } from "./products";
+import { learned, type StudyData } from "./study";
 
 export interface HalfYear {
   readonly over: boolean;
@@ -26,26 +22,26 @@ const total = (values: readonly number[]) => values.reduce((a, b) => a + b, 0);
 export function createHalfYear(
   shop: ShopData,
   demand: DemandData,
+  study: StudyData,
   product: string | null,
 ): HalfYear {
   const named = shop.rows.indexOf(product ?? "");
   const row = named < 0 ? openingRow(shop) : named;
-  const averages = shop.rows.map((_, i) => pastAverage(shop, i));
+  const known = learned(shop, study);
 
-  // One game for each price of a missed sale. The visitor's shop is the same in all of them. The
-  // planners aim at another share of empty shelves for each price, so each price has its own run.
+  // The planners order the same at each price of a missed sale, so one game does for all of them.
   const { lostSaleCosts, startLevel, targets, window } = shop.settings;
-  const games = lostSaleCosts.map((cost) => createGame(shop, demand, cost));
-  const game = games[0]!;
+  const price = lostSaleCosts[0]!;
+  const game = createGame(...oneShelf(shop, demand, row), price, known);
 
-  // Reads the visitor's record and forecasts from it. Its orders reach no shop, so the level and
-  // the target don't matter.
-  const target = targets[String(lostSaleCosts[0])]!;
-  let reader = newPlanner("none", { window, startLevel, target });
+  // Reads the visitor's record and forecasts from it. It believes the record, so it expects the season
+  // of the planner that does. Its orders reach no shop, so the level and the target don't matter.
+  const target = targets[String(price)]!;
+  let reader = newPlanner("none", { window, startLevel, target }, known.none);
 
   const bill = ({ ledger }: { ledger: Ledger }): Bill => ({
-    left: total(ledger.left[row]!),
-    missed: total(ledger.lost[row]!),
+    left: total(ledger.left[0]!),
+    missed: total(ledger.lost[0]!),
   });
 
   return {
@@ -55,14 +51,13 @@ export function createHalfYear(
     play(units) {
       if (game.over) throw new Error("the half year is over");
       reader = planOrder(reader, game.log()).planner;
-      const order = averages.map((average, i) => (i === row ? units : average));
-      for (const one of games) one.order(order);
+      game.order([units]);
     },
     log() {
       const log = game.log();
-      const played = <T>(part: readonly (readonly T[])[]): T[] => part[row]!.slice(log.since);
+      const played = <T>(part: readonly (readonly T[])[]): T[] => part[0]!.slice(log.since);
       return {
-        product: shop.rows[row]!,
+        product: log.rows[0]!,
         weeks: game.weeks,
         before: soldBefore(shop, row),
         sold: played(log.sold),
@@ -74,17 +69,16 @@ export function createHalfYear(
       };
     },
     ending() {
-      const results = games.map((one) => one.result());
+      const { wanted, visitor, planners } = game.result();
       return {
-        wanted: results[0]!.wanted[row]!,
-        forecast: reader.issued.map((units) => units[row]!),
-        bills: results.map(({ visitor, planners }, i) => ({
-          lostSale: lostSaleCosts[i]!,
+        wanted: wanted[0]!,
+        forecast: reader.issued.map((units) => units[0]!),
+        bills: {
           you: bill(visitor),
           none: bill(planners.none),
           floor: bill(planners.floor),
           "all-sales": bill(planners["all-sales"]),
-        })),
+        },
       };
     },
   };

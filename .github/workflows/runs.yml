@@ -2,12 +2,13 @@ name: Runs
 
 # The heavy runs of the evaluation. Each one uses a single free machine, so everything that is
 # compared comes from the same one. A push to runs/rounds-* chooses on the tuning year how long the
-# count trees learn, and one to runs/tune-* the other settings. A push to runs/grid-* plays the
-# validation year. Logs and files are open to everyone: the logs show what is done and never what it
-# costs, and only eval/pack.py fills the folder that is kept.
+# count trees learn, one to runs/tune-* the other settings, and one to runs/alarms-* the levels at
+# which an alarm goes off. A push to runs/grid-* plays the validation year, and one to runs/refits-*
+# plays it with planners that learn anew at other times. Logs and files are open to everyone: the logs
+# show what is done and never what it costs, and only eval/pack.py fills the folder that is kept.
 on:
   push:
-    branches: ["runs/rounds-*", "runs/tune-*", "runs/grid-*"]
+    branches: ["runs/rounds-*", "runs/tune-*", "runs/grid-*", "runs/alarms-*", "runs/refits-*"]
 
 permissions:
   contents: read
@@ -61,6 +62,17 @@ jobs:
           echo $PARTS | xargs -n 1 -P 3 uv run python eval/grid.py --only
           uv run python eval/grid.py
           uv run python eval/pack.py grid "$RUNNER_TEMP/out"
+      - name: Set the alarm levels on the tuning year
+        if: startsWith(github.ref_name, 'runs/alarms-')
+        run: |
+          uv run python eval/alarms.py
+          uv run python eval/pack.py alarms "$RUNNER_TEMP/out"
+      - name: Play the validation year with planners that learn anew at other times
+        if: startsWith(github.ref_name, 'runs/refits-')
+        run: |
+          echo 1/3 2/3 3/3 | xargs -n 1 -P 3 uv run python eval/refits.py --part
+          uv run python eval/refits.py
+          uv run python eval/pack.py refits "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: results

@@ -104,9 +104,9 @@ const PEOPLE = {
 
 /** What each of the four paid, at one price of a missed sale. Prices are tenths of a euro. */
 export function bills(ending: Ending, lostSale: number, holdCost: number) {
-  const paid = ending.bills.find((one) => one.lostSale === lostSale)!;
   return (Object.keys(PEOPLE) as (keyof typeof PEOPLE)[]).map((who) => {
-    const [left, missed] = [holdCost * paid[who].left, lostSale * paid[who].missed];
+    const bill = ending.bills[who];
+    const [left, missed] = [holdCost * bill.left, lostSale * bill.missed];
     return {
       ...PEOPLE[who],
       left,
@@ -119,11 +119,13 @@ export function bills(ending: Ending, lostSale: number, holdCost: number) {
 
 /** Does believing the record matter at this price? Under 3% it hardly does. */
 export function answer(ending: Ending, lostSale: number, holdCost: number): string {
-  const paid = ending.bills.find((one) => one.lostSale === lostSale)!;
   const cost = ({ left, missed }: Bill) => holdCost * left + lostSale * missed;
-  const [none, all] = [cost(paid.none), cost(paid["all-sales"])];
+  const [none, all] = [cost(ending.bills.none), cost(ending.bills["all-sales"])];
   const gap = none - all;
-  if (gap === 0 || 100 * Math.abs(gap) < 3 * all) {
+  if (gap === 0) {
+    return "Here it makes no difference: the planner that believes its record paid exactly as much as the one shown everything.";
+  }
+  if (100 * Math.abs(gap) < 3 * all) {
     return "Here it hardly matters: the planner that believes its record paid about as much as the one shown everything.";
   }
   return gap > 0

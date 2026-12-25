@@ -1,5 +1,6 @@
 """What is written down about a run, checked against the shop itself."""
 
+import json
 import platform
 import subprocess
 from dataclasses import replace
@@ -20,6 +21,7 @@ from eval.measure import (
     machine,
     measure,
     processor,
+    settings_of,
     stamp,
 )
 from shelffog.level import WEEKLY, FixedLevel
@@ -216,6 +218,41 @@ def test_a_stamp_depends_on_the_settings_that_the_planner_uses(
         monkeypatch.setattr("eval.measure.read_settings", lambda changed=changed: changed)
         after = [stamp(short_run(name), study) for name in names]
         assert [one == two for one, two in zip(before, after, strict=True)] == same
+
+
+def test_only_the_ways_that_go_by_alarms_depend_on_their_levels(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from support.planners import SETTINGS
+
+    study, base = made_up(), "trees/floor/share/from-1.0"
+    names = [base, f"{base}/every-4", f"{base}/on-alarms", f"{base}/at-every-alarm"]
+    before = [stamp(short_run(name), study) for name in names]
+    assert len(set(before)) == 4
+    levels = replace(SETTINGS.alarms["trees"], together={"sales": (-1.0, 1.0)})
+    for changed in (
+        replace(SETTINGS, alarms={**SETTINGS.alarms, "trees": levels}),
+        replace(SETTINGS, spread=0.6),
+    ):
+        monkeypatch.setattr("eval.measure.read_settings", lambda changed=changed: changed)
+        after = [stamp(short_run(name), study) for name in names]
+        same = [one == two for one, two in zip(before, after, strict=True)]
+        assert same == [True, True, False, False]
+    # What is written down is what a file can hold.
+    found = settings_of(short_run(names[2]))
+    assert json.loads(json.dumps(found)) == found
+    assert found["alarms"]["usual"] == {"scale": 0.8, "power": 0.7}
+
+
+def test_a_result_says_when_the_planner_learned_and_what_else_was_asked_for() -> None:
+    study = made_up()
+    result = measure(
+        short_run("trees/floor/share/from-1.0"),
+        study,
+        more=lambda done, ledger: {"weeks": done.log.now, "cost": int(ledger.cost.sum())},
+    )
+    assert result["refits"] == [0, 13]
+    assert result["weeks"] == 26 and isinstance(result["cost"], int)
 
 
 def test_a_result_holds_the_level_of_each_scored_week() -> None:

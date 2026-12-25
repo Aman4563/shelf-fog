@@ -1,32 +1,68 @@
 /** What the worker holds: one visitor's half year. Until it is over, it gives out log fields only. */
 import { expect, test } from "@playwright/test";
 
+import { createGame } from "../src/engine/game";
 import { judged, meanError } from "../src/page/account";
 import { createHalfYear } from "../src/page/halfyear";
-import { bundledDemand, bundledShop, game12, pageGames, VIEWS } from "./data";
+import { oneShelf } from "../src/page/products";
+import { learned } from "../src/page/study";
+import { bundledDemand, bundledShop, bundledStudy, game12, pageGames, VIEWS } from "./data";
+import { logged } from "./play";
 import { byHand, WAYS } from "./ways";
 
 const shop = bundledShop();
 const demand = bundledDemand();
+const study = bundledStudy();
 const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
 const all26 = (orders: number[]) => [...orders, 0, 0];
+
+test("each planner does for its one shelf what it does among all 599, at each price", () => {
+  const games = game12();
+  expect(games.map(({ lost }) => lost)).toEqual(shop.settings.lostSaleCosts);
+  for (const { lost, amongAll } of games) {
+    shop.rows.forEach((product, row) => {
+      const game = createGame(...oneShelf(shop, demand, row), lost, learned(shop, study));
+      while (!game.over) game.order([1]);
+      const { planners } = game.result();
+      for (const view of VIEWS) {
+        const [here, there] = [planners[view], amongAll[view]];
+        const what = `${product}, ${view}, lost sale at ${lost}`;
+        expect(here.forecast, `${what}: forecast, to the last bit`).toEqual([there.forecast[row]]);
+        expect(here.level, `${what}: level`).toEqual(there.level);
+        for (const [part, mine] of Object.entries(logged(here.log))) {
+          expect(mine, `${what}: ${part}`).toEqual([there.log[part as keyof typeof there.log][row]]);
+        }
+        for (const part of ["left", "lost", "cost"] as const) {
+          expect(here.ledger[part], `${what}: ${part}`).toEqual([there.ledger[part][row]]);
+        }
+      }
+    });
+  }
+});
+
+test("each morning's season is the one that the study's planner had, to the last bit", () => {
+  const found = learned(shop, study);
+  for (const { amongAll } of game12()) {
+    for (const view of VIEWS) expect(found[view].seasons, view).toEqual(amongAll[view].season);
+  }
+});
 
 test("each product's half year equals Python's, to the last bit of every forecast", () => {
   const games = pageGames();
   expect(games.map((game) => game.product)).toEqual(shop.rows);
   for (const game of games) {
-    const half = createHalfYear(shop, demand, game.product);
+    const half = createHalfYear(shop, demand, study, game.product);
     for (const units of game.orders) half.play(units);
     expect(half.log().sold).toEqual(game.sold);
     const { forecast, bills } = half.ending();
     expect(forecast).toEqual(game.forecast);
-    for (const { you } of bills) expect(you).toEqual({ left: game.left, missed: game.missed });
+    expect(bills.you).toEqual({ left: game.left, missed: game.missed });
   }
 });
 
 test("the forecast's error is what the study's own function measures", () => {
   for (const game of pageGames()) {
-    const half = createHalfYear(shop, demand, game.product);
+    const half = createHalfYear(shop, demand, study, game.product);
     for (const units of game.orders) half.play(units);
     const forecasts = judged(half.log(), half.ending());
     expect(forecasts).toHaveLength(game.forecasts);
@@ -36,36 +72,37 @@ test("the forecast's error is what the study's own function measures", () => {
   }
 });
 
-test("the planners' bills are those of Python's planners, at each price of a missed sale", () => {
+test("the planners' bills are those of Python's planners among all 599, at each price", () => {
+  const games = game12();
   shop.rows.forEach((product, row) => {
-    const half = createHalfYear(shop, demand, product);
+    const half = createHalfYear(shop, demand, study, product);
     while (!half.over) half.play(1);
     const { bills } = half.ending();
-    expect(bills.map((bill) => bill.lostSale)).toEqual(game12().map((game) => game.lost));
-    game12().forEach(({ planners }, i) => {
-      for (const view of ["none", "floor", "all-sales"] as const) {
-        const { left, lost } = planners[view].ledger;
-        expect(bills[i]![view]).toEqual({ left: sum(left[row]!), missed: sum(lost[row]!) });
+    for (const { lost: price, amongAll } of games) {
+      for (const view of VIEWS) {
+        const { left, lost } = amongAll[view].ledger;
+        const theirs = { left: sum(left[row]!), missed: sum(lost[row]!) };
+        expect(bills[view], `${product}, ${view}, lost sale at ${price}`).toEqual(theirs);
       }
-    });
+    }
   });
 });
 
-test("the planners order more here than among the study's 599 shelves, and the season is why", () => {
-  const [most, ...others] = shop.history.sold.map(sum).sort((a, b) => b - a);
-  expect(most).toBeGreaterThan(sum(others));
+test("with the season of 12 products alone they ordered too much, as docs/method.md says", () => {
+  const sales = shop.history.sold.map(sum);
+  expect((sales[shop.rows.indexOf("60-23")]! / sum(sales)).toFixed(2)).toBe("0.70");
   const opening = shop.rows.indexOf("4-124");
   for (const { lost, planners, amongAll } of game12()) {
     for (const view of VIEWS) {
-      const [here, there] = [planners[view], amongAll[view]];
+      const [alone, among] = [planners[view], amongAll[view]];
       // The rows of a shop share the season and the level, and nothing else. The level is the same.
-      expect(here.level).toEqual(there.level);
-      here.log.ordered.map(sum).forEach((units, row) => {
+      expect(alone.level).toEqual(among.level);
+      alone.log.ordered.forEach((units, row) => {
         const what = `${shop.rows[row]}, ${view}, lost sale at ${lost}`;
-        expect(units, what).toBeGreaterThan(there.units[row]!);
+        expect(sum(units), what).toBeGreaterThan(sum(among.log.ordered[row]!));
       });
-      // "On 4-124 they pay about three times as much", says docs/method.md.
-      expect(Math.round(sum(here.ledger.cost[opening]!) / there.cost[opening]!)).toBe(3);
+      const paid = [alone, among].map(({ ledger }) => sum(ledger.cost[opening]!));
+      expect(Math.round(paid[0]! / paid[1]!)).toBe(3); // "about three times as much"
     }
   }
 });
@@ -74,8 +111,8 @@ test("the planners order the same at every price, as the page says", () => {
   const [first, ...others] = game12();
   expect(others).toHaveLength(2);
   for (const view of VIEWS) {
-    const { log, level } = first!.planners[view];
-    for (const { planners } of others) expect(planners[view].log.ordered).toEqual(log.ordered);
+    const { log, level } = first!.amongAll[view];
+    for (const { amongAll } of others) expect(amongAll[view].log.ordered).toEqual(log.ordered);
     // Because the level goes down whenever it is looked at, each fourth week, says docs/method.md.
     const looks = level.filter((_, week) => week % 4 === 0);
     expect(looks).toEqual([...looks].sort((a, b) => b - a));
@@ -83,8 +120,32 @@ test("the planners order the same at every price, as the page says", () => {
   }
 });
 
+test("one shelf is one shelf: nothing about the other eleven changes anything", () => {
+  const row = shop.rows.indexOf("61-39");
+  const others = <T>(rows: readonly T[], change: (one: T) => T): T[] =>
+    rows.map((one, i) => (i === row ? one : change(one)));
+  const more = (weeks: readonly number[]) => weeks.map((units, week) => 3 * units + (week % 5));
+  const { history, opening } = shop;
+  const other = {
+    ...shop,
+    history: { ...history, sold: others(history.sold, more) },
+    opening: {
+      shelf: others(opening.shelf, (units) => units + 7),
+      transit: others(opening.transit, more),
+    },
+  };
+  const a = createHalfYear(shop, demand, study, "61-39");
+  const b = createHalfYear(other, { wanted: others(demand.wanted, more) }, study, "61-39");
+  for (const units of all26(WAYS["by chance"]!(shop, row))) {
+    expect(b.log()).toEqual(a.log());
+    a.play(units);
+    b.play(units);
+  }
+  expect(b.ending()).toEqual(a.ending());
+});
+
 test("the log holds one product's own record, week by week", () => {
-  const half = createHalfYear(shop, demand, "61-39");
+  const half = createHalfYear(shop, demand, study, "61-39");
   const row = shop.rows.indexOf("61-39");
   const opened = half.log();
   expect(opened).toEqual({
@@ -114,7 +175,7 @@ test("the log holds one product's own record, week by week", () => {
 });
 
 test("before the end nothing can be asked but the log", () => {
-  const half = createHalfYear(shop, demand, null);
+  const half = createHalfYear(shop, demand, study, null);
   while (!half.over) {
     expect(Object.keys(half).sort()).toEqual(["ending", "log", "over", "play"]);
     expect(() => half.ending()).toThrow("isn't over");
@@ -136,7 +197,8 @@ test("40 more people behind an empty shelf change nothing before the end", () =>
         more.wanted[row]![week]! += 40;
         changed++;
       });
-      const [a, b] = [createHalfYear(shop, demand, product), createHalfYear(shop, more, product)];
+      const a = createHalfYear(shop, demand, study, product);
+      const b = createHalfYear(shop, more, study, product);
       for (const units of orders) {
         expect(b.log()).toEqual(a.log());
         a.play(units);
@@ -148,9 +210,16 @@ test("40 more people behind an empty shelf change nothing before the end", () =>
   expect(changed).toBeGreaterThan(300);
 });
 
-test("without a product, or with one that isn't there, the usual one opens", () => {
+test("without a product, or with one that isn't there, the one of the rule opens", () => {
+  // With the past of these two swapped, the rule picks the other one, and it isn't the first here.
+  const [usual, other] = [shop.rows.indexOf("4-124"), shop.rows.indexOf("61-39")];
+  const sold = shop.history.sold.map((weeks, row, all) =>
+    row === usual ? all[other]! : row === other ? all[usual]! : weeks,
+  );
+  const swapped = { ...shop, history: { ...shop.history, sold } };
   for (const product of [null, "", "9-999"]) {
-    expect(createHalfYear(shop, demand, product).log().product).toBe("4-124");
+    expect(createHalfYear(shop, demand, study, product).log().product).toBe("4-124");
+    expect(createHalfYear(swapped, demand, study, product).log().product).toBe("61-39");
   }
-  expect(createHalfYear(shop, demand, "60-23").log().product).toBe("60-23");
+  expect(createHalfYear(shop, demand, study, "60-23").log().product).toBe("60-23");
 });

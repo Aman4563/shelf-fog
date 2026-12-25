@@ -11,6 +11,7 @@ from shelffog.level import Cadence, Tuner
 from shelffog.log import ShopLog
 from shelffog.repair import Floats, How, repair
 from shelffog.rules import Rules, Units, whole_units
+from shelffog.trigger import Calendar, Refits
 
 
 class LevelPlanner:
@@ -21,6 +22,9 @@ class LevelPlanner:
     It keeps the forecasts it issued, because the "floor" repair and the replay tuner need them.
     ``issued`` is [row, period], in units over the protection period, NaN before its first order.
     ``levels`` is the level of each period since then.
+
+    ``refits`` says when the forecaster learns anew. By default, that is every ``cadence.refit``
+    periods. ``refitted`` lists these periods, counted from the first order.
     """
 
     def __init__(
@@ -32,11 +36,14 @@ class LevelPlanner:
         cadence: Cadence,
         level: float,
         all_sales_shown: bool = False,
+        refits: Refits | None = None,
     ) -> None:
         self.forecaster, self.view, self.tuner = forecaster, view, tuner
         self.rules, self.cadence, self.level = rules, cadence, level
         self.all_sales_shown = all_sales_shown
         self.cover = rules.lead + 1
+        self.refits: Refits = refits or Calendar(cadence.refit)
+        self.refitted: list[int] = []
         self.levels: list[float] = []
         self._first = 0
         self._totals: list[Floats] = []
@@ -59,8 +66,9 @@ class LevelPlanner:
         history = repair(log, self.view, issued / self.cover, self.cadence.window)
         if asked and asked % self.tuner.every == 0:
             self.level = self.tuner.next(log, self.level, issued, self.rules)
-        if asked % self.cadence.refit == 0:
+        if self.refits.due(log, issued, asked):
             self.forecaster.fit(history, t)
+            self.refitted.append(asked)
         total = self.forecaster.total(history, t, self.cover)
         self._totals.append(total)
         self.levels.append(self.level)

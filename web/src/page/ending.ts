@@ -85,8 +85,8 @@ function pattern(svg: SVGSVGElement, id: string, side: number, turned: string, c
   svg.append(tile);
 }
 
-export function showPrices(ending: Ending, holdCost: number): void {
-  const prices = ending.bills.map(({ lostSale }) => lostSale);
+/** All amounts are tenths of a euro. */
+export function showPrices(ending: Ending, prices: readonly number[], holdCost: number): void {
   // One scale for all prices, so that a bar that gets shorter stands for less money.
   const most = Math.max(
     1,

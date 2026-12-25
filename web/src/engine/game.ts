@@ -7,11 +7,11 @@
  * demand, no cost and nothing of the planners, whose orders and stock would tell of the demand.
  */
 import { append, openLog, type History, type Observed, type ShopLog } from "./log";
-import { newPlanner, planOrder, type Planner, type View } from "./planner";
+import { newPlanner, planOrder, type Planner, type Shared, type View } from "./planner";
 import { createShop, type Ledger, type Shop } from "./shop";
 
 export type { Ledger } from "./shop";
-export type { View } from "./planner";
+export type { Shared, View } from "./planner";
 
 /** `web/bundle/shop.json`, without what it says about its source. */
 export interface ShopData {
@@ -73,7 +73,13 @@ interface Run {
   log: ShopLog;
 }
 
-export function createGame(data: ShopData, demand: DemandData, lostSaleCost: number): Game {
+/** With `shared`, the planners run these shelves as a part of a larger shop. */
+export function createGame(
+  data: ShopData,
+  demand: DemandData,
+  lostSaleCost: number,
+  shared?: Record<View, Shared>,
+): Game {
   const { settings } = data;
   const target = settings.targets[String(lostSaleCost)];
   if (!settings.lostSaleCosts.includes(lostSaleCost) || target === undefined) {
@@ -103,11 +109,11 @@ export function createGame(data: ShopData, demand: DemandData, lostSaleCost: num
   const visitor = open();
   const arm = (view: View) => ({
     run: open(),
-    planner: newPlanner(view, {
-      window: settings.window,
-      startLevel: settings.startLevel,
-      target,
-    }) as Planner,
+    planner: newPlanner(
+      view,
+      { window: settings.window, startLevel: settings.startLevel, target },
+      shared?.[view],
+    ) as Planner,
   });
   const planners = { none: arm("none"), floor: arm("floor"), "all-sales": arm("all-sales") };
   const wanted = demand.wanted.map((row) => [...row]);

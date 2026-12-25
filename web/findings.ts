@@ -26,13 +26,21 @@ function need(right: boolean, what: string): asserts right {
   if (!right) throw new Error(`docs/results: ${what}`);
 }
 
-/** The judged part of a printout of `eval/gate_loss.py`. */
-export function readJudge(text: string) {
+/** On how many shelves a printout rests. The page's words fit one year and one price of a missed sale. */
+export function readScored(text: string): string {
   const scored = text.match(
     /^Scored: (\d{4}-\d\d-\d\d) to (\d{4}-\d\d-\d\d), (\d+) rows, lost sale at €([\d.]+)\./m,
   );
   need(scored !== null, "which year was scored?");
   const [, from, to, rows, lostSale] = scored;
+  need(from === "2022-04-18" && to === "2023-04-10", "is it still one year?");
+  need(rows === "599" && lostSale === "1.0", "which rows, at which price?");
+  return rows;
+}
+
+/** The judged part of a printout of `eval/gate_loss.py`. */
+function readJudge(text: string) {
+  const rows = readScored(text);
   const part = text.match(/^1\. (.+)\n((?: {3}.+\n)+)/m);
   need(part !== null, "where is part 1?");
   const verdict = text.match(/^3\. ([A-Z ]+):/m)?.[1];
@@ -43,10 +51,10 @@ export function readJudge(text: string) {
     const [change, a, b, c, d] = found.slice(1).map(Number) as [number, number, number, number, number];
     return { change, ranges: [[a, b], [c, d]] };
   });
-  return { from, to, rows, lostSale, pair: part[1], verdict, comparisons };
+  return { rows, pair: part[1], verdict, comparisons };
 }
 
-const inWords = ["none", "one", "two", "three"];
+const inWords = ["none", "one", "two", "three", "four"];
 
 /** The two runs of the training loss that knows what an empty shelf means. */
 export function trainingLoss(printouts: string[]): Finding {
@@ -54,8 +62,6 @@ export function trainingLoss(printouts: string[]): Finding {
   for (const run of runs) {
     need(run.verdict === "NOT SHOWN TO HELP", `no words for the verdict "${run.verdict}"`);
     need(run.pair === 'count-trees with censored against trees with floor, tuner "share"', "which pair?");
-    need(run.from === "2022-04-18" && run.to === "2023-04-10", "is it still one year?");
-    need(run.rows === "599" && run.lostSale === "1.0", "which rows, at which price?");
     need(run.comparisons.length === 3, "three starts are compared");
     need(run.comparisons.every(({ change }) => change < 0), "no words for a dearer plan");
   }
@@ -76,6 +82,32 @@ export function trainingLoss(printouts: string[]): Finding {
   };
 }
 
+/** What a shop can watch in its own numbers, and whether to learn anew when they raise an alarm. */
+export function alarms(printout: string): Finding {
+  const rows = readScored(printout);
+  const says = (line: string) => printout.split("\n").some((one) => one.trimStart().startsWith(line));
+  need(
+    says("1. REAL SALES, JUDGED: trees/floor/share that learns anew by alarms, against every 13 weeks"),
+    "which pair?",
+  );
+  need(
+    says("3. VERDICT: THE ALARM HARDLY WENT OFF, SO THIS SAYS NOTHING ABOUT REFITTING ON ALARMS:"),
+    "no words for this verdict on the alarm",
+  );
+  need(says("NO NUMBER IS SHOWN TO BE WORTH WATCHING:"), "no words for a number worth watching");
+  const watched = [...printout.matchAll(/^ {3}\S+ follows the extra cost of ([^;]+);/gm)];
+  need(watched.every(([, whose]) => whose === "no planner"), "no words for a number that follows");
+  need(watched.length in inWords && watched.length > 1, "how many numbers were tried?");
+  return {
+    question: "Can a shop’s own numbers show what it loses by not seeing all sales?",
+    answer:
+      `Not shown, in one year over ${rows} such shelves. Of ${inWords[watched.length]} numbers that a ` +
+      `shop could watch, none was shown to follow that loss. Whether a model should learn anew when ` +
+      `they raise an alarm stays open, because the alarm hardly went off.`,
+    link: "docs/alarms.md",
+  };
+}
+
 export function findings(root: string): Finding[] {
   const read = (file: string) => readFileSync(join(root, "docs/results", file), "utf8");
   return [
@@ -83,5 +115,6 @@ export function findings(root: string): Finding[] {
       read("censored-loss/first-run/judge.txt"),
       read("censored-loss/second-run/judge.txt"),
     ]),
+    alarms(read("alarms/judge.txt")),
   ];
 }

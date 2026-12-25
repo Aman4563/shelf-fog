@@ -5,9 +5,9 @@ import { join } from "node:path";
 
 import { findings } from "../../findings";
 import { audit, facts, type Facts, type Shown } from "../auditor";
-import { bundledShop, ROOT } from "../data";
+import { bundledShop, bundledStudy, ROOT } from "../data";
 import { WAYS } from "../ways";
-import { bundledDemand, expect, liftFog, playAll, test } from "./site";
+import { built, bundledDemand, expect, liftFog, playAll, test } from "./site";
 
 const shop = bundledShop();
 const demand = bundledDemand();
@@ -150,12 +150,20 @@ test("the sentences that never change fit the data file", async ({ open }) => {
   expect(text).toContain(`A pack left over costs ${euro(settings.holdCost)} a week.`);
   expect(text).toContain(`A missed sale costs ${euro(PRICES[0]!)}, but nobody`);
   expect([rows.length, weeksPlayed]).toEqual([12, 26]);
-  expect(text).toContain("You ran one shelf of a shop with twelve: the other eleven ordered");
   expect(text).toContain("The orders are the same at every price, yours and the planners’.");
   expect(text).toContain("the weekly sales of twelve products");
-  const { about } = shop as unknown as { about: { changes: string } };
-  expect(text).toContain(`among the study’s ${about.changes.match(/of the (\d+) rows/)![1]} shelves`);
+  // The answers are the same at every price for some products, so the heading must not promise otherwise.
+  await expect(page.locator("#matter")).toHaveText("Does it matter what the record hides?");
+  expect(text).toContain("Each week a forecast was made from your record and last year’s season:");
+  const { shelves } = bundledStudy();
+  expect(text).toContain(
+    `The planners knew last year’s season from all ${shelves} shelves of the study. You didn’t.`,
+  );
   expect(text).toContain("Run this shelf for half a year.");
+  // The licence asks for this: what was changed, for each file with real sales in it.
+  for (const file of ["shop.json", "study.json"]) {
+    expect(text).toContain(JSON.parse(built(file)).about.changes);
+  }
 });
 
 test("the page shows what the study has published, with a way to all of it", async ({ open }) => {

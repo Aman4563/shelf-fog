@@ -7,9 +7,10 @@ import numpy as np
 from shelffog import roster
 from shelffog.forecast import TreeSettings
 from shelffog.log import ShopLog
+from shelffog.monitor import CENSORED, EMPTY, IN_STOCK, SALES, Usual
 from shelffog.roster import FORECASTERS, ROSTER, Entry, entries
 from shelffog.rules import Flags, Rules, Units, play, whole_units
-from shelffog.settings import LOST, Settings
+from shelffog.settings import LOST, AlarmSettings, Settings
 
 
 def up_to(level: np.ndarray, log: ShopLog) -> Units:
@@ -154,7 +155,9 @@ add("YARDSTICK test: benchmark, all sales", Entry(lambda rules: Benchmark(), Tru
 
 
 # Made-up settings, so that every planner is tested before anything was chosen on real sales. The
-# trees are small, as the made-up shops are.
+# trees are small, as the made-up shops are. The alarms go off often, so that they matter there.
+LEVELS = {SALES: (-3.0, 3.0), IN_STOCK: (-3.0, 2.0), EMPTY: (None, 3.0), CENSORED: (-3.0, 4.0)}
+ALARMS = AlarmSettings(Usual(0.8, 0.7), alone=LEVELS, together=LEVELS)
 SETTINGS = Settings(
     window=9,
     alpha=0.2,
@@ -163,6 +166,7 @@ SETTINGS = Settings(
     count_rounds=12,
     spread=0.5,
     targets={name: dict(zip(LOST, (0.15, 0.3, 0.45), strict=True)) for name in FORECASTERS},
+    alarms={name: ALARMS for name in ("trees", "average")},
 )
 for name, entry in entries(SETTINGS):
     if name not in ROSTER:

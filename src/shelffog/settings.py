@@ -14,9 +14,31 @@ from pathlib import Path
 from typing import Any
 
 from shelffog.forecast import TreeSettings
+from shelffog.monitor import Levels, Usual
 
 FILE = Path(__file__).with_name("settings.json")
 LOST = (10, 4, 2)  # costs of a lost sale
+
+
+@dataclass(frozen=True)
+class AlarmSettings:
+    """When the numbers of a forecaster raise an alarm.
+
+    ``usual``: how far its forecasts usually miss. ``alone``: the levels of each number for a shop
+    that watches only this one. ``together``: their levels for a shop that watches all four. Either
+    way the shop gets the same number of false alarms.
+    """
+
+    usual: Usual
+    alone: Levels
+    together: Levels
+
+    @classmethod
+    def parse(cls, found: Mapping[str, Any]) -> "AlarmSettings":
+        def levels(part: Mapping[str, Any]) -> Levels:
+            return {name: (low, high) for name, (low, high) in part.items()}
+
+        return cls(Usual(**found["usual"]), levels(found["alone"]), levels(found["together"]))
 
 
 @dataclass(frozen=True)
@@ -25,7 +47,8 @@ class Settings:
 
     ``count_rounds`` and ``spread``, that of one week's demand, belong to the count trees. They take
     all else from ``trees``. ``targets[forecaster][lost]`` is the share of empty shelves that two of
-    the tuners aim at.
+    the tuners aim at. ``alarms[forecaster]`` belongs to the view "floor", the tuner "share" and a
+    lost sale at ``LOST[0]``.
     """
 
     window: int | None = None
@@ -35,6 +58,7 @@ class Settings:
     count_rounds: int | None = None
     spread: float | None = None
     targets: Mapping[str, Mapping[int, float]] = field(default_factory=dict)
+    alarms: Mapping[str, AlarmSettings] = field(default_factory=dict)
 
     @property
     def count_trees(self) -> TreeSettings | None:
@@ -45,7 +69,7 @@ class Settings:
 
     @classmethod
     def parse(cls, found: Mapping[str, Any]) -> "Settings":
-        known = {"window", "alpha", "beta", "trees", "count_rounds", "spread", "targets"}
+        known = {"window", "alpha", "beta", "trees", "count_rounds", "spread", "targets", "alarms"}
         unknown = set(found) - known
         if unknown:
             raise ValueError(f"unknown settings: {', '.join(sorted(unknown))}")
@@ -60,6 +84,9 @@ class Settings:
             targets={
                 name: {int(lost): float(share) for lost, share in shares.items()}
                 for name, shares in found.get("targets", {}).items()
+            },
+            alarms={
+                name: AlarmSettings.parse(part) for name, part in found.get("alarms", {}).items()
             },
         )
 

@@ -12,6 +12,7 @@ import sys
 import time
 from collections.abc import Callable, Iterable
 from pathlib import Path
+from typing import Any
 
 if __name__ == "__main__":  # so that this file can be run by its path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -36,8 +37,12 @@ def run_all(
     folder: Path,
     minutes: float | None = None,
     say: Callable[[str], None] = print,
+    play: Callable[[Run, Study, Registry], dict[str, Any]] | None = None,
 ) -> int:
-    """Do what isn't done yet, and return how many runs are left because the time was up."""
+    """Do what isn't done yet, and return how many runs are left because the time was up.
+
+    ``play`` makes the result of a run. By default, that is ``measure``.
+    """
     began, left = time.monotonic(), 0
     registry = Registry(folder / "versions")
     for key, run in todo:
@@ -50,7 +55,7 @@ def run_all(
             left += 1
             continue
         start = time.monotonic()
-        save_result(path, measure(run, study, registry))
+        save_result(path, (play or measure)(run, study, registry))
         say(f"done in {time.monotonic() - start:.1f} s: {key}")
     return left
 

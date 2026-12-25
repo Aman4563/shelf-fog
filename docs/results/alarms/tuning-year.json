@@ -1,0 +1,25 @@
+{
+ "step": "alarms",
+ "data": {
+  "source": "https://github.com/SupChains/VN2",
+  "licence": "CC-BY-4.0"
+ },
+ "commit": "9533d528b2961f9ddbc53853d8b73ea2a5eafb8e-changed",
+ "machine": "Linux aarch64 0x41 0xd49",
+ "system": "Linux-7.0.0-1020-azure-aarch64-with-glibc2.39",
+ "image": "ubuntu24-arm64 20261213.212.1",
+ "run": "51765735764",
+ "python": "3.12.3",
+ "libraries": {
+  "numpy": "2.5.5",
+  "lightgbm": "4.7.0"
+ },
+ "locks": {
+  "uv.lock": "1f52e7b7d710515adc53441fb053548fc65c243341426b2537f5543d7a28d6f1",
+  "data.lock": "c9555681aed3a47cfa44b824e9709705a279b8f2d14d95f6639486ec6e0928ad"
+ },
+ "files": {
+  "settings.json": "fd6d807bed035203e37d6e6a8df6c0c62b5454be15e229ec80a6b733800cb482",
+  "alarms.json": "1eed8adf456ba77fcf1127963b6dde49234354a1971d6d4f8fe4bb67d5d77613"
+ }
+}

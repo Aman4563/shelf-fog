@@ -9,19 +9,61 @@ from support.planners import SETTINGS
 from shelffog import roster
 from shelffog.forecast import CensoredTrees, CountTrees
 from shelffog.level import STARTS, STEP
+from shelffog.monitor import Usual
 from shelffog.planner import LevelPlanner
 from shelffog.roster import YARDSTICK, Entry, check_label, entries, name_of
 from shelffog.rules import VN2, Stock
 from shelffog.settings import Settings, read_settings
 from shelffog.shop import Demand, Shop, replay
+from shelffog.trigger import Calendar, Trigger
 
 ALL = dict(entries(SETTINGS))
 
 
 def test_every_combination_is_an_entry() -> None:
     # 4 forecasters, 4 views each, and 3 visible tuners from 3 starting levels, or 37 fixed levels.
-    assert len(ALL) == 4 * 4 * (3 * 3 + 37)
+    # One of them also learns anew at other times: 13 other calendars and 2 ways to go by alarms.
+    assert len(ALL) == 4 * 4 * (3 * 3 + 37) + 3 * (13 + 2)
     assert {entry.every for entry in ALL.values()} == {WEEK}
+
+
+def test_the_ways_to_learn_anew() -> None:
+    """Of the trees with "floor" under "share", with a lost sale at one cost. Of nothing else."""
+    found = {name: entry for name, entry in ALL.items() if name.count("/") == 4}
+    assert {name.rpartition("/")[0] for name in found} == {
+        f"trees/floor/share/from-{start:.1f}" for start in STARTS
+    }
+    assert {entry.lost for entry in found.values()} == {(10,)}
+    assert {entry.family.rpartition("/")[2] for entry in found.values()} == {
+        "calendars",
+        "on-alarms",
+        "at-every-alarm",
+    }
+    for way, wanted in (("every-4", (4, 0)), ("shifted-1", (13, 1)), ("shifted-12", (13, 12))):
+        planner = found[f"trees/floor/share/from-2.0/{way}"].make(VN2)
+        assert isinstance(planner, LevelPlanner) and isinstance(planner.refits, Calendar)
+        assert (planner.refits.every, planner.refits.shift) == wanted
+        assert planner.level == 2.0 and planner.tuner.target == 0.15  # type: ignore[attr-defined]
+    for way, weeks in (("on-alarms", 13), ("at-every-alarm", 0)):
+        one, two = (found[f"trees/floor/share/from-1.0/{way}"].make(VN2) for _ in range(2))
+        assert isinstance(one, LevelPlanner) and isinstance(one.refits, Trigger)
+        assert one.refits.weeks == weeks
+        assert one.refits.watch.levels == SETTINGS.alarms["trees"].together
+        assert [monitor.name for monitor in one.refits.watch.monitors] == [
+            "sales",
+            "in-stock",
+            "empty",
+            "censored",
+        ]
+        # Its notes are its own.
+        assert isinstance(two, LevelPlanner) and isinstance(two.refits, Trigger)
+        assert one.refits is not two.refits and one.refits.watch is not two.refits.watch
+
+
+def test_without_alarm_levels_only_the_calendars_are_there() -> None:
+    for some in (replace(SETTINGS, alarms={}), replace(SETTINGS, spread=None)):
+        ways = {name.rpartition("/")[2] for name in entries_of(some) if name.count("/") == 4}
+        assert len(ways) == 13 and not ways & {"on-alarms", "at-every-alarm"}
 
 
 def test_only_the_count_trees_can_read_the_marks() -> None:
@@ -170,12 +212,17 @@ def test_settings_are_read_from_the_file(tmp_path: Path) -> None:
     path = tmp_path / "settings.json"
     chosen = {"window": 26, "trees": trees, "count_rounds": 12, "spread": 0.8}
     chosen |= {"targets": {"average": {"10": 0.05}}}
+    levels = {"alone": {"sales": [-3, 2.5]}, "together": {"empty": [None, 4]}}
+    chosen |= {"alarms": {"trees": {"usual": {"scale": 0.6, "power": 0.8}} | levels}}
     path.write_text(json.dumps(chosen))
     found = read_settings(path)
     assert found.window == 26 and found.alpha is None and found.spread == 0.8
     assert found.trees is not None and found.trees.leaves == 7 and found.trees.rounds == 9
     assert found.count_trees == replace(found.trees, rounds=12)
     assert found.targets == {"average": {10: 0.05}}
+    alarms = found.alarms["trees"]
+    assert alarms.usual == Usual(0.6, 0.8)
+    assert (alarms.alone, alarms.together) == ({"sales": (-3, 2.5)}, {"empty": (None, 4)})
     path.write_text(json.dumps({"windows": 3}))
     with pytest.raises(ValueError, match="unknown settings: windows"):
         read_settings(path)

@@ -41,6 +41,18 @@ const FILES: [string, string, Change, string][] = [
     (text) => text.replace('"weeksPlayed":26', '"weeksPlayed":25'),
     "The sales file is missing, or it isn’t the one that this page was made for.",
   ],
+  [
+    "what the planners know is missing",
+    "/study-",
+    () => null,
+    "The sales file is missing, or it isn’t the one that this page was made for.",
+  ],
+  [
+    "what the planners know has changed in one last digit",
+    "/study-",
+    (text) => text.replace(/\d(?=\],"levels")/, (n) => String(Number(n) ^ 1)),
+    "The sales file is missing, or it isn’t the one that this page was made for.",
+  ],
 ];
 for (const [name, file, change, sentence] of FILES) {
   test(`if ${name}, the page says so, and a second try can work`, async ({ page }) => {
