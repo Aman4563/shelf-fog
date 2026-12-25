@@ -9,7 +9,7 @@ const ROW = process.env.ROW ?? "4-124";
 const NAME = process.env.NAME ?? "";
 const shop = bundledShop();
 const row = shop.rows.indexOf(ROW);
-const orders = process.env.EACH ? Array<number>(24).fill(Number(process.env.EACH)) : WAYS[process.env.WAY ?? "careful"]!(shop, row);
+const orders = process.env.ORDERS ? process.env.ORDERS.split(" ").map(Number) : process.env.EACH ? Array<number>(24).fill(Number(process.env.EACH)) : WAYS[process.env.WAY ?? "careful"]!(shop, row);
 const SIZES = (process.env.SIZES ?? "1440x900 390x664").split(" ").map((size) => size.split("x").map(Number) as [number, number]);
 console.log(orders.join(" "));
 
