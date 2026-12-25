@@ -27,14 +27,20 @@ jobs:
       max-parallel: 6
       matrix:
         what:
-          - uneven products 0.5
-          - uneven products 1.0
-          - uneven stores 0.5
-          - uneven stores 1.0
-          - pairs products
-          - pairs stores
+          - count products stores alike-products alike-stores
+          - count both rows zeros-products zeros-stores
+          - count uneven-0.5-products uneven-1.0-products
+          - count uneven-0.5-stores uneven-1.0-stores
+          - pairs products stores
+          - exact
+          - power
+          - seeds
+          - time 100000
+          - time 400000
+          - time 1000000
     env:
       GH_TOKEN: ${{ github.token }}
+      OPENBLAS_NUM_THREADS: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -44,4 +50,4 @@ jobs:
           version: "0.13.9"
       - run: uv sync --locked
       - run: gh run download 51848398556 -D "$RUNNER_TEMP/second"
-      - run: .venv/bin/python check/bar.py "$RUNNER_TEMP/second/results" ${{ matrix.what }}
+      - run: .venv/bin/python check/bars.py "$RUNNER_TEMP/second/results" ${{ matrix.what }}
