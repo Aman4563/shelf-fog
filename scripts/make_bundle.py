@@ -3,8 +3,10 @@
 
 Usage: uv run shelffog fetch vn2 && uv run python scripts/make_bundle.py
 
-It holds 12 of the 599 rows. Which ones, and which weeks are played, follows from ``RULE`` alone and
-was fixed before any planner had run on them. Nothing after the last open week is read into it.
+It holds 12 of the 599 rows. Which ones, and which weeks are played, follows from ``RULE``.
+The rule reads only the sales before the game and which weeks have no usable record, never a
+planner's result. The study had already run its planners on all 599 rows over these weeks.
+Nothing after the last open week is read into it.
 """
 
 from __future__ import annotations

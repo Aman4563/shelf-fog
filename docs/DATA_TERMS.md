@@ -30,7 +30,8 @@ to the week of 10 April 2023, under the same licence. We changed them in this wa
 left out later weeks, and wrote the sales of weeks marked as out of stock as 0, with a mark. The
 files themselves name the source and the rule that chose the rows.
 [`scripts/make_bundle.py`](../scripts/make_bundle.py) makes them again, and a test compares. The rule
-and the files were fixed before any planner had run on these rows.
+reads only the sales before the game and which weeks have no usable record, never a planner's result.
+The study had already run its planners on all 599 rows over these weeks.
 
 ### What the files hold
 

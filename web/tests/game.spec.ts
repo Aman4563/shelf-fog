@@ -119,6 +119,21 @@ test("the shop keeps its ledger until the last week was played", () => {
   expect(one.ledger().lost).toEqual([[4, 5]]);
 });
 
+test("orders above Python's limit are refused, on their way too", () => {
+  const setup = (next: number, later: number) => ({
+    wanted: [[0]],
+    stock: { shelf: [0], transit: [[next, later] as const] },
+    holdCost: 2,
+    lostSaleCost: 10,
+  });
+  const most = 1_000_000_000;
+  expect(() => createShop(setup(most, most))).not.toThrow();
+  expect(() => createShop(setup(most + 1, 0))).toThrow("transit");
+  expect(() => createShop(setup(0, -1))).toThrow("transit");
+  expect(() => createShop(setup(0, 0.5))).toThrow("transit");
+  expect(() => createShop(setup(0, 0)).step([most + 1])).toThrow("order");
+});
+
 test("an unknown cost of a lost sale is refused", () => {
   expect(() => createGame(shop, demand, 7)).toThrow("lost sale");
 });

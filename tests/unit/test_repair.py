@@ -58,6 +58,12 @@ def test_a_missing_or_negative_forecast_falls_back_to_the_moving_average(missing
     assert history.value.tolist() == [[90, 4, 8, 6, 6, 50]]
 
 
+def test_a_forecast_of_exactly_0_is_a_forecast() -> None:
+    # The mean that stands in for a missing one would give 4. The browser's engine has this case too.
+    log = log_of(units([4, 2]), flags([0, 1]))
+    assert repair(log, "floor", np.zeros(1)).value.tolist() == [[4, 2]]
+
+
 def test_without_any_earlier_period_the_sales_stay() -> None:
     log = log_of(units([3, 9]), flags([1, 0]))
     assert repair(log, "floor", np.array([np.nan])).value.tolist() == [[3, 9]]

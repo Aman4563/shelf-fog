@@ -2,7 +2,8 @@
 import { expect, test } from "@playwright/test";
 
 import type { Result } from "../src/engine/game";
-import { mean, sum, sumDown, wholeUnits } from "../src/engine/numbers";
+import { mean, sum, sumDown, weekNumber, wholeUnits } from "../src/engine/numbers";
+import { newPlanner, repair } from "../src/engine/planner";
 import { bundledDemand, bundledShop, game12, histories, VIEWS, type Case } from "./data";
 import { logged, playAll, playCase } from "./play";
 
@@ -53,6 +54,30 @@ test("half to even", () => {
   expect([0.5, 1.5, 2.5, 3.5, 2.4999999999999996, -0.5, -3].map(wholeUnits)).toEqual([
     0, 2, 2, 4, 2, 0, 0,
   ]);
+});
+
+test("a week belongs to the year of its Thursday", () => {
+  expect(weekNumber("2025-12-29", 0)).toBe(1);
+  expect(weekNumber("2020-12-28", 0)).toBe(53);
+});
+
+// The same case as in Python's test_repair.py.
+test("floor takes a forecast of exactly 0 for a forecast", () => {
+  const log = {
+    rows: ["0-1"],
+    firstWeek: "2024-01-01",
+    since: 1,
+    sold: [[4, 2]],
+    endedEmpty: [[false, true]],
+    notObserved: [[false, false]],
+    nothingToSell: [[false, false]],
+    ordered: [[0, 0]],
+    shelf: [[0, 0, 0]],
+    transit: [Array.from({ length: 3 }, (): [number, number] => [0, 0])],
+  };
+  const settings = { window: 26, startLevel: 1.5, target: 0.5 };
+  const planner = { ...newPlanner("floor", settings), issued: [[0]], levels: [1.5] };
+  expect(repair(log, planner).values).toEqual([[4, 2]]);
 });
 
 test("sums in the order of NumPy", () => {

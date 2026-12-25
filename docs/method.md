@@ -251,10 +251,13 @@ expire.
 ## The shop in the browser
 
 [`web/src/engine/`](../web/src/engine/) holds the same shop and three of the planners in TypeScript,
-for a page that is not built yet. It plays the 12 rows of the [data file](../web/bundle/), whose rows
-were chosen by a rule that is written in the file, before any planner had run on them.
+for a page that is not built yet. It plays the 12 rows of the [data file](../web/bundle/), chosen by a
+rule that is written in the file. The rule reads only the sales before the game and which weeks have
+no usable record, never a planner's result. The study had already run its planners on all 599 rows
+over these weeks. A row code is the store and the product: 4-124 is product 124 in store 4.
 
-- The page's shop holds only these rows. So the season factors come from these 12 rows alone, and a
+- The page's shop holds only these rows. So the season factors come from these 12 rows alone. So does
+  the level of `share`: it is one level, worked out from the shelves of all rows in the shop. A
   planner here need not order what the same planner orders among all 599.
 - The visitor and the three planners start alike on 17 October 2022, with the study's opening stock
   and the real history before. The 26 weeks up to 10 April 2023 are played.

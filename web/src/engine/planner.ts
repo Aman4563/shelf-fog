@@ -42,7 +42,10 @@ export const LEVELS: readonly number[] = [
 const COVER = 3; // the weeks that an order must last for
 const TUNE_EVERY = 4;
 const TUNE_OVER = 13;
-const USUAL_OVER = 13; // the mean that stands in for a missing forecast
+// The mean that stands in for a missing forecast, as in Python. A game can't reach it: the real
+// history marks no week as ended empty, and every later week has a forecast. So no parity test
+// would see a change of this number.
+const USUAL_OVER = 13;
 const YEAR = 52;
 
 export function newPlanner(view: View, settings: PlannerSettings): Planner {
@@ -86,7 +89,7 @@ export function seasonFactors(
 }
 
 /** What a forecast may learn from, under one view of the empty shelf. */
-function repair(log: ShopLog, planner: Planner) {
+export function repair(log: ShopLog, planner: Planner) {
   const weeks = weeksOnRecord(log);
   const before = weeks - planner.issued.length; // weeks without a forecast of this planner
   const usable = log.sold.map((row, i) => {

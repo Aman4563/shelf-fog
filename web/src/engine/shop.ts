@@ -46,6 +46,15 @@ export function createShop(setup: ShopSetup): Shop {
   const hidden = wanted.map((row, i) => row.map((_, week) => !!setup.notObserved?.[i]?.[week]));
   const { holdCost, lostSaleCost } = setup;
   checkUnits("shelf", setup.stock.shelf, rows);
+  const onTheWay = setup.stock.transit;
+  if (onTheWay.some((pair) => pair.length !== 2)) throw new Error("transit: expected two weeks");
+  for (const week of [0, 1] as const) {
+    checkUnits(
+      "transit",
+      onTheWay.map((pair) => pair[week]),
+      rows,
+    );
+  }
   const shelf = [...setup.stock.shelf];
   const transit = setup.stock.transit.map(([next, later]): [number, number] => [next, later]);
   const ledger: Ledger = { left: [], lost: [], cost: [] };
