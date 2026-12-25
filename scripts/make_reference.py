@@ -4,7 +4,8 @@
 Usage: uv run python scripts/make_reference.py web/.reference
 
 The files are made again for every test run and never committed. ``histories.json`` holds 200
-made-up shops and one case worked out by hand, ``game.json`` the 12 rows of the data file.
+made-up shops and one case worked out by hand, ``game.json`` the 12 rows of the data file, and
+``page.json`` a half year of a page's visitor for each of them.
 """
 
 from __future__ import annotations
@@ -12,9 +13,12 @@ from __future__ import annotations
 import json
 import sys
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import date
 from pathlib import Path
 from typing import Any
+from unittest.mock import patch
 
 import numpy as np
 
@@ -22,24 +26,21 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from make_bundle import GAME, choose, subset  # noqa: E402
+from make_bundle import GAME, PLANNERS, choose, subset  # noqa: E402
 
+from eval.measure import forecast_errors  # noqa: E402
 from eval.periods import LAST_OPEN, WEEK, seal  # noqa: E402
-from eval.studies import weekly_study  # noqa: E402
+from eval.studies import Study, weekly_study  # noqa: E402
 from shelffog.data import Row, load_vn2  # noqa: E402
 from shelffog.forecast import season  # noqa: E402
 from shelffog.log import AllSalesLog, Observed, ShopLog  # noqa: E402
 from shelffog.planner import LevelPlanner  # noqa: E402
-from shelffog.repair import repair  # noqa: E402
+from shelffog.repair import Floats, History, repair  # noqa: E402
+from shelffog.roster import ROSTER  # noqa: E402
 from shelffog.rules import VN2, Rules, Stock, Units  # noqa: E402
 from shelffog.settings import LOST, read_settings  # noqa: E402
 from shelffog.shop import Demand, Shop, replay_with_notes  # noqa: E402
 
-PLANNERS = {
-    "none": "average/none/share/from-1.5",
-    "floor": "average/floor/share/from-1.5",
-    "all-sales": "YARDSTICK average/all-sales/share/from-1.5",
-}
 HISTORIES, SEED = 200, 20260110
 
 
@@ -258,10 +259,44 @@ def sums() -> dict[str, Any]:
     }
 
 
+@contextmanager
+def noted_seasons() -> Iterator[list[Floats]]:
+    """The factors that the study's own forecaster works out meanwhile, one set for each morning."""
+    found: list[Floats] = []
+
+    def noting(history: History) -> Floats:
+        found.append(season(history))
+        return found[-1]
+
+    with patch("shelffog.forecast.season", noting):
+        yield found
+
+
+def among_all(study: Study, at: list[int], lost: int) -> dict[str, Any]:
+    """What the same planners do with these rows in a shop of all 599, opened on the same day."""
+    past, found = study.past(GAME), {}
+    for view, name in PLANNERS.items():
+        shop, log = study.open(GAME, lost, view == "all-sales")
+        with noted_seasons() as seasons:
+            done = replay_with_notes(shop, name, log)
+        assert isinstance(done.planner, LevelPlanner)  # noqa: S101
+        whole = {"log": logged(done.log, past), "ledger": ledger_of(shop)}
+        found[view] = {
+            what: {part: [rows[i] for i in at] for part, rows in parts.items()}
+            for what, parts in whole.items()
+        } | {
+            "forecast": done.planner.issued[at][:, past:].tolist(),
+            "level": done.planner.levels,
+            "season": [factors.tolist() for factors in seasons],
+        }
+    return found
+
+
 def game(cache: Path) -> list[dict[str, Any]]:
     """The 12 rows, for each cost of a lost sale, with made-up orders as the visitor's."""
     study = weekly_study(load_vn2(cache, last=LAST_OPEN))
-    mine = subset(study, choose(study))
+    at = choose(study)
+    mine = subset(study, at)
     settings = read_settings()
     assert settings.window is not None  # noqa: S101
     past = mine.past(GAME)
@@ -287,6 +322,54 @@ def game(cache: Path) -> list[dict[str, Any]]:
                 "orders": orders.tolist(),
                 "visitor": case.visitor(demand),
                 "planners": case.planners(demand, Counter()),
+                "amongAll": among_all(study, at, lost),
+            }
+        )
+    return found
+
+
+def page(cache: Path) -> list[dict[str, Any]]:
+    """Half a year of a page's visitor, once for each of the 12 products.
+
+    The visitor runs this one shelf. Beside them, a planner that believes its record reads their
+    log, and it expects the season that the same planner saw among all 599 rows on that morning.
+    Only its forecasts count, and the study's own function measures their error.
+    """
+    study = weekly_study(load_vn2(cache, last=LAST_OPEN))
+    past, weeks = study.past(GAME), GAME.periods
+    whole = study.open(GAME, LOST[0], False)
+    with noted_seasons() as seasons:
+        replay_with_notes(whole[0], PLANNERS["none"], whole[1])
+    found = []
+    for number, row in enumerate(choose(study)):
+        mine = subset(study, [row])
+        shop, log = mine.open(GAME, LOST[0], False)
+        average = shop.stock.transit[0, 0]
+        wish = np.random.default_rng([SEED, number]).integers(0, 2 * average + 3, weeks)
+        orders = np.where(np.arange(weeks) < weeks - VN2.lead, wish, 0)
+        planner = ROSTER[PLANNERS["none"]].make(rules(LOST[0]))
+        assert isinstance(planner, LevelPlanner)  # noqa: S101
+        with patch("shelffog.forecast.season", lambda history: seasons[history.now - past]):
+            for units in orders:
+                order = np.array([units])
+                planner.order(log.until(log.now), log.now)
+                log = log.append(order, shop.step(order), shop.stock, shop.open_now)
+        error, _ = forecast_errors(log, planner, past, GAME)
+        ledger, issued = shop.ledger(), planner.issued[0, past:]
+        wanted = np.lib.stride_tricks.sliding_window_view(
+            mine.sold[0, past : past + weeks], planner.cover
+        ).sum(axis=1)
+        found.append(
+            {
+                "product": mine.rows[0].id,
+                "orders": orders.tolist(),
+                "sold": log.sold[0, past:].tolist(),
+                "left": int(ledger.left.sum()),
+                "missed": int(ledger.lost.sum()),
+                "forecast": issued.tolist(),
+                "forecasts": len(wanted),
+                "errorBySales": float(error[0]),
+                "errorByDemand": float(np.abs(issued[: len(wanted)] - wanted).sum()),
             }
         )
     return found
@@ -320,9 +403,9 @@ def main(folder: str) -> int:
     print(dict(seen))
     found = {"histories": histories, **special, "sums": sums()}
     (out / "histories.json").write_text(json.dumps(found, allow_nan=False), encoding="utf-8")
-    (out / "game.json").write_text(
-        json.dumps(game(ROOT / ".cache"), allow_nan=False), encoding="utf-8"
-    )
+    for name, games in (("game.json", game), ("page.json", page)):
+        text = json.dumps(games(ROOT / ".cache"), allow_nan=False)
+        (out / name).write_text(text, encoding="utf-8")
     return 0
 
 
