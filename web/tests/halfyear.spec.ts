@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 
 import { judged, meanError } from "../src/page/account";
 import { createHalfYear } from "../src/page/halfyear";
-import { bundledDemand, bundledShop, game12, pageGames } from "./data";
+import { bundledDemand, bundledShop, game12, pageGames, VIEWS } from "./data";
 import { byHand, WAYS } from "./ways";
 
 const shop = bundledShop();
@@ -49,6 +49,19 @@ test("the planners' bills are those of Python's planners, at each price of a mis
       }
     });
   });
+});
+
+test("the planners order more here than among the study's 599 shelves, as the page says", () => {
+  const [most, ...others] = shop.history.sold.map(sum).sort((a, b) => b - a);
+  expect(most).toBeGreaterThan(sum(others));
+  for (const { lost, planners, amongAll } of game12()) {
+    for (const view of VIEWS) {
+      planners[view].log.ordered.map(sum).forEach((units, row) => {
+        const what = `${shop.rows[row]}, ${view}, lost sale at ${lost}`;
+        expect(units, what).toBeGreaterThan(amongAll[view][row]!);
+      });
+    }
+  }
 });
 
 test("the log holds one product's own record, week by week", () => {

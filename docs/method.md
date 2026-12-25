@@ -257,9 +257,11 @@ sales before the game and which weeks have no usable record, never a planner's r
 already run its planners on all 599 rows over these weeks. A row code is the store and the product:
 4-124 is product 124 in store 4.
 
-- The page's shop holds only these rows. So the season factors come from these 12 rows alone. So does
-  the level of `share`: it is one level, worked out from the shelves of all rows in the shop. A
-  planner here need not order what the same planner orders among all 599.
+- The page's shop holds only these rows. So the season factors come from these 12 rows alone, and one
+  of them, 60-23, made 70% of all their sales before the game: its season sets that of all. For each
+  of the 12 rows the planners here order more than the same ones among all 599, and on 4-124 they pay
+  about three times as much. The page says that they order more, and a test checks it. The level of
+  `share` comes from these rows alone too: it is one level for all shelves of a shop.
 - The visitor and the three planners start alike on 17 October 2022, with the study's opening stock
   and the real history before. The 26 weeks up to 10 April 2023 are played.
 - The planners are the moving average of 26 weeks under the views `none` and `floor`, and the same
