@@ -1,7 +1,8 @@
 /**
  * The study's planner with a moving average and the tuner "share": it orders up to level x forecast,
  * where the forecast covers the three weeks until the next order can arrive, minus what is on the
- * shelf and on its way. It reads a shop log and nothing else.
+ * shelf and on its way. It reads a shop log. If that shop is a part of a larger one, it also gets what
+ * the planner of the larger one had learned by the same morning.
  *
  * Each function follows the Python one of the same purpose step by step, so that even the last bit
  * of each number is the same. Don't rearrange the arithmetic.
@@ -22,9 +23,23 @@ export interface PlannerSettings {
   readonly target: number;
 }
 
+/**
+ * What a planner learns from all shelves of its shop together. Everything else is about one shelf. So
+ * with these from a larger shop, a planner orders for a few of its shelves exactly what is ordered for
+ * them there.
+ */
+export interface Shared {
+  /** The season factors of each morning, [order][week number]. */
+  readonly seasons: readonly (readonly number[])[];
+  /** The level of each order. */
+  readonly levels: readonly number[];
+}
+
 export interface Planner {
   readonly view: View;
   readonly settings: PlannerSettings;
+  /** Null for a planner that learns from its own shelves alone. */
+  readonly shared: Shared | null;
   /** The level of the latest order. */
   readonly level: number;
   /** The forecast behind each order so far, [order][row]: units over three weeks. */
@@ -48,8 +63,12 @@ const TUNE_OVER = 13;
 const USUAL_OVER = 13;
 const YEAR = 52;
 
-export function newPlanner(view: View, settings: PlannerSettings): Planner {
-  return { view, settings, level: settings.startLevel, issued: [], levels: [] };
+export function newPlanner(
+  view: View,
+  settings: PlannerSettings,
+  shared: Shared | null = null,
+): Planner {
+  return { view, settings, shared, level: settings.startLevel, issued: [], levels: [] };
 }
 
 /** For each week, the mean of the last `window` usable values before it; NaN where there is none. */
@@ -121,7 +140,9 @@ export function repair(log: ShopLog, planner: Planner) {
 function forecast(log: ShopLog, planner: Planner): number[] {
   const weeks = weeksOnRecord(log);
   const { values, usable } = repair(log, planner);
-  const factors = seasonFactors(values, usable, log.firstWeek);
+  const factors = planner.shared
+    ? planner.shared.seasons[planner.issued.length]!
+    : seasonFactors(values, usable, log.firstWeek);
   const factor = (week: number) => factors[weekNumber(log.firstWeek, week)]!;
   const past = Array.from({ length: weeks }, (_, week) => factor(week));
   const coming = sum(Array.from({ length: COVER }, (_, k) => factor(weeks + k)));
@@ -154,15 +175,17 @@ function tune(log: ShopLog, level: number, target: number): number {
 
 /** The order for the coming week, and the planner with its new notes. */
 export function planOrder(planner: Planner, log: ShopLog): { order: number[]; planner: Planner } {
-  const asked = planner.issued.length;
+  const { issued: before, shared } = planner;
+  const asked = before.length;
   if (asked !== weeksOnRecord(log) - log.since) throw new Error("a planner runs one shop, in order");
   const due = asked > 0 && asked % TUNE_EVERY === 0;
-  const level = due ? tune(log, planner.level, planner.settings.target) : planner.level;
+  const own = () => (due ? tune(log, planner.level, planner.settings.target) : planner.level);
+  const level = shared ? shared.levels[asked]! : own();
   const total = forecast(log, planner);
   const order = total.map((units, i) => {
     const [next, later] = log.transit[i]!.at(-1)!;
     return wholeUnits(level * units - (log.shelf[i]!.at(-1)! + next + later));
   });
-  const issued = [...planner.issued, total];
+  const issued = [...before, total];
   return { order, planner: { ...planner, level, issued, levels: [...planner.levels, level] } };
 }
