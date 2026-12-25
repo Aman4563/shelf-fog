@@ -5,9 +5,10 @@ Usage: uv run python tests/support/look_back.py [--shops 4] [--results FOLDER]
 It tries look backs from 13 weeks to a year with the forecasts of the trees and of the moving
 average, and writes ``look-back.json``:
 
-- ``tuning_year``: on that year of the real sales, and nothing later, how many alarms go off if only
-  shelves raise one that sold out in every week of the look back. Then the level of ``empty`` among
-  all four numbers, how many sold-out weeks pass it, and how many alarms go off by it.
+- ``tuning_year``: on that year of the real sales, and nothing later, how often a row has the whole
+  look back behind it, and how many alarms go off if only shelves raise one that sold out all that
+  time. Then the level of ``empty`` among all four numbers, how many sold-out weeks pass it, and how
+  many alarms go off by it.
 - ``simulated_shelves``: the share of SIMULATED shelves that ``empty`` notices within a year, by how
   often they sell out.
 - ``made_up_shops``: on MADE UP shops with levels from their own tuning year, how many alarms go off
@@ -49,7 +50,7 @@ from eval.periods import TUNE, VALIDATE, Span
 from eval.studies import Study, StudyError
 from shelffog.level import STARTS
 from shelffog.log import ShopLog
-from shelffog.monitor import EMPTY, EmptyShare, Levels
+from shelffog.monitor import EMPTY, EmptyShare, Levels, watched
 from shelffog.planner import LevelPlanner
 from shelffog.registry import write_whole
 from shelffog.repair import Floats
@@ -105,6 +106,16 @@ def mornings(forecaster: str, done: Plays, found: AlarmSettings, weeks: int) -> 
     made = numbers_of(forecaster, read_settings(), found.usual)
     with looking_back(weeks):
         return [look(*done[start], made, 0, TUNE.scored.start) for start in STARTS]
+
+
+def filled(done: Plays, weeks: int) -> float:
+    """On which share of the watched mornings that count, a row has been open for so many weeks."""
+    found = []
+    for log, issued in done.values():
+        for t in range(TUNE.scored.start, log.now):
+            count = log.open[:, max(t - weeks, 0) : t].sum(axis=1)
+            found.append(count[watched(log, issued, t, COVER)] == weeks)
+    return float(np.concatenate(found).mean())
 
 
 def by_the_highest(forecaster: str, done: Plays, weeks: int) -> list[int]:
@@ -175,6 +186,7 @@ def on_the_tuning_year(study: Study) -> Iterator[dict[str, Any]]:
             label = {
                 "forecaster": forecaster,
                 "weeks": weeks,
+                "filled": round(filled(done, weeks), 3),
                 "by_the_highest": by_the_highest(forecaster, done, weeks),
             }
             found = levels(study, forecaster, done, weeks)

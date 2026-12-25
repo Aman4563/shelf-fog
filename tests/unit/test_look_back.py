@@ -3,6 +3,7 @@
 import json
 import re
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import numpy as np
@@ -12,6 +13,7 @@ from support.build import log_of
 from support.look_back import (
     YEARS,
     by_the_highest,
+    filled,
     levels,
     needed,
     noticed,
@@ -59,6 +61,18 @@ def test_the_alarms_of_shelves_that_sold_out_all_the_time_by_hand() -> None:
     assert by_the_highest("average", done, 6) == [2, 2, 2]
     # With 26 weeks, both go off in week 26, and then only the first one, in week 39.
     assert by_the_highest("average", done, 26) == [1, 1, 1]
+
+
+def test_how_often_a_row_has_the_whole_look_back_behind_it_by_hand() -> None:
+    """One row is open from the first week on, and one from week 20 on."""
+    log = log_of(np.ones((2, 45), np.int64))
+    opened = np.arange(46) >= np.array([[0], [20]])
+    done = {1.0: (replace(log, open=opened), np.where(opened[:, :-1], 3.0, np.nan))}
+    # Of the 18 mornings from week 27 on, the first row is watched on all. The second one has 6
+    # forecasts that can be judged from week 28 on, so on 17, and 13 weeks from week 33 on.
+    assert filled(done, 13) == pytest.approx((18 + 12) / (18 + 17))
+    assert filled(done, 26) == pytest.approx(18 / (18 + 17))
+    assert filled(done, 52) == 0
 
 
 def test_the_levels_are_those_of_the_step_or_none_if_a_side_stays_mute(study: Study) -> None:
@@ -118,7 +132,8 @@ def test_the_record_says_what_it_was_made_from_and_the_log_shows_nothing_of_it(
     assert pack.refusal(record, "look-back") is None
 
     mute, found = record["tuning_year"]
-    assert set(mute) == {"forecaster", "weeks", "by_the_highest", "level"}
+    assert set(mute) == {"forecaster", "weeks", "filled", "by_the_highest", "level"}
+    assert mute["filled"] > found["filled"] > 0
     assert (mute["weeks"], mute["level"]) == (6, None) and sum(mute["by_the_highest"]) > 0
     chosen, counts = choose(study, "average", SETTINGS)
     assert (found["weeks"], found["level"]) == (26, chosen.together["empty"][1])
