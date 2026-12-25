@@ -33,5 +33,4 @@ jobs:
           version: "0.13.9"
       - run: uv sync --locked
       - run: gh run download 51848398556 -D "$RUNNER_TEMP/second"
-      - run: .venv/bin/python check/same.py "$RUNNER_TEMP/second/results"
-      - run: .venv/bin/python check/more_worlds.py "$RUNNER_TEMP/second/results"
+      - run: .venv/bin/python check/power.py "$RUNNER_TEMP/second/results"
