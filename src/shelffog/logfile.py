@@ -3,7 +3,8 @@
 It holds one JSON object. ``what`` says whose log it is. ``weeks`` has the date on which each week
 on record begins, 7 days apart. ``first_order`` is the one on which the first order was placed, or
 the next one if that is still to come. ``rows`` has the ``id``, ``store``, ``product`` and
-``groups`` of each product in a store, as in ``Row``. All other parts have one line per row:
+``groups`` of each product in a store, as in ``Row``, and none twice. All other parts have one line
+per row:
 
 - One entry for each week: the units ``sold`` and ``ordered``, and the marks 0 or 1 that
   ``Observed`` explains, ``ended_empty``, ``not_observed`` and ``nothing_to_sell``.
@@ -13,8 +14,15 @@ the next one if that is still to come. ``rows`` has the ``id``, ``store``, ``pro
   Stock from before the first order isn't used.
 
 A file is checked before anything is made of it. What is wrong is said in one sentence, with the row
-and the week. Not checked is whether the stock of two mornings fits what was delivered and sold
-between them, because real goods also break or get lost.
+and the week.
+
+- An open row that sold all it had, or had nothing, needs the mark ``ended_empty`` for that week,
+  unless the week is ``not_observed``. Without the mark, its shelf looks like one with goods left,
+  and the next orders get too small.
+- A byte-order mark at the front of the file is refused, and so is a code above 1,000,000,000, such
+  as a bar code of 13 digits for a ``product``.
+- Not checked is whether the stock of two mornings fits what was delivered and sold between them,
+  because real goods also break or get lost.
 """
 
 import json
@@ -66,7 +74,7 @@ def read_log(path: Path) -> tuple[ShopLog, int]:
     """A log that was checked, and the period of its first order."""
     try:
         found = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as error:
+    except (OSError, ValueError, RecursionError) as error:
         raise LogError(f"{path.name} holds no JSON: {error}") from error
     try:
         return _checked(found)
@@ -135,6 +143,7 @@ def _rows(found: object) -> tuple[Row, ...]:
     if not isinstance(found, list) or not found:
         raise LogError('"rows" has to be a list of all products in their stores')
     rows: dict[str, Row] = {}
+    names: dict[tuple[int, int], str] = {}  # of each product in a store
     for place, one in enumerate(found, 1):
         name = one.get("id") if isinstance(one, dict) else None
         if not isinstance(name, str) or not name:
@@ -152,7 +161,11 @@ def _rows(found: object) -> tuple[Row, ...]:
             if not _is_whole(code):
                 raise LogError(f'row {_shown(name)} has {_shown(code)} as "{part}", not {WHOLE}')
         codes = {part: int(code) for part, code in groups.items()}
-        rows[name] = Row(name, int(store), int(product), codes)
+        rows[name] = row = Row(name, int(store), int(product), codes)
+        other_name = names.setdefault((row.store, row.product), name)
+        if other_name != name:
+            both = f"{_shown(other_name)} and {_shown(name)}"
+            raise LogError(f"rows {both} are both product {row.product} in store {row.store}")
     return tuple(rows.values())
 
 
@@ -198,6 +211,7 @@ def _refuse_contradictions(
     sold, ordered, empty, unseen, nothing = (arrays[name] for name in WEEKLY)
     is_open = arrays["open"]
     there = arrays["shelf"].sum(axis=2) + arrays["transit"][..., 0]
+    sold_all = is_open[:, :-1] & ~unseen & (sold == there[:, :-1])
     for wrong, words in [
         (is_open[:, :first], "is open on {day}, before the first order on {first}"),
         (~is_open[:, :-1] & (ordered > 0), "was ordered on {day}, but isn't open then"),
@@ -206,12 +220,17 @@ def _refuse_contradictions(
             "has sales or an empty shelf in the week of {day}, which is marked as not observed",
         ),
         (
-            nothing & ~empty,
+            (nothing | sold_all & (sold == 0)) & ~empty,
             "had nothing to sell in the week of {day}, but its shelf isn't marked as empty",
         ),
         (
             nothing & (sold > 0),
             "sold {sold} in the week of {day}, which is marked as one with nothing to sell",
+        ),
+        (
+            sold_all & ~empty,
+            "sold {sold} in the week of {day}, which is all it had, but its shelf isn't marked as "
+            "empty",
         ),
         (
             is_open[:, :-1] & (sold > there[:, :-1]),

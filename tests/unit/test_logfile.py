@@ -94,6 +94,12 @@ def together(*changes: Callable[[Log], None]) -> Callable[[Log], None]:
     return change
 
 
+def noted(week: int = WEEK, **values: object) -> Callable[[Log], None]:
+    """What the row's lines say about one week. A mark that isn't given is 0."""
+    marks: dict[str, object] = {"ended_empty": 0, "not_observed": 0, "nothing_to_sell": 0}
+    return together(*(put(name, value, week) for name, value in (marks | values).items()))
+
+
 def without_a_week(log: Log) -> None:
     del log["weeks"][WEEK]
     for name in LISTS:
@@ -196,6 +202,10 @@ WRONG: dict[str, tuple[Callable[[Log], None], str]] = {
     # Rows.
     "no rows": (whole("rows", {}), '"rows" has to be a list of all products in their stores'),
     "two rows with one name": (named(7, id="1-0"), 'rows 5 and 8 are both named "1-0"'),
+    "one product under two names": (
+        named(5, product=0),
+        'rows "1-0" and "1-1" are both product 0 in store 1',
+    ),
     "a row without a name": (nameless, 'row 5 has no "id", a text that names it'),
     "a number for a name": (named(ROW, id=11), 'row 5 has no "id", a text that names it'),
     "a row without groups": (ungrouped, f'{THIS} has no "groups"'),
@@ -262,6 +272,14 @@ WRONG: dict[str, tuple[Callable[[Log], None], str]] = {
         together(put("shelf", [3]), put("transit", [2, 9]), put("sold", 6)),
         f"{THIS} sold 6 {HERE}, but had only 5 to sell",
     ),
+    "sold out without its mark": (
+        noted(shelf=[3], transit=[2, 9], sold=5),
+        f"{THIS} sold 5 {HERE}, which is all it had, but its shelf isn't marked as empty",
+    ),
+    "nothing there and no mark": (
+        noted(shelf=[0], transit=[0, 9], sold=0),
+        f"{THIS} had nothing to sell {HERE}, but its shelf isn't marked as empty",
+    ),
     # Marks that contradict something else.
     "sold without a record": (
         together(put("not_observed", 1), put("ended_empty", 0), put("nothing_to_sell", 0)),
@@ -306,6 +324,17 @@ def test_a_wrong_log_is_refused_in_one_sentence(name: str, right: Log, tmp_path:
     assert_refused(path, str(caught.value), tmp_path)
 
 
+def test_a_log_without_its_marks_is_refused(right: Log, tmp_path: Path) -> None:
+    """Without them, a shelf that sold out looks like one with goods left, and gets too few."""
+    none = {name: [[0] * 26 for _ in right[name]] for name in ("ended_empty", "nothing_to_sell")}
+    assert any(right[name] != none[name] for name in none)
+    path = tmp_path / "log.json"
+    path.write_text(json.dumps(right | none))
+    with pytest.raises(LogError, match="but its shelf isn't marked as empty") as caught:
+        read_log(path)
+    assert_refused(path, str(caught.value), tmp_path)
+
+
 def assert_refused(path: Path, sentence: str, folder: Path) -> None:
     assert sentence.startswith("log.json") and "\n" not in sentence and len(sentence) < 200
     words = ["run", "--until", LAST, "--log", str(path), "--out", str(folder / "weeks")]
@@ -330,6 +359,8 @@ def test_a_missing_part_is_named(name: str, right: Log, tmp_path: Path) -> None:
         (b"", "no JSON"),
         (b"row,week,sold\n1-1,2021-04-12,3\n", "no JSON"),
         (b"\xff\xfe\x00", "no JSON"),
+        (b"\xef\xbb\xbf{}", "no JSON.* BOM"),
+        (b"[" * 10_000, "no JSON"),
         (b"[]", "one JSON object"),
         (b"3", "one JSON object"),
         (b"{}", 'there is no "what"'),
@@ -339,6 +370,17 @@ def test_something_else_is_no_log(content: bytes, words: str, tmp_path: Path) ->
     path = tmp_path / "log.json"
     path.write_bytes(content)
     with pytest.raises(LogError, match=words) as caught:
+        read_log(path)
+    assert_refused(path, str(caught.value), tmp_path)
+
+
+@pytest.mark.parametrize("depth", [50, 9_900, 10_000, 100_000])
+def test_brackets_in_brackets_are_refused(depth: int, right: Log, tmp_path: Path) -> None:
+    """However deep they go. From nearly 10,000 on, they can't even be read."""
+    path = tmp_path / "log.json"
+    text = json.dumps(right | {"first_order": "HERE"})
+    path.write_text(text.replace('"HERE"', "[" * depth + "]" * depth))
+    with pytest.raises(LogError) as caught:
         read_log(path)
     assert_refused(path, str(caught.value), tmp_path)
 
@@ -369,6 +411,46 @@ def test_whatever_stands_in_a_log_nothing_but_a_sentence_comes_back(
 
 
 # What a log may say.
+
+ORDERS_FROM = whole("first_order", "2021-07-12")  # week 13, and no row opens before it
+RIGHT: dict[str, Callable[[Log], None]] = {
+    "sold out, with its mark": noted(shelf=[3], transit=[2, 9], sold=5, ended_empty=1),
+    "one unit left": noted(shelf=[3], transit=[2, 9], sold=4),
+    # What arrives on the first morning is there to be sold, so goods were left here.
+    "a bare shelf and a delivery": noted(shelf=[0], transit=[4, 9], sold=0),
+    "a bare shelf all week": noted(
+        shelf=[0], transit=[0, 9], sold=0, ended_empty=1, nothing_to_sell=1
+    ),
+    # Nobody knows how such a week ended.
+    "a week without a record": noted(shelf=[0], transit=[0, 9], sold=0, not_observed=1),
+    "a closed row that sold all": together(
+        put("open", 0), noted(ordered=0, shelf=[5], transit=[0, 0], sold=5)
+    ),
+    "a closed row with nothing": together(
+        put("open", 0), noted(ordered=0, shelf=[0], transit=[0, 0], sold=0)
+    ),
+    # The stock from before the first order isn't used, so it may be there or not.
+    "sold out before the first order": together(
+        ORDERS_FROM, noted(2, shelf=[5], transit=[0, 0], sold=5)
+    ),
+    "no stock before the first order": together(
+        ORDERS_FROM, noted(2, shelf=[0], transit=[0, 0], sold=5)
+    ),
+    "nothing before the first order": together(
+        ORDERS_FROM, noted(2, shelf=[0], transit=[0, 0], sold=0)
+    ),
+}
+
+
+@pytest.mark.parametrize("name", RIGHT)
+def test_a_right_log_is_taken(name: str, right: Log, tmp_path: Path) -> None:
+    log = copy.deepcopy(right)
+    RIGHT[name](log)
+    path = tmp_path / "log.json"
+    path.write_text(json.dumps(log))
+    found, _ = read_log(path)
+    for part in ("sold", "ended_empty", "not_observed", "nothing_to_sell"):
+        assert getattr(found, part).tolist() == log[part]
 
 
 def test_a_shop_can_write_its_own_log(tmp_path: Path) -> None:

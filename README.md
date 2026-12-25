@@ -61,8 +61,10 @@ the rows, each one a product in a store, and a list for each row of what happene
 and ordered, the stock, and marks of 0 or 1, for example for a shelf that ended the week empty.
 [`logfile.py`](src/shelffog/logfile.py) describes each part, and `eval/shop_log.py` writes an example.
 
-Everything in it is checked first: no week is missing, no two rows share a name, units and stock are whole
-numbers of 0 or more, and no row sold more than it had. If something is wrong, the command names it, with
+Everything in it is checked first: no week is missing, no two rows share a name or are the same product in
+one store, units and stock are whole numbers of 0 or more, and no row sold more than it had. A week in
+which a row sold all it had must be marked as one that ended empty. Without that mark, the shelf looks like
+one with goods left, and the next orders get too small. If something is wrong, the command names it, with
 the row and the week, and writes nothing. It doesn't check whether the stock of one week follows from that
 of the week before.
 
