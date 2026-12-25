@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from support.final import flat, made_up_runs
 from support.studies import made_up, use_test_settings
 
 from eval import final, pack
@@ -29,11 +30,13 @@ from eval.final import (
     Shut,
     code_digest,
     enter,
+    judge,
     look,
     play,
     runs_before,
 )
 from eval.gate_final import judged
+from eval.gate_loop import CantJudge
 from eval.periods import VALIDATE, Key
 from eval.rule import RULE, Rule, digest, read_rule
 
@@ -88,15 +91,23 @@ def test_no_reason_opens_it_with_other_files(facts: Facts, why: str, reason: str
         enter("final", LEARNED, reason, facts)
 
 
-@pytest.mark.parametrize(
-    "facts", [replace(GOOD, earlier=(OTHER,)), replace(GOOD, public=False)], ids=["again", "alone"]
-)
-def test_a_second_run_takes_a_reason_and_so_does_one_that_nobody_can_see(facts: Facts) -> None:
+def test_a_second_run_takes_a_reason() -> None:
+    facts = replace(GOOD, earlier=(OTHER,))
     with pytest.raises(Shut, match="it takes a reason to play"):
         enter("final", LEARNED, "", facts)
     door = enter("final", LEARNED, "the machine died, and nobody saw a cost", facts).door
     assert door["reason"] == "the machine died, and nobody saw a cost"
-    assert door["earlier"] == list(facts.earlier)
+    assert door["earlier"] == [OTHER]
+
+
+@pytest.mark.parametrize("reason", ["", "just a look"])
+@pytest.mark.parametrize("earlier", [(), (OTHER,)], ids=["first", "again"])
+def test_no_reason_opens_it_where_nobody_can_see_the_run(
+    earlier: tuple[str, ...], reason: str
+) -> None:
+    """Or the year could be seen without a trace, and the next run would pass as the first."""
+    with pytest.raises(Shut, match="played in public alone"):
+        enter("final", LEARNED, reason, replace(GOOD, public=False, earlier=earlier))
 
 
 def test_a_reason_without_an_earlier_run_is_refused() -> None:
@@ -337,8 +348,16 @@ def test_results_on_this_machine_are_noticed(here: Path) -> None:
 
 
 def test_any_earlier_run_is_noticed(here: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Whatever became of it, and also if it was started from the same branch."""
-    for one in (run_of(7, "runs/final-1", "cancelled"), run_of(7, "runs/final-2", "failure")):
+    """Whatever became of it, and also if it was started from the same branch.
+
+    GitHub's ``startsWith`` takes capital letters for small ones, so the step runs there as well.
+    """
+    for one in (
+        run_of(7, "runs/final-1", "cancelled"),
+        run_of(7, "runs/final-2", "failure"),
+        run_of(7, "runs/FINAL-1", "success"),
+        run_of(7, "Runs/Final-1", "success"),
+    ):
         (found,) = look(github(MINE, one)).earlier
         assert found == (
             f"run 7 on {one['head_branch']}, 2026-12-26T01:00:00Z, {one['conclusion']}"
@@ -365,6 +384,7 @@ def test_a_list_that_is_not_complete_keeps_it_shut(here: Path) -> None:
         "",
         f"somebody/shelf-fog/{WORKFLOW}@refs/heads/main",
         f"somebody/shelf-fog/{WORKFLOW}@refs/heads/runs/rehearsal-1",
+        f"somebody/shelf-fog/{WORKFLOW}@refs/heads/runs/FINAL-1",
         "somebody/shelf-fog/.github/workflows/ci.yml@refs/heads/runs/final-1",
     ],
 )
@@ -402,6 +422,103 @@ def test_github_may_be_busy_twice(here: Path, monkeypatch: pytest.MonkeyPatch) -
 
     monkeypatch.setattr("time.sleep", lambda _: None)
     assert runs_before(ask) == [] and busy == []
+
+
+# Its judge: the one of the commit that played.
+
+
+BEFORE = "b" * 40  # the commit of an earlier run
+
+
+def of_the_small_repository(here: Path) -> tuple[Rule, str]:
+    """A rule that names its code, with fewer draws, and its commit."""
+    rule = replace(LEARNED, digest=code_digest(), draws=200)
+    return rule, run_git(here, "rev-parse", "HEAD")
+
+
+def results(folder: Path, rule: Rule, commit: str, cost: float = 1100, /, **door: Any) -> Path:
+    """Made-up results of one commit, as they are downloaded."""
+    folder.mkdir()
+    own = {"door": digest((ROOT / "eval/final.py").read_bytes())}
+    for cell, result in made_up_runs(rule, flat({"trees/floor/replay": cost})).items():
+        said = result | {"commit": commit, "door": result["door"] | own | door}
+        put(folder, f"{cell.key}.json", json.dumps(said))
+    return folder
+
+
+def test_only_the_commit_that_played_judges(here: Path, tmp_path: Path) -> None:
+    rule, commit = of_the_small_repository(here)
+    out = results(tmp_path / "out", rule, commit)
+    put(here, "docs/judge.txt", "a printout may be written into the checkout")
+    said = judge(out, rule)
+    assert said.startswith(judged(out, rule))
+    assert said.splitlines()[-2] == f"Judged from commit {commit}, the one that played."
+    # Its digest doesn't cover rule and door, so these two are looked at as well.
+    for name in ("rule", "door"):
+        with pytest.raises(CantJudge, match=f"another {name}$"):
+            judge(results(tmp_path / name, rule, commit, **{name: "0" * 64}), rule)
+    put(here, "eval/gate_final.py", "a judge with narrower intervals")
+    with pytest.raises(CantJudge, match=r"another digest$"):
+        judge(out, rule)
+    put(here, "eval/gate_final.py", FILES["eval/gate_final.py"])
+    run_git(here, "add", "--all")
+    run_git(here, "commit", "--quiet", "--message=Two")
+    with pytest.raises(CantJudge, match=f"commit {commit} played this"):
+        judge(out, rule)
+
+
+def test_results_of_two_commits_are_not_one_run(here: Path, tmp_path: Path) -> None:
+    rule, commit = of_the_small_repository(here)
+    out = results(tmp_path / "out", rule, commit)
+    path = out / f"{rule.cells()[-1].key}.json"
+    path.write_text(json.dumps(json.loads(path.read_text()) | {"commit": BEFORE}))
+    put(tmp_path, "grid/cell.json", json.dumps({"stamp": "made-up", "commit": commit}))
+    for folder in (out, tmp_path / "grid", tmp_path / "empty"):
+        with pytest.raises(CantJudge, match="not the results of one run"):
+            judge(folder, rule)
+
+
+@pytest.mark.parametrize("repaired", ["rule", "door", "digest"])
+def test_what_other_code_played_is_left_to_its_own_judge(
+    here: Path, tmp_path: Path, repaired: str
+) -> None:
+    rule, commit = of_the_small_repository(here)
+    first = results(tmp_path / "first", rule, BEFORE, 1200, **{repaired: "0" * 64})
+    again = {"reason": "a fault in the code", "earlier": [OTHER]}
+    second = results(tmp_path / "second", rule, commit, 1100, **again)
+    with pytest.raises(CantJudge, match=f"commit {BEFORE} played .*use the judge of that commit"):
+        judge(second, rule, earlier=[first])
+    said = judge(second, rule, by_other_code=[first])
+    assert said.startswith(LEARNED.label) and "+10.0%" in said and "+20.0%" not in said
+    assert f"AN EARLIER RUN was played by commit {BEFORE}, by another rule or other code." in said
+    assert "nothing is claimed for it" in said and "left no result" not in said
+    with pytest.raises(CantJudge, match="says that it is the first one"):
+        judge(results(tmp_path / "alone", rule, commit), rule, by_other_code=[first])
+
+
+def test_nothing_false_can_be_said_of_an_earlier_run(here: Path, tmp_path: Path) -> None:
+    rule, commit = of_the_small_repository(here)
+    first = results(tmp_path / "first", rule, BEFORE, 1200)
+    again = {"reason": "the machine died"}
+    second = results(tmp_path / "second", rule, commit, 1100, **again, earlier=[OTHER])
+    with pytest.raises(CantJudge, match="give the earlier one"):
+        judge(second, rule)
+    both = judge(second, rule, earlier=[first])
+    assert "+20.0%" in both.partition("AN EARLIER RUN")[2] and "nothing is claimed for it" in both
+    with pytest.raises(CantJudge, match="the same rule and code played"):
+        judge(second, rule, by_other_code=[first])
+    assert "The earlier run left no result." in judge(second, rule, left_nothing=True)
+    with pytest.raises(CantJudge, match=r"an earlier run left results: .*first"):
+        judge(second, rule, earlier=[first], left_nothing=True)
+    # The traces that the door finds, in its own words.
+    put(here, ".cache/final/one.json", "{}")
+    put(here, f"{PUBLISHED}/manifest.json", "{}")
+    traces = look(github(MINE, run_of(7, "runs/final-1", "success"))).earlier
+    assert len(traces) == 3
+    for number, trace in enumerate(traces):
+        third = results(tmp_path / f"{number}", rule, commit, **again, earlier=[OTHER, trace])
+        with pytest.raises(CantJudge, match=f"an earlier run left results: {trace}"):
+            judge(third, rule, left_nothing=True)
 
 
 # The command.
@@ -454,6 +571,20 @@ def test_the_command_plays_what_was_asked_for(
     assert "5 runs are there, for 2023-04-17 to 2024-04-08" in capsys.readouterr().out
 
 
+def test_the_command_judges_and_never_asks_the_door(
+    here: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rule, commit = of_the_small_repository(here)
+    first = results(tmp_path / "first", rule, BEFORE, digest="0" * 64)
+    second = results(tmp_path / "second", rule, commit, reason="a fault", earlier=[OTHER])
+    monkeypatch.setattr(final, "read_rule", lambda: rule)
+    asked = ("judge", str(second), "--earlier-by-other-code", str(first))
+    assert command(monkeypatch, AssertionError("the door"), *asked) == 0
+    assert f"Judged from commit {commit}" in capsys.readouterr().out
+    assert command(monkeypatch, AssertionError("the door"), *asked[:2]) == 2
+    assert capsys.readouterr().err.startswith("CAN'T JUDGE: ")
+
+
 # The whole way on made-up sales: through the door, 157 weeks, out of the folder, to the judge.
 
 
@@ -463,7 +594,7 @@ def smaller(path: Path) -> Rule:
     for old, new in (
         ("starts: [1, 1.5, 2]", "starts: [1, 2]"),
         ("calendars: [0, 3, 6, 9]", "calendars: [0, 9]"),
-        ("draws: 4000", "draws: 200"),
+        (f"draws: {LEARNED.draws}", "draws: 200"),
     ):
         assert text.count(old) == 1
         text = text.replace(old, new)

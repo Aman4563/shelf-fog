@@ -1,12 +1,14 @@
-"""The one door to the year of the final test.
+"""The one door to the year of the final test, and the way to its judge.
 
 Usage: uv run python eval/final.py final [--reason TEXT]    play that year
        uv run python eval/final.py rehearsal                play the comparing year in its place
+       uv run python eval/final.py judge FOLDER             judge the finished runs of either
        uv run python eval/final.py digest                   print what final.yaml has to name
 
 final.yaml says what is played, docs/final-test.md why. No other module may take the ``Key`` or
 import this one (scripts/check_wall.py). The door opens only if
 
+- everybody can see the run: it is one of the workflow on GitHub, on a branch runs/final-*;
 - the commit is one of main, and nothing lies in the checkout that is not in it: no change without
   a commit, and no file that git ignores, but for the environment and the downloads;
 - final.yaml and this file are as on main now, and everything else that a cost or a verdict depends
@@ -14,12 +16,19 @@ import this one (scripts/check_wall.py). The door opens only if
 - there is no trace of an earlier run of that year: no results in the repository or on this machine,
   and nothing in GitHub's public list of runs.
 
-If that year was played before, or if the run is not one that everybody can see, it takes a reason.
-The reason goes into every result, and gate_final.py then wants to show the earlier results as well.
-If something can't be looked up, the door stays shut.
+If that year was played before, it takes a reason. The reason goes into every result, and the judge
+then wants to show the earlier results as well. If something can't be looked up, it stays shut.
 
 A rehearsal can run from any commit. It looks up the same things and says what would have kept the
 door shut. The log shows which runs are done and never what they cost.
+
+The judge is gate_final.py, as it is in the commit that played. Any other checkout is refused, with
+the name of that commit. If the year was played before, one of these has to follow:
+
+    --earlier FOLDER                  by the same rule and code: both runs are printed
+    --earlier-by-other-code FOLDER    by another rule or other code: the judge of that commit has to
+                                      print it, and this printout says so
+    --earlier-left-nothing            refused if a trace of an earlier run speaks of results
 """
 
 import argparse
@@ -29,7 +38,7 @@ import subprocess
 import sys
 import time
 import urllib.request
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass
 from functools import partial
@@ -40,8 +49,10 @@ from typing import Any
 if __name__ == "__main__":  # so that this file can be run by its path
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from eval.gate_final import judged, read, report
+from eval.gate_loop import CantJudge
 from eval.grid import CACHE, loader, run_all
-from eval.measure import ROOT, Run, measure
+from eval.measure import ROOT, Run, measure, read_result
 from eval.periods import VALIDATE, ClosedError, Key, Span
 from eval.refits import planner_of, share_of
 from eval.rule import Rule, RuleError, digest, read_rule
@@ -166,7 +177,8 @@ def patiently[T](ask: Callable[[], T]) -> T:
 def runs_before(ask: Callable[[str], Any]) -> list[str]:
     """Every other run of the workflow on a branch for the final test, finished or not.
 
-    On GitHub this run has to be in the list as well, or the list can't be trusted.
+    Capital letters count as small ones, as they do where the workflow chooses its step. On GitHub
+    this run has to be in the list as well, or the list can't be trusted.
     """
     repository = os.environ.get("GITHUB_REPOSITORY", REPOSITORY)
     name = WORKFLOW.rpartition("/")[2]
@@ -184,7 +196,7 @@ def runs_before(ask: Callable[[str], Any]) -> list[str]:
         f"run {run['id']} on {run['head_branch']}, {run['created_at']}, "
         f"{run['conclusion'] or run['status']}"
         for run in runs
-        if str(run["head_branch"]).startswith(BRANCHES) and str(run["id"]) != this
+        if str(run["head_branch"]).lower().startswith(BRANCHES) and str(run["id"]) != this
     ]
 
 
@@ -227,11 +239,11 @@ def problems(facts: Facts, rule: Rule, reason: str) -> list[str]:
     found += [f"{name} is not the one on main" for name in facts.strange]
     if facts.digest != rule.digest:
         found.append(f"final.yaml names another digest than that of this code, {facts.digest}")
+    if not facts.public:
+        found.append(f"the year is played in public alone: on GitHub, on a branch {BRANCHES}*")
     if not reason:
         found += [f"it takes a reason to play the year once more: {one}" for one in facts.earlier]
-        if not facts.public:
-            found.append(f"it takes a reason to play the year outside of {BRANCHES}* on GitHub")
-    elif facts.public and not facts.earlier:
+    elif not facts.earlier:
         found.append("there is no earlier run, so there can be no reason for another one")
     return found
 
@@ -295,18 +307,102 @@ def play_all(year: Year, cache: Path, folder: Path) -> int:
         return sum(job.result() for job in jobs)
 
 
+# After it.
+
+
+def played_by(folder: Path) -> tuple[str, dict[str, Any]]:
+    """The commit that made these results, and what they say about the door."""
+    results = (read_result(path) for path in sorted(folder.glob("*.json")))
+    found = [one for one in results if one and "door" in one]
+    if len({one["commit"] for one in found}) != 1:
+        raise CantJudge(f"these are not the results of one run through the door: {folder}")
+    return found[0]["commit"], found[0]["door"]
+
+
+def judge(
+    folder: Path,
+    rule: Rule,
+    earlier: Sequence[Path] = (),
+    by_other_code: Sequence[Path] = (),
+    left_nothing: bool = False,
+) -> str:
+    """The printout, by the judge of the commit that played.
+
+    Rule and door are not in the digest, so all three hashes are held against the results. Which
+    commit played an earlier run is read from its results, and never typed.
+    """
+    mine = {"rule": rule.sha, "door": digest(Path(__file__).read_bytes()), "digest": code_digest()}
+
+    def differs(door: Mapping[str, Any]) -> list[str]:
+        return [name for name, value in mine.items() if door[name] != value]
+
+    commit, door = played_by(folder)
+    if git("rev-parse", "HEAD").decode().strip() != commit:
+        raise CantJudge(f"commit {commit} played this, and only its own judge counts: check it out")
+    if names := differs(door):
+        raise CantJudge(f"this checkout is not as it played: another {' and '.join(names)}")
+    left = [one for one in door["earlier"] if one.startswith("results ") or ", success" in one]
+    left += map(str, (*earlier, *by_other_code))
+    if left_nothing and left:
+        raise CantJudge(f"an earlier run left results: {'; '.join(left)}")
+    for one in earlier:
+        other, its = played_by(one)
+        if differs(its):
+            raise CantJudge(
+                f"commit {other} played {one}, by another rule or other code: use the judge of "
+                "that commit. Both printouts are published. This one says so if the earlier runs "
+                "are given with --earlier-by-other-code"
+            )
+    if by_other_code and not door["reason"]:
+        raise CantJudge("this run says that it is the first one")
+    if by_other_code and not earlier:
+        said = [report(read(folder, rule), rule)]
+    else:
+        said = [judged(folder, rule, earlier, left_nothing)]
+    for one in by_other_code:
+        other, its = played_by(one)
+        if not differs(its):
+            raise CantJudge(f"the same rule and code played {one}: show it here, with --earlier")
+        said.append(
+            f"AN EARLIER RUN was played by commit {other}, by another rule or other code.\n"
+            "The judge of that commit prints it, and both printouts are published."
+        )
+    if earlier or by_other_code:
+        said.append("Where these runs answer a question differently, nothing is claimed for it.")
+    said.append(
+        f"Judged from commit {commit}, the one that played.\n"
+        "Its rule, door and digest were worked out again and are those above."
+    )
+    return "\n\n\n".join(said)
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Play the final test, or rehearse it.")
-    parser.add_argument("what", choices=[FINAL, REHEARSAL, "digest"])
-    parser.add_argument("--reason", default="", help="why that year is played once more")
-    parser.add_argument("--cache", type=Path, default=CACHE)
+    parser = argparse.ArgumentParser(description="Play the final test, rehearse it or judge it.")
+    commands = parser.add_subparsers(dest="what", required=True)
+    for name in (FINAL, REHEARSAL):
+        playing = commands.add_parser(name)
+        playing.add_argument("--reason", default="", help="why that year is played once more")
+        playing.add_argument("--cache", type=Path, default=CACHE)
+    judging = commands.add_parser("judge")
+    judging.add_argument("folder", type=Path, help="the runs as they were downloaded")
+    for option in ("--earlier", "--earlier-by-other-code"):
+        judging.add_argument(option, type=Path, action="append", default=[], metavar="FOLDER")
+    judging.add_argument("--earlier-left-nothing", action="store_true")
+    commands.add_parser("digest")
     asked = parser.parse_args()
     try:
         if asked.what == "digest":
             print(code_digest())
             return 0
+        if asked.what == "judge":
+            before = (asked.earlier, asked.earlier_by_other_code, asked.earlier_left_nothing)
+            print(judge(asked.folder, read_rule(), *before))
+            return 0
         year = enter(asked.what, read_rule(), asked.reason.strip(), look())
         count = play_all(year, asked.cache, CACHE / asked.what)
+    except CantJudge as error:
+        print(f"CAN'T JUDGE: {error}", file=sys.stderr)
+        return 2
     except (Shut, RuleError, ClosedError, DataError, StudyError) as error:
         print(f"final: {error}", file=sys.stderr)
         return 2
