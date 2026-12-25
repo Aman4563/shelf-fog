@@ -169,6 +169,7 @@ test("the sentences that never change fit the data file", async ({ open }) => {
   const euro = (tenths: number) => `€${(tenths / 10).toFixed(2)}`.replace(/\.00$/, "");
   expect(text).toContain(`A pack left over costs ${euro(settings.holdCost)} a week.`);
   expect(text).toContain(`A missed sale costs ${euro(PRICES[0]!)}, but nobody`);
+  expect(text).toContain(`A pack left over costs ${euro(settings.holdCost)} a week, a missed sale ${euro(PRICES[0]!)}.`);
   expect([rows.length, weeksPlayed]).toEqual([12, 26]);
   expect(text).toContain("The orders are the same at every price, yours and the planners’.");
   expect(text).toContain("the weekly sales of twelve products");

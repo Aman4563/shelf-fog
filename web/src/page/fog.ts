@@ -18,8 +18,9 @@ export interface Box {
 export interface Air {
   /** The board that this fog ends on. */
   bottom: number;
-  /** The first week above this board, its left edge, and the width of each week. */
+  /** The first week above this board and the one after the last, the left edge, and the width of a week. */
   from: number;
+  to: number;
   left: number;
   pitch: number;
   /** Fog that hangs over all weeks of this board: how far down, and how much that sways. */
@@ -142,7 +143,7 @@ export function createFog(sky: Sky): Fog {
   const columns = Math.ceil(width / step);
   const ink = inks(gap, sky.rows);
   const billows = [layer(columns, step, 190, 46, 5), layer(columns, step, 70, 19, 40)] as const;
-  const hem = layer(columns, step, 60, 1, 3);
+  const hems = [layer(columns, step, 130, 1, 3), layer(columns, step, 48, 1, 9)] as const;
 
   /** Behind words the fog is thick and lies still: 1 there, and less and less around them. */
   const calm = new Float32Array(lines * columns);
@@ -169,17 +170,25 @@ export function createFog(sky: Sky): Fog {
   const column = (x: number) => Math.min(Math.max(Math.round(x / step), 0), columns);
 
   /** How much of the air at height `y` is covered in each column: 1 is fog, 0 is clear. */
-  function lie(air: Air, last: number, y: number, ragged: number, weather: Weather): void {
-    const { known, hiddenAbove } = weather;
-    const { from, left, pitch } = air;
+  function lie(air: Air, y: number, ragged: number, weather: Weather): void {
+    const { from, to, left, pitch } = air;
+    const known = Math.min(Math.max(weather.known, from), to);
+    if (known === from) return void cover.fill(1);
+    const weeks = Math.ceil(known);
     const edge = (week: number) => left + (week - from) * pitch;
+    /** Nothing is hidden in the weeks before the game. */
+    const hidden = (week: number) => (week < 0 ? 0 : smooth((weather.hiddenAbove[week]! - y) / 7));
+
+    // The fog of the weeks to come begins here. While one passes, each line draws back at its own pace.
     const passing = known % 1;
-    // While a week passes, each line draws back at its own pace.
-    const front = Math.min(Math.max(known, from), last);
+    const wide = weeks < to ? pitch : width - edge(to - 1);
     const pace = 0.6 * pitch * (ragged - 0.5) * 4 * passing * (1 - passing);
-    const ends = front > from ? edge(front) + pace : -Infinity;
-    cover.fill(1, front > from ? column(ends) : 0);
-    if (front <= from) return;
+    const ends = known === to ? width : edge(weeks - 1) + (passing || 1) * wide + pace;
+    cover.fill(1, column(ends));
+    for (let week = from; week < weeks; week++) {
+      const next = week < weeks - 1 ? Math.min(edge(week + 1), ends) : ends;
+      cover.fill(hidden(week), week === from ? 0 : column(edge(week)), column(next));
+    }
 
     /** The edge between two weeks is frayed, line by line. */
     const reach = (0.07 + 0.2 * ragged) * pitch;
@@ -189,15 +198,20 @@ export function createFog(sky: Sky): Fog {
         cover[k] = mix(before, after, ((k + 0.5) * step - x + reach) / (2 * reach));
       }
     };
-    /** Nothing is hidden in the weeks before the game. */
-    const hidden = (week: number) => (week < 0 ? 0 : smooth((hiddenAbove[week]! - y) / 7));
-    const weeks = Math.ceil(front);
-    for (let week = from; week < weeks; week++) {
-      const start = week === from ? 0 : column(edge(week));
-      cover.fill(hidden(week), start, column(Math.min(edge(week + 1), ends)));
-    }
     for (let week = from + 1; week < weeks; week++) fray(edge(week), hidden(week - 1), hidden(week));
-    if (front < last || passing) fray(ends, hidden(weeks - 1), 1);
+    if (known < to) fray(ends, hidden(weeks - 1), 1);
+  }
+
+  /** Fog hangs over all weeks of a board. Its lower edge sways, and each strand ends somewhere else. */
+  function hang({ low, sway }: { low: number; sway: number }, y: number, ragged: number): void {
+    if (y > low + sway) return;
+    const [{ cell: i1, part: u1, row: r1 }, { cell: i2, part: u2, row: r2 }] = hems;
+    for (let k = 0; k < columns; k++) {
+      const [a, b] = [i1[k]!, i2[k]!];
+      const wave = 0.65 * mix(r1[a]!, r1[a + 1]!, u1[k]!) + 0.35 * mix(r2[b]!, r2[b + 1]!, u2[k]!);
+      const much = smooth((low + sway * (2 * wave - 1 + 0.5 * (ragged - 0.5)) - y) / (3 * gap));
+      if (much > cover[k]!) cover[k] = much;
+    }
   }
 
   return {
@@ -209,30 +223,20 @@ export function createFog(sky: Sky): Fog {
       // Large billows are near and small ones are far, so they don't move alike and the fog changes shape.
       billows[0].blow(wind);
       billows[1].blow(0.63 * wind);
-      hem.blow(0.8 * wind);
-      hem.sink(0);
+      hems[0].blow(0.8 * wind);
+      hems[1].blow(0.5 * wind);
+      for (const hem of hems) hem.sink(0);
       const [{ cell: i1, part: u1, row: r1 }, { cell: i2, part: u2, row: r2 }] = billows;
 
       for (let j = 0; j < lines; j++) {
         const y = (j + 0.5) * gap;
         const board = Math.max(airs.findIndex((air) => y < air.bottom), 0);
         const air = airs[board]!;
-        const last = airs[board + 1]?.from ?? Infinity;
         const ragged = NOISE[(j * 37) % NOISE.length]!;
-        lie(air, last, y, ragged, weather);
+        lie(air, y, ragged, weather);
+        if (air.bank) hang(air.bank, y, ragged);
         billows[0].sink(y);
         billows[1].sink(y - 0.12 * wind); // it rises a little, too
-
-        const { bank } = air;
-        if (bank && y < bank.low + bank.sway) {
-          const { cell, part, row } = hem;
-          for (let k = 0; k < columns; k++) {
-            const i = cell[k]!;
-            const low = bank.low + bank.sway * (mix(row[i]!, row[i + 1]!, part[k]!) - 0.5);
-            const much = smooth((low - y) / 30);
-            if (much > cover[k]!) cover[k] = much;
-          }
-        }
         if (lifted > 0) {
           for (let k = 0; k < columns; k++) {
             lift[k] = 1 - cleared(lifted, (board + ((k + 0.5) * step) / width) / airs.length, ragged);
@@ -244,8 +248,10 @@ export function createFog(sky: Sky): Fog {
           const [a, b] = [i1[k]!, i2[k]!];
           const billow =
             0.62 * (r1[a]! + (r1[a + 1]! - r1[a]!) * u1[k]!) + 0.38 * (r2[b]! + (r2[b + 1]! - r2[b]!) * u2[k]!);
-          const free = cover[k]! * (0.5 + 0.86 * billow);
-          cover[k] = free + (FULL - free) * calm[o + k]!;
+          const [there, still] = [cover[k]!, calm[o + k]!];
+          const free = there * (0.5 + 0.86 * billow);
+          // Behind the words themselves there is fog in any case. Around them it only gets calmer.
+          cover[k] = free + ((still === 1 ? FULL : FULL * there) - free) * still;
         }
         for (const mark of marks) {
           if (y < mark.top || y > mark.bottom) continue;

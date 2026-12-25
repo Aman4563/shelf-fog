@@ -262,8 +262,4 @@ test("a page that was thrown away comes back to its week", async ({ open }) => {
   await expect(page.locator("#ask")).toContainText("Order for week 3");
   await page.reload();
   await expect(said(page)).toContainText("In the 13 weeks before you");
-  // Another product is another game.
-  await playAll(page, [3]);
-  await page.goto(`${page.url()}?product=61-39`);
-  await expect(said(page)).toContainText("In the 13 weeks before you, it sold about 3 a week");
 });

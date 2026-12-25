@@ -5,7 +5,20 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { bundledDemand, bundledShop, bundledStudy } from "../data";
-import { built, DESK, DIST, expect, liftFog, order, PHONE, serve, test } from "./site";
+import {
+  built,
+  DESK,
+  DIST,
+  ended,
+  expect,
+  liftFog,
+  order,
+  PHONE,
+  serve,
+  test,
+  whole,
+  type Whole,
+} from "./site";
 
 const tooWide = (page: Page) =>
   page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
@@ -56,23 +69,27 @@ for (const viewport of [PHONE, { width: 320, height: 568 }]) {
   test.describe(`on a phone of ${viewport.width} by ${viewport.height}`, () => {
     test.use({ viewport, hasTouch: true, isMobile: true });
 
-    test("the week, the stock and the order bar are in sight after each order", async ({
+    test("all that an order needs is in sight before the first one, and the week after each", async ({
       open,
     }) => {
       const page = await open();
-      await expect(page.locator("#head")).toBeInViewport({ ratio: 1 });
-      await expect(page.locator("#go")).toBeInViewport({ ratio: 1 });
+      for (const id of ["#head", "#facts", "#prices", "#ask", "#go"]) {
+        await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+      }
+      await expect(page.locator("#facts")).toHaveText("On the shelf19Arrives now12Next week12");
       await expect(page.locator("#ask")).toContainText("Before you: about 12 a week.");
       const free = async () => {
-        const [bar, facts, said] = await page.evaluate(() =>
-          ["#form", "#facts", "#said"].map((id) => {
+        const [bar, said] = await page.evaluate(() =>
+          ["#till", "#said"].map((id) => {
             const { top, bottom } = document.querySelector(id)!.getBoundingClientRect();
             return { top, bottom };
           }),
         );
         expect(bar!.bottom).toBeLessThanOrEqual(viewport.height + 1);
-        expect(facts!.bottom).toBeLessThanOrEqual(bar!.top);
-        expect(said!.top).toBeGreaterThanOrEqual(0);
+        expect(said!.bottom).toBeLessThanOrEqual(bar!.top);
+        // The board of the first weeks is above these words, so it is in sight, too.
+        const board = await page.locator(".rail").first().boundingBox();
+        expect(board!.y - 60).toBeGreaterThanOrEqual(0);
       };
       for (let week = 0; week < 6; week++) {
         await order(page, 5);
@@ -92,6 +109,33 @@ for (const viewport of [PHONE, { width: 320, height: 568 }]) {
         expect(Math.min(box.width, box.height), id).toBeGreaterThanOrEqual(44);
       }
     });
+  });
+}
+
+for (const [width, height] of [[1440, 900], [1366, 657], [1280, 720], [960, 700]] as const) {
+  test(`the first order needs no scrolling in a window of ${width} by ${height}`, async ({ open, page }) => {
+    await page.setViewportSize({ width, height });
+    await open();
+    for (const id of ["#head", "#said", "#facts", ".rules", "#go", "#again"]) {
+      await expect(page.locator(id)).toBeInViewport({ ratio: 1 });
+    }
+    // Whoever then clicks on stays where they are: nothing lies over the page here.
+    for (let week = 0; week < 3; week++) await order(page, 9);
+    await page.waitForTimeout(300);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+  });
+}
+
+for (const [width, height] of [[1440, 900], [1024, 768], [390, 664]] as const) {
+  test(`the shelf stays where it is when the fog lifts, at ${width} by ${height}`, async ({ open, page }) => {
+    await page.setViewportSize({ width, height });
+    await open();
+    for (let week = 0; week < 24; week++) await order(page, 9);
+    const boards = () =>
+      page.locator(".rail").evaluateAll((all) => all.map((one) => (one as HTMLElement).offsetTop));
+    const before = await boards();
+    await liftFog(page);
+    expect(await boards()).toEqual(before);
   });
 }
 
@@ -220,19 +264,19 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
   }) => {
     await page.setViewportSize(viewport);
     await open();
+    await page.evaluate(whole);
     /** Behind the lines of each text: its least contrast with the picture, and the most between two spots of it. */
     const contrasts = () =>
       page.evaluate(() => {
-        const view = document.querySelector<HTMLCanvasElement>("#view")!;
-        const pen = view.getContext("2d")!;
-        const [at, dots] = [view.getBoundingClientRect(), view.width / view.clientWidth];
+        const { pen, dots } = (window as unknown as Whole).whole();
+        const at = document.querySelector("#scene")!.getBoundingClientRect();
         const light = (colour: Iterable<number>) =>
           [...colour]
             .slice(0, 3)
             .map((part) => part / 255)
             .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4))
             .reduce((all, part, i) => all + part * [0.2126, 0.7152, 0.0722][i]!, 0);
-        const parts = [...document.querySelectorAll<HTMLElement>(".mark, .what, .banner, #head, .lead")];
+        const parts = [...document.querySelectorAll<HTMLElement>("#scene :is(.mark, .what, .banner, #head, .lead)")];
         return parts
           .filter((part) => part.offsetHeight > 0)
           .map((part) => {
@@ -254,23 +298,26 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
             return { words: part.textContent!.slice(0, 30), least, uneven };
           });
       });
-    const readable = async (parts: number) => {
+    const readable = async (parts: number, most = Infinity) => {
       const found = await contrasts();
       expect(found).toHaveLength(parts);
       for (const { words, least, uneven } of found) {
         expect(least, words).toBeGreaterThanOrEqual(4.5);
         expect(uneven, `${words}: nothing was measured`).toBeGreaterThanOrEqual(1);
+        expect(uneven, words).toBeLessThan(most);
       }
     };
-    await readable(5);
-    // At the start the fog is all around the words, and keeps its lines away from them.
-    for (const { words, uneven } of await contrasts()) expect(uneven, words).toBeLessThan(1.1);
+    // While there is fog it keeps its lines away from the words, however the wind blows.
+    await readable(5, 1.1);
+    await page.waitForTimeout(1500);
+    await readable(5, 1.1);
     for (let week = 0; week < 6; week++) await order(page, 0);
-    await readable(5);
+    await ended(page);
+    await readable(5, 1.1);
     await page.locator("#rush").click();
     await expect(page.locator("#go")).toHaveText("Lift the fog");
     await liftFog(page);
-    await readable(6);
+    await readable(viewport === DESK ? 6 : 5); // on a phone the last sentence stands below the shelf
   });
 }
 
@@ -336,7 +383,7 @@ test("the start needs under 250 KB, all from here, and leaves no cookie", async 
   expect(await context.cookies()).toEqual([]);
   expect(await page.evaluate(() => ({ ...localStorage }))).toEqual({});
   expect(await page.evaluate(() => ({ ...sessionStorage }))).toEqual({
-    "shelf-fog": '{"product":null,"orders":[5]}',
+    "shelf-fog 4-124": '{"orders":[5],"lifted":false}',
   });
   site.close();
 });
@@ -352,9 +399,10 @@ test("the first picture waits for no sales and for nothing that the planners kno
   await expect.poll(() => held.length).toBe(3);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.locator("#said")).toHaveText("The shop is opening.");
-  const colours = await page.locator("#view").evaluate((view) => {
-    const { width, height } = view as HTMLCanvasElement;
-    const { data } = (view as HTMLCanvasElement).getContext("2d")!.getImageData(0, 0, width, height);
+  await page.evaluate(whole);
+  const colours = await page.evaluate(() => {
+    const { pen } = (window as unknown as Whole).whole();
+    const { data } = pen.getImageData(0, 0, pen.canvas.width, pen.canvas.height);
     return new Set(new Uint32Array(data.buffer)).size;
   });
   expect(colours).toBeGreaterThan(3); // the shelf and the fog above it are drawn

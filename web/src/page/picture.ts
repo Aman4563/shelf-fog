@@ -178,9 +178,10 @@ export function createPicture(): Picture {
     const airs: Air[] = boards.map((board, i) => ({
       bottom: board.base,
       from: board.from - board.past,
+      to: board.to,
       left: gutter,
       pitch,
-      bank: i > 0 ? null : wide ? { low: board.top + 34, sway: 30 } : { low: board.top + 10, sway: 20 },
+      bank: i > 0 ? null : wide ? { low: board.top + 40, sway: 60 } : { low: board.top + 11, sway: 22 },
     }));
     fog = createFog({
       width,
@@ -358,7 +359,7 @@ export function createPicture(): Picture {
   // ---- what the shop knows of the weeks to come stands in the fog as outlines ----
 
   function paintPlan(): void {
-    const { wide, width, height, boards } = place!;
+    const { wide, width, height } = place!;
     const { log, units } = shown;
     const now = weeks.length;
     const key = JSON.stringify([log && [now, log.shelf.at(-1), log.transit.at(-1)], units, passed, fit]);
@@ -373,15 +374,11 @@ export function createPicture(): Picture {
     const wish = (all: Pack[]) => hollow(sketch, all, "#0c2419", wide ? 2 : 1.25, dashes, "#fff");
     if (passed < 1) {
       // The outlines of the week that passes go with the fog that draws back from it.
-      const [t, { start, arrived }] = [now - 1, weeks[now - 1]!];
-      const edge = leftOf(t) + CLEARS(passed) * place!.pitch;
-      sketch.save();
-      sketch.beginPath();
-      sketch.rect(edge, 0, width - edge, boards.at(-1)!.base);
-      sketch.clip();
-      here(packs(t, 0, start - arrived));
-      here(above(packs(t, start - arrived, start), 1 - LANDS(passed)));
-      sketch.restore();
+      const { start, arrived } = weeks[now - 1]!;
+      sketch.globalAlpha = 1 - CLEARS(passed);
+      here(packs(now - 1, 0, start - arrived));
+      here(above(packs(now - 1, start - arrived, start), 1 - LANDS(passed)));
+      sketch.globalAlpha = 1;
     }
     if (now === log.weeks) return;
     const left = log.shelf.at(-1)!;

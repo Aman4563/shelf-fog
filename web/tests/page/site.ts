@@ -121,14 +121,141 @@ export async function playAll(page: Page, orders: number[]): Promise<void> {
 /** The button was for orders until a moment ago, so for half a second it does nothing. */
 export const rest = (page: Page) => page.waitForTimeout(550);
 
+/** Lifts the fog, and ends the film with a key, as a visitor can. */
 export async function liftFog(page: Page): Promise<void> {
   await rest(page);
   await page.locator("#go").press("Enter");
   await expect(page.locator("#main")).toHaveClass(/done/);
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".old")).toHaveCount(0);
 }
 
-/** All pixels of the picture. */
-export const pixels = (page: Page): Promise<string> =>
-  page.locator("#view").evaluate((view) => (view as HTMLCanvasElement).toDataURL());
+/** All pixels of the picture, layer by layer. */
+export const pixels = (page: Page): Promise<string[]> =>
+  page.locator(".scene > canvas").evaluateAll((layers) =>
+    layers.map((layer) => (layer as HTMLCanvasElement).toDataURL()),
+  );
+
+/** Gives the page `whole()`: its picture as it is seen, with all layers on one canvas. */
+export function whole(): void {
+  Object.assign(window, {
+    whole() {
+      const layers = [...document.querySelectorAll<HTMLCanvasElement>(".scene > canvas")];
+      const all = document.createElement("canvas");
+      [all.width, all.height] = [layers[0]!.width, layers[0]!.height];
+      const dots = all.width / layers[0]!.clientWidth;
+      const pen = all.getContext("2d", { willReadFrequently: true })!;
+      for (const layer of layers) {
+        pen.drawImage(layer, 0, 0, layer.clientWidth * dots, layer.clientHeight * dots);
+      }
+      return { pen, dots };
+    },
+  });
+}
+export type Whole = { whole(): { pen: CanvasRenderingContext2D; dots: number } };
+
+/**
+ * Opens a page whose time only the test moves on: `await page.clock.runFor(200)`. The shop answers as
+ * fast as ever, because a worker has a clock of its own.
+ */
+export async function openStill(page: Page, url: string, button = /^(Order \d+|Lift the fog)$/): Promise<void> {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(1000);
+  await page.goto(url);
+  await expect(page.locator("#go")).toHaveText(button);
+  await page.evaluate(() => document.fonts.ready);
+  await seen(page);
+}
+
+/** Waits until the browser has told the page what is in sight. It does so in its own time. */
+export const seen = (page: Page): Promise<void> =>
+  page.evaluate(
+    () =>
+      new Promise<void>((done) => {
+        const eye = new IntersectionObserver(() => {
+          eye.disconnect();
+          done();
+        });
+        eye.observe(document.querySelector("#scene")!);
+      }),
+  );
 
 export { bundledDemand };
+
+/** Any key ends a film at once. The picture is then as it stays. */
+export const ended = (page: Page) => page.keyboard.press("Escape");
+
+interface Drawn {
+  layer: string;
+  x: number;
+  y: number;
+  paint: string;
+}
+/** Keeps a list of the packs that are to be seen now, and counts all that is drawn on any layer. */
+export function watch(): void {
+  const watched = { packs: [] as Drawn[], strokes: 0 };
+  let open: { x: number; y: number }[] = [];
+  const pen = CanvasRenderingContext2D.prototype;
+  const { beginPath, clearRect, fill, fillRect, putImageData, roundRect, stroke } = pen;
+  const add = (layer: string, paint: string) => {
+    watched.strokes++;
+    watched.packs.push(...open.map((at) => ({ layer, ...at, paint })));
+  };
+  /** Whatever lay there is gone. */
+  const gone = (layer: string, x: number, y: number, w: number, h: number) => {
+    watched.strokes++;
+    const there = (one: Drawn) => one.x > x && one.x < x + w && one.y > y && one.y < y + h;
+    watched.packs = watched.packs.filter((one) => one.layer !== layer || !there(one));
+  };
+  pen.beginPath = function () {
+    open = [];
+    beginPath.call(this);
+  };
+  pen.roundRect = function (x, y, w, h, r) {
+    open.push({ x: x + w / 2, y: y + h / 2 });
+    roundRect.call(this, x, y, w, h, r);
+  };
+  pen.fill = function () {
+    add(this.canvas.id, typeof this.fillStyle === "string" ? this.fillStyle : "stripes");
+    (fill as () => void).call(this);
+  };
+  pen.stroke = function () {
+    add(this.canvas.id, `${this.strokeStyle}${this.getLineDash().length ? " dashed" : ""}`);
+    (stroke as () => void).call(this);
+  };
+  // A week is drawn again on its own piece of ground.
+  pen.fillRect = function (x, y, w, h) {
+    gone(this.canvas.id, x, y, w, h);
+    fillRect.call(this, x, y, w, h);
+  };
+  pen.clearRect = function (x, y, w, h) {
+    gone(this.canvas.id, x, y, w, h);
+    clearRect.call(this, x, y, w, h);
+  };
+  pen.putImageData = function (...all: unknown[]) {
+    watched.strokes++;
+    (putImageData as (...all: unknown[]) => void).apply(this, all);
+  };
+  Object.assign(window, { watched });
+}
+type Watched = { watched: { packs: Drawn[]; strokes: number } };
+
+export const strokes = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as unknown as Watched).watched.strokes);
+
+/** For each of the first `weeks` weeks of a wide page: how many packs are to be seen in each paint. */
+export async function packs(page: Page, weeks: number): Promise<Record<string, number>[]> {
+  // Both in one step: every new week puts new names on the board, and old ones have no place.
+  const { middles, packs } = await page.evaluate(() => ({
+    middles: [...document.querySelectorAll<HTMLElement>(".rail span:not(.past)")].map(
+      (name) => name.offsetLeft,
+    ),
+    packs: (window as unknown as Watched).watched.packs,
+  }));
+  const pitch = middles[1]! - middles[0]!;
+  return middles.slice(0, weeks).map((middle) => {
+    const here = packs.filter(({ x }) => Math.abs(x - middle) < pitch / 2);
+    const paints = Object.entries(Object.groupBy(here, ({ paint }) => paint));
+    return Object.fromEntries(paints.map(([paint, all]) => [paint, all!.length]));
+  });
+}

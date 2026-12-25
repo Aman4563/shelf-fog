@@ -1,7 +1,7 @@
-/** Which product the page opens with. Past sales alone decide. */
+/** Which product the page opens with, and which others it offers. Past sales alone decide. */
 import { expect, test } from "@playwright/test";
 
-import { openingRow, soldBefore } from "../src/page/products";
+import { allShelves, openingRow, soldBefore } from "../src/page/products";
 import { bundledShop } from "./data";
 
 const shop = bundledShop();
@@ -29,6 +29,20 @@ test("the rule looks at past sales and nothing else", () => {
   other.opening.transit.reverse();
   other.settings.targets = {};
   expect(openingRow(other)).toBe(openingRow(shop));
+});
+
+test("the other shelves come with their own past and nothing else, the fast ones first", () => {
+  const shelves = allShelves(shop);
+  expect(shelves.map(({ product }) => product).sort()).toEqual([...shop.rows].sort());
+  for (const shelf of shelves) {
+    expect(shelf).toEqual({
+      product: shelf.product,
+      before: shop.history.sold[at(shelf.product)]!.slice(-13),
+    });
+  }
+  const sums = shelves.map(({ before }) => before.reduce((a, b) => a + b, 0));
+  expect(sums).toEqual([...sums].sort((a, b) => b - a));
+  expect(shelves.slice(0, 3).map(({ product }) => product)).toEqual(["60-23", "4-124", "61-39"]);
 });
 
 test("every one of the 13 weeks before the game has a record", () => {

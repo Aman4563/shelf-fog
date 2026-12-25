@@ -98,12 +98,13 @@ function show(text?: readonly Piece[]): void {
 
   $("main").classList.toggle("done", ending !== null);
   $("scene").classList.toggle("lit", ending !== null);
-  $("limit").hidden = ending === null;
+  $("limit").hidden = $("signpost").hidden = ending === null;
   if (ending) {
     const { head, tail, limit } = outcome(log, ending);
     $("head").textContent = head;
     $("lead").replaceChildren(...drawn(tail));
     $("limit").textContent = limit;
+    $("every").textContent = `See all ${ending.opened.shelves} together`;
     showForecasts(log, ending);
     showPrices(ending, settings.lostSaleCosts, settings.holdCost);
     showShelves(ending.shelves, log.product);
@@ -176,8 +177,9 @@ function redraw(): void {
 }
 function measure(): void {
   // On a phone the last sentence would push the shelf down, so there it stands below the picture.
-  const home = $(wide.matches ? "words" : "know");
-  if ($("limit").parentElement !== home) home.append($("limit"));
+  const above = $("words").contains($("limit"));
+  if (wide.matches && !above) $("lead").after($("limit"));
+  if (!wide.matches && above) $("signpost").before($("limit"));
   const { short, empty } = picture.measure(weeksPlayed);
   $("key").hidden = !short;
   if (empty || !motion.runs) motion.redraw(); // else the film draws the next picture anyway
@@ -224,10 +226,9 @@ function setOrder(wish: number): void {
 
 /** On a phone the order bar lies over the page: scroll until it leaves the shelf and the week free. */
 function reveal(): void {
+  if (wide.matches) return;
   const covered = $("said").getBoundingClientRect().bottom + 8 - $("till").getBoundingClientRect().top;
-  if (getComputedStyle($("till")).position === "sticky" && covered > 0) {
-    scrollBy({ top: covered, behavior: still.matches ? "auto" : "smooth" });
-  }
+  if (covered > 0) scrollBy({ top: covered, behavior: still.matches ? "auto" : "smooth" });
 }
 
 /** After a change that took away the button in use, a keyboard goes on from what matters now. */
@@ -272,7 +273,7 @@ function lifting(then: ShelfLog, wanted: readonly number[]): { film: Film; end: 
   old.inert = true;
   old.ariaHidden = "true";
   for (const one of old.querySelectorAll("[id]")) one.removeAttribute("id");
-  const fresh = [...document.querySelectorAll<HTMLElement>("#title, #know .limit, #table, .after")];
+  const fresh = [...document.querySelectorAll<HTMLElement>("#title, #know .limit, #signpost, #table, .after")];
   let begun = false;
   return {
     film: {
