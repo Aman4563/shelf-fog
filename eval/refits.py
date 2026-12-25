@@ -74,14 +74,16 @@ YARDSTICKS = [
 SOON = WINDOW  # weeks after a change in which an alarm is taken to be about it
 
 
+def key_of(name: str) -> str:
+    """The name of its file, without the ending."""
+    return name.replace("/", ".").replace(" ", ".")
+
+
 def real_runs() -> Todo:
     """The name of each file and its run."""
     ways = [name_of(*REFITTED, start, way) for start in STARTS for way in ("", *WAYS)]
     names = dict.fromkeys([*ways, *WATCHING, *YARDSTICKS])
-    return [
-        (name.replace("/", ".").replace(" ", "."), Run("vn2", VALIDATE, name, LOST[0]))
-        for name in names
-    ]
+    return [(key_of(name), Run("vn2", VALIDATE, name, LOST[0])) for name in names]
 
 
 @dataclass(frozen=True, eq=False)
@@ -242,30 +244,33 @@ def simulated_result(change: Change, real: Lives) -> dict[str, Any]:
 
 
 def noticed(name: str, world: Lives, real: Lives, week: int) -> dict[str, Any]:
-    """How many of the rows that are watched when the change begins raise an alarm soon after it.
+    """Which of the rows that are watched when the change begins raise an alarm soon after it.
 
-    ``units`` weighs these rows by what they sold before the change.
+    Beside them stand those that would have raised one without the change. ``units`` is the share of
+    the units that these rows sold before it. No row raises two alarms in so few weeks.
     """
     changed, same = world.mornings(name), real.mornings(name)
     rows, size = changed.seen[:, week], world.of(name).size(week)
     found = {}
     for what, levels in watching(levels_of(name)).items():
-        soon = [
-            [alarm for alarm in one.alarms(levels) if week < alarm.since <= week + SOON]
+        noticed, without = (
+            {
+                alarm.row: alarm.kind
+                for alarm in one.alarms(levels)
+                if week < alarm.since <= week + SOON and rows[alarm.row]
+            }
             for one in (changed, same)
-        ]
-        marks = [
-            np.isin(np.arange(len(rows)), [alarm.row for alarm in part]) & rows for part in soon
-        ]
-        units = [round(float(size[mark].sum() / size[rows].sum()), 5) for mark in marks]
+        )
+        units = [float(size[sorted(part)].sum() / size[rows].sum()) for part in (noticed, without)]
         found[what] = {
-            "noticed": int(marks[0].sum()),
-            "without": int(marks[1].sum()),
-            "units": units[0],
-            "units_without": units[1],
-            "kinds": dict(Counter(alarm.kind for alarm in soon[0])),
+            "noticed": sorted(noticed),
+            "without": sorted(without),
+            "units": round(units[0], 5),
+            "units_without": round(units[1], 5),
+            "kinds": dict(Counter(noticed.values())),
+            "kinds_without": dict(Counter(without.values())),
         }
-    return {"rows": int(rows.sum()), "numbers": found}
+    return {"rows": np.flatnonzero(rows).tolist(), "numbers": found}
 
 
 # The whole step.

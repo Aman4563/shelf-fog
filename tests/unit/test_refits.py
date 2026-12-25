@@ -216,7 +216,8 @@ def test_what_was_noticed_is_counted_beside_what_goes_off_anyway(
         name, week = "average/floor/share/from-1.5", change.week
         found = result["alarms"][name]
         with_, without = (one.mornings(name) for one in (world, lives))
-        assert found["rows"] == with_.seen[:, week].sum() == without.seen[:, week].sum()
+        assert found["rows"] == np.flatnonzero(with_.seen[:, week]).tolist()
+        assert np.array_equal(with_.seen[:, week], without.seen[:, week])
         for what in (*NUMBERS, "together"):
             levels = SETTINGS.alarms["average"].together
             levels = levels if what == "together" else {what: levels[what]}
@@ -226,9 +227,13 @@ def test_what_was_noticed_is_counted_beside_what_goes_off_anyway(
                 for one in (with_, without)
             ]
             part = found["numbers"][what]
-            assert [part["noticed"], part["without"]] == [len(rows) for rows in later]
-            kinds = Counter(a.kind for a in with_.alarms(levels) if week < a.since <= week + 13)
-            assert part["kinds"] == dict(kinds)
+            assert [part["noticed"], part["without"]] == [sorted(rows) for rows in later]
+            for kinds, one, those in zip(
+                (part["kinds"], part["kinds_without"]), (with_, without), later, strict=True
+            ):
+                soon = [a for a in one.alarms(levels) if week < a.since <= week + 13]
+                assert kinds == dict(Counter(a.kind for a in soon if a.row in those))
+                assert sum(kinds.values()) == len(those)
             size = world.of(name).size(week)
             for share, rows in zip((part["units"], part["units_without"]), later, strict=True):
                 whole = size[with_.seen[:, week]].sum()
