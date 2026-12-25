@@ -15,11 +15,7 @@ const picture = createPicture();
 /** A later order would arrive after the end, so the last two weeks run by themselves. */
 const ORDERS = weeksPlayed - 2;
 const MOST = 999;
-<<<<<<< HEAD
-/** After the last order, the button for orders lifts the fog. Not before nobody pressed it for so long. */
-=======
 /** After the last order the same button lifts the fog, once nobody has pressed it for this long. */
->>>>>>> game-page
 const PAUSE = 500;
 
 const units = $<HTMLInputElement>("units");
