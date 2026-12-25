@@ -171,12 +171,14 @@ def trial(study: Study, draws: Sequence[int]) -> Trial:
 
 def what_to_expect(trials: Sequence[Trial]) -> str:
     counts = np.array([one.quiet for one in trials])
+    few = counts < FEWEST
     lines = [
         f"{len(trials)} shops, each with alarm levels from its own tuning year, from {len(STARTS)} "
         "starts:",
         f"In the scored year without a change, the trigger learned anew {counts.min()} to "
         f"{counts.max()} times in time to change a cost, {counts.mean():.1f} on average, and fewer "
-        f"than {FEWEST} times in {(counts < FEWEST).sum()} of {counts.size} runs",
+        f"than {FEWEST} times in {few.sum()} of {few.size} runs, so from some start in "
+        f"{few.any(axis=1).sum()} of {len(trials)} shops",
     ]
     for kind in KINDS:
         changed, same = np.array([pair for one in trials for pair in one.after[kind]]).mean(axis=0)
@@ -188,7 +190,7 @@ def what_to_expect(trials: Sequence[Trial]) -> str:
         rates = [one.alarms[measure] for one in trials]
         lines.append(
             f"Alarms per 100 rows and year in the scored year without a change, with the miss that "
-            f"is {measure}: {min(rates):.1f} to {max(rates):.1f}"
+            f"is {measure}: {min(rates):.1f} to {max(rates):.1f}, {np.mean(rates):.1f} on average"
         )
     return "\n".join(f"MADE UP | {line}" for line in lines)
 

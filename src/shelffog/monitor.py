@@ -208,7 +208,7 @@ class CensoredScore(CensoredError):
     It is minus the logarithm of the chance of the record: P(D = x) for a period that left goods,
     and P(D >= x) for one that ended empty. For the same forecast and week, it is lowest if the
     forecast is right. But P(D >= x) is never smaller than P(D = x). So from week to week it looks
-    best when the shelves are emptiest, whatever the forecast is worth.
+    better the emptier the shelves are, whatever the forecast is worth.
     """
 
     name = SCORE

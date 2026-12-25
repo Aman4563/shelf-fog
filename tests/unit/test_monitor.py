@@ -137,7 +137,7 @@ def made_up_weeks(mean: float, stock: int, spread: float) -> ShopLog:
 
 
 @pytest.mark.parametrize(("mean", "shelves"), [(4.0, (4, 6, 20)), (20.0, (20, 30, 100))])
-def test_the_plain_score_looks_best_with_the_emptiest_shelves(
+def test_the_plain_score_looks_better_the_emptier_the_shelves_are(
     mean: float, shelves: tuple[int, ...]
 ) -> None:
     """The forecast is right here, and only the shelf changes. docs/method.md quotes these."""
@@ -151,6 +151,10 @@ def test_the_plain_score_looks_best_with_the_emptiest_shelves(
     # The lower one looks better.
     assert scores[0] < 0.63 * scores[2] and scores == sorted(scores)
     assert errors[0] > 0.8 * errors[2]
+    if mean == 20:
+        assert empty[0] == pytest.approx(0.41, abs=0.005)
+        assert (scores[0], scores[2]) == pytest.approx((7.3, 11.9), abs=0.05)
+        assert (errors[0], errors[2]) == pytest.approx((0.32, 0.38), abs=0.005)
 
 
 @pytest.mark.parametrize("stock", [6, 10, 20])

@@ -102,13 +102,14 @@ def test_a_trial_counts_the_refits_with_and_without_a_change() -> None:
 
 def test_what_several_shops_did_in_words() -> None:
     one = Trial([0, 3, 5], {"thinned": [(2, 1), (1, 1)], "raised": [(3, 0)]}, {"usual": 4.0})
-    two = Trial([1, 2, 7], {"thinned": [(0, 1), (1, 1)], "raised": [(1, 2)]}, {"usual": 9.0})
+    two = Trial([2, 2, 7], {"thinned": [(0, 1), (1, 1)], "raised": [(1, 2)]}, {"usual": 9.0})
     text = what_to_expect([one, two])
-    assert "learned anew 0 to 7 times in time to change a cost, 3.0 on average" in text
-    assert "fewer than 2 times in 2 of 6 runs" in text
+    assert "learned anew 0 to 7 times in time to change a cost, 3.2 on average" in text
+    # One start is enough for the verdict that the alarm hardly went off.
+    assert "fewer than 2 times in 1 of 6 runs, so from some start in 1 of 2 shops" in text
     assert "thinned: 1.0 times within 13 weeks, against 1.0 without the change" in text
     assert "raised: 2.0 times within 13 weeks, against 1.0 without the change" in text
-    assert "usual: 4.0 to 9.0" in text
+    assert "usual: 4.0 to 9.0, 6.5 on average" in text
     assert all(line.startswith("MADE UP | ") for line in text.splitlines())
 
 
