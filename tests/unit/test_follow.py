@@ -30,9 +30,16 @@ def test_the_rank_correlation_by_hand() -> None:
     assert np.isnan(rank_correlation(one, np.ones(5)))
 
 
-def wandering(rng: np.random.Generator, keeps: float) -> np.ndarray:
-    """Totals of three weeks, one for every week, of something that drifts."""
+def wandering(
+    rng: np.random.Generator, keeps: float, common: np.ndarray | None = None, share: float = 0.0
+) -> np.ndarray:
+    """Totals of three weeks, one for every week, of something that drifts.
+
+    ``share`` of what moves it can be ``common`` to it and another one.
+    """
     week, noise = 0.0, rng.normal(size=WEEKS + 102)
+    if common is not None:
+        noise = np.sqrt(share) * common + np.sqrt(1 - share) * noise
     found = []
     for shock in noise:
         week = keeps * week + shock
@@ -60,6 +67,26 @@ def test_series_that_have_nothing_in_common_seldom_follow_each_other(
     assert naive > 2 * above
     # So 50 overlapping totals are worth far fewer separate ones.
     assert 5 < np.median(worth) < most
+
+
+@pytest.mark.parametrize(
+    ("share", "usual", "seldom", "often"),
+    [(0.0, 0.0, 0.025, 0.025), (0.3, 0.28, 0.15, 0.29), (0.6, 0.56, 0.53, 0.89)],
+)
+def test_how_often_a_true_link_is_seen(
+    share: float, usual: float, seldom: float, often: float
+) -> None:
+    """So "not shown" doesn't mean that there is none. docs/method.md quotes these figures."""
+    rng = np.random.default_rng(2)
+    for keeps, seen in ((0.8, seldom), (0.0, often)):
+        ranks, above = [], 0
+        for _ in range(2000):
+            common = rng.normal(size=WEEKS + 102)
+            one, other = (wandering(rng, keeps, common, share) for _ in range(2))
+            ranks.append(rank_correlation(one, other))
+            above += by_weeks(one, other).low > 0
+        assert np.mean(ranks) == pytest.approx(usual, abs=0.02)
+        assert above / 2000 == pytest.approx(seen, abs=0.03)
 
 
 def test_no_series_is_worth_more_than_its_weeks() -> None:
