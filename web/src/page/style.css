@@ -104,6 +104,7 @@ form { position: sticky; bottom: 0; z-index: 2; display: grid; gap: 0.625rem; pa
 .quiet { padding: 0.125rem 0; border: 0; background: none; color: var(--soft); font-size: 0.9375rem; text-align: left; text-decoration: underline; text-underline-offset: 0.2em; }
 .quiet:hover { color: var(--ink); }
 .money { padding: 0.75rem var(--gutter) 1rem; }
+.money .facts { grid-template-columns: repeat(auto-fit, minmax(9.25rem, max-content)); gap: 0.375rem 1.75rem; }
 .rules { margin-top: 0.5rem; color: var(--soft); font-size: 0.875rem; }
 .trouble { grid-column: 1 / -1; padding: 0.5rem var(--gutter) 1.5rem; font-size: 1.125rem; }
 .trouble p + p { margin-top: 0.75rem; font-size: 1rem; }

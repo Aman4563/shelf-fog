@@ -27,7 +27,7 @@ from make_bundle import GAME, choose, subset  # noqa: E402
 
 from eval.measure import forecast_errors  # noqa: E402
 from eval.periods import LAST_OPEN, WEEK, seal  # noqa: E402
-from eval.studies import weekly_study  # noqa: E402
+from eval.studies import Study, weekly_study  # noqa: E402
 from shelffog.data import Row, load_vn2  # noqa: E402
 from shelffog.forecast import season  # noqa: E402
 from shelffog.log import AllSalesLog, Observed, ShopLog  # noqa: E402
@@ -261,10 +261,21 @@ def sums() -> dict[str, Any]:
     }
 
 
+def among_all(study: Study, at: list[int], lost: int) -> dict[str, Any]:
+    """Units that the same planners order for these rows in the study's shop, with all its rows."""
+    found = {}
+    for view, name in PLANNERS.items():
+        shop, log = study.open(GAME, lost, view == "all-sales")
+        done = replay_with_notes(shop, name, log)
+        found[view] = done.log.ordered[at][:, study.past(GAME) :].sum(axis=1).tolist()
+    return found
+
+
 def game(cache: Path) -> list[dict[str, Any]]:
     """The 12 rows, for each cost of a lost sale, with made-up orders as the visitor's."""
     study = weekly_study(load_vn2(cache, last=LAST_OPEN))
-    mine = subset(study, choose(study))
+    at = choose(study)
+    mine = subset(study, at)
     settings = read_settings()
     assert settings.window is not None  # noqa: S101
     past = mine.past(GAME)
@@ -290,6 +301,7 @@ def game(cache: Path) -> list[dict[str, Any]]:
                 "orders": orders.tolist(),
                 "visitor": case.visitor(demand),
                 "planners": case.planners(demand, Counter()),
+                "amongAll": among_all(study, at, lost),
             }
         )
     return found
