@@ -1,8 +1,8 @@
 # Data terms
 
-This repository does not hold the sales data. `shelffog fetch` downloads each source to a local
-folder, from one fixed commit, and refuses a file whose size or SHA-256 differs from
-[`data.lock`](../data.lock).
+`shelffog fetch` downloads each source to a local folder, from one fixed commit, and refuses a file
+whose size or SHA-256 differs from [`data.lock`](../data.lock). Of the sales, this repository holds
+only the [small data file](#the-small-data-file-for-the-browser) described below.
 
 ## Weekly shop sales
 
@@ -22,6 +22,15 @@ of the publisher's code is run or copied here. The publisher does not endorse th
 The tests hold [six small order files](../tests/fixtures/official/README.md) of the publisher's
 benchmark, unchanged, and a version of that benchmark written for this project. They check that the
 simulated shop charges what the publisher's does.
+
+### The small data file for the browser
+
+[`web/bundle/`](../web/bundle/) holds the sales of 12 of the 599 pairs of a product and a store, up
+to the week of 10 April 2023, under the same licence. We changed them in this way: we chose rows,
+left out later weeks, and wrote the sales of weeks marked as out of stock as 0, with a mark. The
+files themselves name the source and the rule that chose the rows.
+[`scripts/make_bundle.py`](../scripts/make_bundle.py) makes them again, and a test compares. The rule
+and the files were fixed before any planner had run on these rows.
 
 ### What the files hold
 
