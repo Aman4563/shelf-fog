@@ -220,7 +220,7 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
   }) => {
     await page.setViewportSize(viewport);
     await open();
-    /** The least contrast between each text and the picture behind it. */
+    /** The least contrast between each text and the picture behind it, and between two spots of that picture. */
     const contrasts = () =>
       page.evaluate(() => {
         const view = document.querySelector<HTMLCanvasElement>("#view")!;
@@ -240,26 +240,33 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
             const area = [box.left - at.left, box.top - at.top, box.width, box.height];
             const { data } = pen.getImageData(...(area.map((n) => Math.round(n * dots)) as [number, number, number, number]));
             const ink = light(getComputedStyle(part).color.match(/[\d.]+/g)!.map(Number));
-            let least = 21;
+            let [least, darkest, lightest] = [21, 1, 0];
             for (let i = 0; i < data.length; i += 4) {
-              const [dark, bright] = [ink, light(data.subarray(i, i + 3))].sort((a, b) => a - b);
+              const spot = light(data.subarray(i, i + 3));
+              const [dark, bright] = [ink, spot].sort((a, b) => a - b);
               least = Math.min(least, (bright! + 0.05) / (dark! + 0.05));
+              [darkest, lightest] = [Math.min(darkest, spot), Math.max(lightest, spot)];
             }
-            return { words: part.textContent!.slice(0, 30), least };
+            const lines = (lightest + 0.05) / (darkest + 0.05);
+            return { words: part.textContent!.slice(0, 30), least, lines };
           });
       });
-    const readable = async (parts: number) => {
+    const readable = async (parts: number, inFog: boolean) => {
       const found = await contrasts();
       expect(found).toHaveLength(parts);
-      for (const { words, least } of found) expect(least, words).toBeGreaterThanOrEqual(4.5);
+      for (const { words, least, lines } of found) {
+        expect(least, words).toBeGreaterThanOrEqual(4.5);
+        // The fog keeps its lines away from the words.
+        if (inFog) expect(lines, words).toBeLessThan(1.1);
+      }
     };
-    await readable(5);
+    await readable(5, true);
     for (let week = 0; week < 6; week++) await order(page, 0);
-    await readable(5);
+    await readable(5, true);
     await page.locator("#rush").click();
     await expect(page.locator("#go")).toHaveText("Lift the fog");
     await liftFog(page);
-    await readable(6);
+    await readable(6, false);
   });
 }
 
