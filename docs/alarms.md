@@ -297,7 +297,8 @@ result files after the verdict:
   commit, the machine, the libraries and the hash of all 363 result files. They take up 44 MB and aren't
   in this repository. To make them again, push commit `2f3e8a1` to a branch `runs/refits-<name>`. The
   judge, `eval/gate_trigger.py`, knows them by these hashes. So it still takes them, although the code and
-  the levels have changed.
+  the levels have changed. Judge a run that is made again with the code of that commit: each file also
+  names its processor, so on another one it gets a new hash, which today's judge doesn't know.
 - What refits every 13 weeks cost was known from an earlier run. This one gave the same to the last digit
   from all three starts.
 - [The alarm levels](results/alarms/alarms.json) are from the tuning year alone. That step ran before the

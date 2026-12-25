@@ -572,8 +572,11 @@ for that. Hardly any row fills such a look back there, so the level comes from s
 trees, `empty` then goes off more than four times as often in the year after as in the tuning year.
 
 Two other ways were dropped. If 13 weeks of 13 could raise an alarm, the moving average would have two
-alarms left for the other three numbers. And without `empty`, nothing goes off at a shelf that sells out
-every week, once the forecast has learned its low sales.
+alarms left for the other three numbers. For the trees alone that way fits, with 29 of the 30 alarms, and
+a shelf that is always empty would be noticed after 13 weeks instead of 18 to 23. But both follow one
+rule, and with the trees, 26 weeks notice more of the simulated shelves that sell out in 80% or 90% of the
+weeks: 46% and 94% within a year, against 34% and 79%. Without `empty`, nothing goes off at a shelf that
+sells out every week, once the forecast has learned its low sales.
 
 **What it still can't do:**
 
@@ -582,6 +585,11 @@ every week, once the forecast has learned its low sales.
 - **Its level rests on few long look backs**, as the 42% say. On the made-up shops with the trees,
   `empty` went off more often in the year after, and all four numbers more often than the 5 allowed. The
   latter held for 18 and 20 weeks too.
+- **Small forecasts of the moving average.** `empty` now takes its share of the alarms, so the levels of
+  `sales` and `in-stock` for too few sales moved from −3.4 to −4.05: for 69% of its forecasts in the
+  tuning year, those under 4.1 units in three weeks, not even 13 weeks without a sale raise an alarm by
+  these two any more (before: 28% and 27%). `censored` still raises one for all but 27%, and the levels of
+  the trees hardly moved.
 - **How little these alarms notice** was measured with the older levels. Nothing here shows that the new
   ones do better. What the rule above says about alarms and refits in made-up shops was found with the
   older look back too, so `tests/support/rehearsal.py` gives other figures now.
