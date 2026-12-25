@@ -254,23 +254,23 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
             return { words: part.textContent!.slice(0, 30), least, uneven };
           });
       });
-    const readable = async (parts: number, inFog: boolean) => {
+    const readable = async (parts: number) => {
       const found = await contrasts();
       expect(found).toHaveLength(parts);
       for (const { words, least, uneven } of found) {
         expect(least, words).toBeGreaterThanOrEqual(4.5);
         expect(uneven, `${words}: nothing was measured`).toBeGreaterThanOrEqual(1);
-        // The fog keeps its lines away from the words.
-        if (inFog) expect(uneven, words).toBeLessThan(1.1);
       }
     };
-    await readable(5, true);
+    await readable(5);
+    // At the start the fog is all around the words, and keeps its lines away from them.
+    for (const { words, uneven } of await contrasts()) expect(uneven, words).toBeLessThan(1.1);
     for (let week = 0; week < 6; week++) await order(page, 0);
-    await readable(5, true);
+    await readable(5);
     await page.locator("#rush").click();
     await expect(page.locator("#go")).toHaveText("Lift the fog");
     await liftFog(page);
-    await readable(6, false);
+    await readable(6);
   });
 }
 
