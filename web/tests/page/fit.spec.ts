@@ -117,7 +117,47 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
   });
 }
 
-test("with a visitor's own few colours, nothing is told by a lost fill", async ({ open, page }) => {
+test("a small pack in a sentence stays beside its word, however wide the page is", async ({ open, page }) => {
+  await open();
+  /** The words that begin on another line than the pack before them. */
+  const apart = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll(".unit")].flatMap((pack) => {
+        const box = pack.getBoundingClientRect();
+        if (box.height === 0) return []; // not shown now
+        const words = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        words.currentNode = pack;
+        const next = words.nextNode() as Text;
+        const letter = document.createRange();
+        const at = next.data.search(/\S/);
+        letter.setStart(next, at);
+        letter.setEnd(next, at + 1);
+        const { top, bottom } = letter.getBoundingClientRect();
+        return top > box.bottom || bottom < box.top ? [next.data] : [];
+      }),
+    );
+  const atAllWidths = async () => {
+    const found: string[] = [];
+    for (let width = 320; width <= 480; width += 4) {
+      await page.setViewportSize({ width, height: 700 });
+      found.push(...(await apart()).map((words) => `${width}: ${words}`));
+    }
+    return found;
+  };
+  await order(page, 0);
+  expect(await atAllWidths()).toEqual([]);
+  await page.locator("#rush").click();
+  await expect(page.locator("#go")).toHaveText("Lift the fog");
+  await liftFog(page);
+  expect(await atAllWidths()).toEqual([]);
+});
+
+test("with a visitor's own few colours, nothing is told by a lost fill", async ({
+  open,
+  page,
+  browserName,
+}) => {
+  test.skip(browserName === "webkit", "Safari never takes a page's colours away");
   await page.emulateMedia({ forcedColors: "active" });
   await open();
   await order(page, 0);
