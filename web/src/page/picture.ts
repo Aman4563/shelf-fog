@@ -10,6 +10,8 @@ import type { ShelfLog } from "./messages";
 const FOG = "#ebefe8";
 /** Weeks before the game that a wide picture shows. */
 const WEEKS_BEFORE = 6;
+/** From this width of a week on, "at least 7 wanted" fits into it. Below that, the mark is "7+". */
+const ROOM_FOR_WORDS = 34;
 
 interface Board {
   from: number;
@@ -28,13 +30,18 @@ interface Layout {
   height: number;
   gutter: number;
   pitch: number;
+  /** Marks are "7+", which the page has to explain. */
+  short: boolean;
   boards: Board[];
   words: Box[];
 }
 
 export interface Picture {
-  /** Read the sizes again: after a change of the window, of the text or of the font. */
-  measure(weeks: number): void;
+  /**
+   * Read the sizes again: after a change of the window, of the text or of the font. Says whether the
+   * marks are short, so that the page has to explain them.
+   */
+  measure(weeks: number): { short: boolean };
   /** `log` is null until the shop has opened, and `wanted` until the fog has lifted. */
   draw(log: ShelfLog | null, units: number, wanted: number[] | null): void;
   /** The played week at a point of the window, or null. */
@@ -47,7 +54,7 @@ export function createPicture(): Picture {
   const pen = view.getContext("2d")!;
   let place: Layout;
 
-  function measure(weeks: number): void {
+  function measure(weeks: number) {
     const width = scene.clientWidth;
     const wide = width >= 960;
     const shelves = wide ? 1 : 2;
@@ -64,12 +71,14 @@ export function createPicture(): Picture {
     const past = wide ? WEEKS_BEFORE : 0;
     const each = weeks / shelves;
     const { left, top } = scene.getBoundingClientRect();
+    const pitch = (width - 2 * gutter) / (each + past);
     place = {
       wide,
       width,
       height: scene.clientHeight,
       gutter,
-      pitch: (width - 2 * gutter) / (each + past),
+      pitch,
+      short: !wide || pitch < ROOM_FOR_WORDS,
       boards: rooms.map((room, i) => ({
         from: i * each,
         to: (i + 1) * each,
@@ -93,6 +102,7 @@ export function createPicture(): Picture {
     view.width = Math.round(width * dots);
     view.height = Math.round(place.height * dots);
     pen.setTransform(dots, 0, 0, dots, 0, 0);
+    return { short: place.short };
   }
 
   const boardOf = (week: number) =>
@@ -116,7 +126,7 @@ export function createPicture(): Picture {
   }
 
   function draw(log: ShelfLog | null, units: number, wanted: number[] | null): void {
-    const { wide, width, height, pitch, boards } = place;
+    const { wide, short, width, height, pitch, boards } = place;
     const weeks = log ? weeksOf(log) : [];
     const before = log?.before ?? [];
     const coming: number[] = [];
@@ -203,16 +213,18 @@ export function createPicture(): Picture {
       weeks.forEach((week, t) => {
         if (!week.endedEmpty) return;
         const low = topOf(t, week.start) - (wide ? 9 : 4);
-        const high = low - (wide ? 48 : 15);
+        const high = low - (short ? 15 : 48);
         const left = leftOf(t);
         marks.push({ left: left + 1, right: left + pitch - 1, top: high - 2, bottom: low + 4 });
-        const count = el("b", {}, week.nothingToSell ? "?" : `${week.sold}${wide ? "" : "+"}`);
-        const text = wide
-          ? week.nothingToSell
-            ? ["nobody", count, "knows"]
-            : ["at least", count, "wanted"]
-          : [count];
-        const mark = el("span", { class: wide ? "" : "short" }, ...text);
+        const count = week.nothingToSell ? "?" : `${week.sold}${short ? "+" : ""}`;
+        const number = el("b", {}, count);
+        number.style.fontSize = `${Math.min(short ? 15 : 24, pitch / (0.6 * count.length))}px`;
+        const text = short
+          ? [number]
+          : week.nothingToSell
+            ? ["nobody", number, "knows"]
+            : ["at least", number, "wanted"];
+        const mark = el("span", { class: short ? "short" : "" }, ...text);
         mark.style.left = `${left + pitch / 2}px`;
         mark.style.top = `${low}px`;
         words.push(mark);
