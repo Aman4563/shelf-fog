@@ -103,7 +103,9 @@ def by_clusters(
         sums.append(total)
     times = np.random.default_rng(SEED).multinomial(size, np.full(size, 1 / size), RESAMPLES)
     drawn = [times.astype(np.float64) @ total for total in sums]
-    found = rank_correlation(drawn[0] / drawn[1], drawn[2])
+    # A very small shop may have nothing to divide by in some draw. Such a draw says nothing.
+    good = (drawn[1] > 0).all(axis=1)
+    found = rank_correlation(drawn[0][good] / drawn[1][good], drawn[2][good])
     whole = [total.sum(axis=0) for total in sums]
     rank = rank_correlation(whole[0] / whole[1], whole[2])
     return _around(by, size, rank, float(_scaled(found).std()))

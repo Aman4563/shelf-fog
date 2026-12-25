@@ -26,7 +26,6 @@ ROOT = Path(__file__).resolve().parents[2]
 def ready(monkeypatch: pytest.MonkeyPatch) -> None:
     use_test_settings(monkeypatch)
     monkeypatch.setattr("eval.gate_trigger.read_settings", lambda: SETTINGS)
-    monkeypatch.setattr("eval.gate_trigger.DRAWS", DRAWS)
     # Enough for made-up rows that are all alike.
     for module in ("gate_loop", "follow"):
         monkeypatch.setattr(f"eval.{module}.RESAMPLES", 200)
@@ -260,7 +259,7 @@ def test_it_reads_what_the_runs_saved(tmp_path: Path) -> None:
     found, changed = real(), simulated()
     assert [key_of(name) for name in found] == [key for key, _ in real_runs()]
     saved(tmp_path, found, changed)
-    one, two = read(tmp_path)
+    one, two = read(tmp_path, DRAWS)
     assert one == json.loads(json.dumps(found)) and two == json.loads(json.dumps(changed))
 
 
@@ -289,7 +288,7 @@ def test_results_that_don_t_belong_together_are_not_judged(
         found[name] = found[name] | change
     saved(tmp_path, found, simulated())
     with pytest.raises(CantJudge, match=words):
-        report(*read(tmp_path))
+        report(*read(tmp_path, DRAWS))
 
 
 @pytest.mark.parametrize(
@@ -314,7 +313,7 @@ def test_simulated_results_are_checked_too(
         changed[place] = changed[place] | change
     saved(tmp_path, real(), changed)
     with pytest.raises(CantJudge, match=words):
-        report(*read(tmp_path))
+        report(*read(tmp_path, DRAWS))
 
 
 def test_an_empty_folder_gives_no_verdict(tmp_path: Path) -> None:

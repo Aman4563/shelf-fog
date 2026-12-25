@@ -139,6 +139,15 @@ def test_one_that_goes_the_other_way_does_not_follow() -> None:
     assert found.rank < -0.9 and not found.follows
 
 
+def test_draws_with_nothing_to_divide_by_are_left_out() -> None:
+    """Only two products sold anything in one of the weeks, so many draws miss both."""
+    above, below, extra, products, _ = shop()
+    thin = below.copy()
+    thin[np.array(products) > 1, 7] = 0
+    found = by_clusters("product", above, thin, extra, products)
+    assert np.isfinite([found.low, found.high]).all() and found.low < found.high
+
+
 def test_a_cost_that_never_moves_can_t_be_followed() -> None:
     above, below, extra, products, stores = shop()
     found = follow(above, below, np.zeros_like(extra), products, stores)

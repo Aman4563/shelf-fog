@@ -71,7 +71,9 @@ Real = Mapping[str, Result]  # by the planner's name
 # What is read.
 
 
-def read(folder: Path) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
+def read(
+    folder: Path, draws: int = DRAWS
+) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]:
     """The results on the real sales by planner, and the SIMULATED ones."""
     real = {}
     for key, run in real_runs():
@@ -81,7 +83,7 @@ def read(folder: Path) -> tuple[dict[str, dict[str, Any]], list[dict[str, Any]]]
             raise CantJudge(f"{key} is out of date: play the runs again")
         real[run.planner] = result
     changed, settings = [], json.loads(json.dumps(asdict(read_settings())))
-    for draw in range(DRAWS):
+    for draw in range(draws):
         for kind in KINDS:
             change = Change(kind, draw)
             result = there(folder, change.key)
@@ -460,7 +462,7 @@ def report(real: Real, changed: Sequence[Result]) -> str:
         *went_off(real),
         "",
         f"7. SIMULATED CHANGES, NOT JUDGED: what the weeks after a change cost, against every 13 "
-        f"weeks, in {DRAWS} draws of each kind",
+        f"weeks, in {len(changed) // len(KINDS)} draws of each kind",
         *simulated_costs(real, changed),
         "",
         f"8. SIMULATED CHANGES, NOT JUDGED: watched rows with an alarm within {SOON} weeks, beyond "
