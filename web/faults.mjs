@@ -22,7 +22,7 @@ const FAULTS = [
     "return week.endedEmpty ? topOf(board.from + k, week.start) - 2 : -Infinity;",
     "return topOf(board.from + k, week.start) - 2;"],
   ["a sold-out week is marked as if the number were known", "src/page/picture.ts",
-    ': ["at least", count, "wanted"]', ': ["", count, "wanted"]'],
+    ': ["at least", number, "wanted"]', ': ["", number, "wanted"]'],
   ["missed sales look like sold ones", "src/page/picture.ts",
     'solid(striped(pen, wide), "rgb(130 40 0 / 20%)")', "sold"],
   ["the sentence names the wrong winner", "src/page/words.ts",
