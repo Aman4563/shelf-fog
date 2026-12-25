@@ -63,6 +63,10 @@ const FAULTS = [
     "  const orders = savedOrders(product);", "  const orders: number[] = [];"],
   ["the forecast corrects sold-out weeks although the page says it believes them", "src/page/halfyear.ts",
     'let reader = newPlanner("none", { window, startLevel, target });', 'let reader = newPlanner("floor", { window, startLevel, target });'],
+  ["the script measures before the styles are there", "src/page/picture.ts",
+    "    if (!styled) return { short: false };\n", ""],
+  ["the words on a button are put in anew under the mouse", "src/page/main.ts",
+    "if ($(id).textContent !== words) $(id).textContent = words;", "$(id).textContent = words;"],
   ["the font comes from another address", "src/page/style.css",
     'url("/fonts/archivo.woff2")', 'url("https://example.com/archivo.woff2")'],
 ];
