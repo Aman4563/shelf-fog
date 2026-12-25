@@ -1,0 +1,84 @@
+// Plants one fault after another in the page and lists the tests that notice it.
+// node faults.mjs [shard/of]
+import { execFileSync, spawnSync } from "node:child_process";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+
+const FAULTS = [
+  ["a week at the end tells what people wanted in the week before", "src/page/words.ts",
+    "people wanted ${ending.wanted[t]}. `", "people wanted ${ending.wanted[Math.max(t - 1, 0)]}. `"],
+  ["the table shows next week's delivery", "src/page/account.ts",
+    "arrived: log.transit[t]![0],", "arrived: log.transit[t]![1],"],
+  ["the worker sends what people want with every message", "src/page/worker.ts",
+    "say({ log: half.log(), ending: ask.lift ? half.ending() : null });",
+    "say({ log: { ...half.log(), peek: demand.wanted } as never, ending: ask.lift ? half.ending() : null });"],
+  ["the end comes before the visitor lifts the fog", "src/page/worker.ts",
+    "ending: ask.lift ? half.ending() : null", "ending: half.over ? half.ending() : null"],
+  ["a shelf counts as empty only if somebody wanted more", "src/page/halfyear.ts",
+    "endedEmpty: played(log.endedEmpty),",
+    "endedEmpty: played(log.endedEmpty).map((empty, t) => empty && demand.wanted[row]![t]! > played(log.sold)[t]!),"],
+  ["no fog above an empty shelf", "src/page/picture.ts",
+    "return week.endedEmpty ? topOf(board.from + k, week.start) - 2 : -Infinity;", "return -Infinity;"],
+  ["fog above a shelf that had stock left", "src/page/picture.ts",
+    "return week.endedEmpty ? topOf(board.from + k, week.start) - 2 : -Infinity;",
+    "return topOf(board.from + k, week.start) - 2;"],
+  ["a sold-out week is marked as if the number were known", "src/page/picture.ts",
+    ': ["at least", count, "wanted"]', ': ["", count, "wanted"]'],
+  ["missed sales look like sold ones", "src/page/picture.ts",
+    'solid(striped(pen, wide), "rgb(130 40 0 / 20%)")', "sold"],
+  ["the sentence names the wrong winner", "src/page/words.ts",
+    "  return gap > 0\n", "  return gap < 0\n"],
+  ["each empty shelf is said to have missed a sale", "src/page/words.ts",
+    "if (hid < empty) {", "if (false as boolean) {"],
+  ["the two errors have changed places", "src/page/words.ts",
+    '[meanError(forecasts, "sold"), meanError(forecasts, "wanted")]',
+    '[meanError(forecasts, "wanted"), meanError(forecasts, "sold")]'],
+  ["another price changes nothing", "src/page/ending.ts",
+    'stop.addEventListener("change", () => show(price));', 'stop.addEventListener("change", () => show(prices[0]!));'],
+  ["two planners have changed places", "src/page/halfyear.ts",
+    "none: bill(planners.none),\n          floor: bill(planners.floor),",
+    "none: bill(planners.floor),\n          floor: bill(planners.none),"],
+  ["the bars of missed sales are too short", "src/page/ending.ts",
+    "${(100 * missed) / most}%", "${(90 * missed) / most}%"],
+  ["nothing says that even the end can be too low", "src/page/main.ts",
+    '$("limit").hidden = ending === null;', '$("limit").hidden = true;'],
+  ["a changed data file is taken for the right one", "src/page/worker.ts",
+    "await fetch(file, { integrity });", "await fetch(file);"],
+  ["a worker that died is not replaced", "src/page/keeper.ts",
+    "once(orders, lift).catch(() => once(orders, lift))", "once(orders, lift)"],
+  ["the shop says it missed nobody although a shelf was empty", "src/page/main.ts",
+    "const missed = log.endedEmpty.includes(true)", "const missed = log.endedEmpty.every(Boolean)"],
+  ["on a phone the order bar covers the week", "src/page/main.ts",
+    "  show(text);\n  reveal();", "  show(text);"],
+  ["bars move although a visitor asked for no movement", "src/page/style.css",
+    "* { transition: none !important; }", ""],
+  ["the font comes from another address", "src/page/style.css",
+    'url("/fonts/archivo.woff2")', 'url("https://example.com/archivo.woff2")'],
+];
+
+const [shard, of] = (process.argv[2] ?? "1/1").split("/").map(Number);
+const lines = [];
+FAULTS.forEach(([name, file, from, to], i) => {
+  if (i % of !== shard - 1) return;
+  const right = readFileSync(file, "utf8");
+  if (right.split(from).length !== 2) throw new Error(`${name}: not found once in ${file}`);
+  writeFileSync(file, right.replace(from, () => to));
+  try {
+    execFileSync("npx", ["vite", "build", "--logLevel", "error"], { stdio: "inherit" });
+    const run = spawnSync("npx", ["playwright", "test", "-c", "faults.config.ts"], {
+      encoding: "utf8",
+      maxBuffer: 1 << 28,
+    });
+    const report = JSON.parse(run.stdout.slice(run.stdout.indexOf("{")));
+    const red = [];
+    const walk = (suite) => {
+      for (const spec of suite.specs ?? []) if (!spec.ok) red.push(`${suite.file.replace(/.*\//, "")} › ${spec.title}`);
+      for (const inner of suite.suites ?? []) walk(inner);
+    };
+    report.suites.forEach(walk);
+    lines.push(`${red.length ? "NOTICED" : "MISSED "} ${name}\n${red.map((one) => `          ${one}`).join("\n")}`);
+  } finally {
+    writeFileSync(file, right);
+  }
+  console.log(lines.at(-1));
+});
+console.log(`\n==== ${shard}/${of} ====\n${lines.join("\n")}`);
