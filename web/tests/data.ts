@@ -65,5 +65,19 @@ export interface Game12 {
   planners: Record<View, Planned>;
 }
 
+/** A half year of a page's visitor, played and measured by Python. */
+export interface PageGame {
+  product: string;
+  orders: number[];
+  sold: number[];
+  left: number;
+  missed: number;
+  forecast: number[];
+  forecasts: number;
+  errorBySales: number;
+  errorByDemand: number;
+}
+
 export const histories = () => read<Histories>("web", ".reference", "histories.json");
 export const game12 = () => read<Game12[]>("web", ".reference", "game.json");
+export const pageGames = () => read<PageGame[]>("web", ".reference", "page.json");

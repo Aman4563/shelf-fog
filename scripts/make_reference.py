@@ -4,7 +4,8 @@
 Usage: uv run python scripts/make_reference.py web/.reference
 
 The files are made again for every test run and never committed. ``histories.json`` holds 200
-made-up shops and one case worked out by hand, ``game.json`` the 12 rows of the data file.
+made-up shops and one case worked out by hand, ``game.json`` the 12 rows of the data file, and
+``page.json`` a half year of a page's visitor for each of them.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ if str(ROOT) not in sys.path:
 
 from make_bundle import GAME, choose, subset  # noqa: E402
 
+from eval.measure import forecast_errors  # noqa: E402
 from eval.periods import LAST_OPEN, WEEK, seal  # noqa: E402
 from eval.studies import weekly_study  # noqa: E402
 from shelffog.data import Row, load_vn2  # noqa: E402
@@ -31,6 +33,7 @@ from shelffog.forecast import season  # noqa: E402
 from shelffog.log import AllSalesLog, Observed, ShopLog  # noqa: E402
 from shelffog.planner import LevelPlanner  # noqa: E402
 from shelffog.repair import repair  # noqa: E402
+from shelffog.roster import ROSTER  # noqa: E402
 from shelffog.rules import VN2, Rules, Stock, Units  # noqa: E402
 from shelffog.settings import LOST, read_settings  # noqa: E402
 from shelffog.shop import Demand, Shop, replay_with_notes  # noqa: E402
@@ -292,6 +295,49 @@ def game(cache: Path) -> list[dict[str, Any]]:
     return found
 
 
+def page(cache: Path) -> list[dict[str, Any]]:
+    """Half a year of a page's visitor, once for each of the 12 products.
+
+    The visitor orders one product. The other eleven get their past average, which is also what the
+    opening stock has on its way. Beside the visitor, a planner that believes its record reads their
+    log. Only its forecasts count, and the study's own function measures their error.
+    """
+    study = weekly_study(load_vn2(cache, last=LAST_OPEN))
+    mine = subset(study, choose(study))
+    past, weeks = mine.past(GAME), GAME.periods
+    found = []
+    for row, one in enumerate(mine.rows):
+        shop, log = mine.open(GAME, LOST[0], False)
+        average = shop.stock.transit[:, 0]
+        orders = np.repeat(average[:, None], weeks, axis=1)
+        wish = np.random.default_rng([SEED, row]).integers(0, 2 * average[row] + 3, weeks)
+        orders[row] = np.where(np.arange(weeks) < weeks - VN2.lead, wish, 0)
+        planner = ROSTER[PLANNERS["none"]].make(rules(LOST[0]))
+        assert isinstance(planner, LevelPlanner)  # noqa: S101
+        for order in orders.T:
+            planner.order(log.until(log.now), log.now)
+            log = log.append(order, shop.step(order), shop.stock, shop.open_now)
+        error, _ = forecast_errors(log, planner, past, GAME)
+        ledger, issued = shop.ledger(), planner.issued[row, past:]
+        wanted = np.lib.stride_tricks.sliding_window_view(
+            mine.sold[row, past : past + weeks], planner.cover
+        ).sum(axis=1)
+        found.append(
+            {
+                "product": one.id,
+                "orders": orders[row].tolist(),
+                "sold": log.sold[row, past:].tolist(),
+                "left": int(ledger.left[row].sum()),
+                "missed": int(ledger.lost[row].sum()),
+                "forecast": issued.tolist(),
+                "forecasts": len(wanted),
+                "errorBySales": float(error[row]),
+                "errorByDemand": float(np.abs(issued[: len(wanted)] - wanted).sum()),
+            }
+        )
+    return found
+
+
 def main(folder: str) -> int:
     out = Path(folder)
     out.mkdir(parents=True, exist_ok=True)
@@ -320,9 +366,9 @@ def main(folder: str) -> int:
     print(dict(seen))
     found = {"histories": histories, **special, "sums": sums()}
     (out / "histories.json").write_text(json.dumps(found, allow_nan=False), encoding="utf-8")
-    (out / "game.json").write_text(
-        json.dumps(game(ROOT / ".cache"), allow_nan=False), encoding="utf-8"
-    )
+    for name, games in (("game.json", game), ("page.json", page)):
+        text = json.dumps(games(ROOT / ".cache"), allow_nan=False)
+        (out / name).write_text(text, encoding="utf-8")
     return 0
 
 
