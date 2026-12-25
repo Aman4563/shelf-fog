@@ -9,18 +9,19 @@ from typing import Any
 
 import numpy as np
 import pytest
+from support.logs import played
 from support.planners import SETTINGS
-from support.studies import SHORT, made_up, use_test_settings
+from support.studies import made_up, use_test_settings
 from typer.testing import CliRunner
 
-from eval.periods import VALIDATE
+from eval.periods import TUNE, VALIDATE
 from eval.shop_log import write
 from shelffog import batch
-from shelffog.batch import PLANNER, BatchError, read_log, run, save_log
+from shelffog.batch import PLANNER, BatchError, run
 from shelffog.cli import app
+from shelffog.logfile import read_log, save_log
 from shelffog.planner import LevelPlanner
 from shelffog.registry import fingerprint
-from shelffog.shop import Replayed, replay_with_notes
 
 FIRST, LAST = date(2021, 4, 12), date(2021, 10, 4)  # of 26 weeks
 
@@ -31,23 +32,8 @@ def ready(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr("shelffog.batch.read_settings", lambda: SETTINGS)
 
 
-def played(size: int = 24, seed: int = 6) -> Replayed:
-    """A made-up shop that a planner of the roster has run for 26 weeks."""
-    study = made_up(size=size, seed=seed)
-    shop, log = study.open(SHORT, 10, all_sales_shown=False)
-    return replay_with_notes(shop, PLANNER, log)
-
-
 def weeks(folder: Path) -> dict[str, dict[str, Any]]:
     return {path.stem: json.loads(path.read_text()) for path in sorted(folder.glob("*.json"))}
-
-
-def test_a_log_comes_back_as_it_was(tmp_path: Path) -> None:
-    log = played().log
-    save_log(tmp_path / "log.json", log, 0, "MADE UP")
-    again, first = read_log(tmp_path / "log.json")
-    assert fingerprint(again) == fingerprint(log) and first == 0
-    assert json.loads((tmp_path / "log.json").read_text())["what"] == "MADE UP"
 
 
 def test_one_file_per_week_with_the_orders_of_that_morning(tmp_path: Path) -> None:
@@ -153,54 +139,23 @@ def test_a_planner_without_alarm_levels_says_so(tmp_path: Path) -> None:
     assert weeks(tmp_path)["2021-04-12"]["alarms"] is None
 
 
-@pytest.mark.parametrize(
-    ("name", "value", "words"),
-    [
-        ("sold", [[-1] * 26] * 24, "sold"),
-        ("ordered", [[0] * 25] * 24, "ordered"),
-        ("shelf", None, "shelf"),
-        ("nothing_to_sell", [[1] * 26] * 24, "empty"),
-        ("first_order", 27, "first_order"),
-    ],
-)
-def test_a_log_that_can_t_be_is_refused(
-    tmp_path: Path, name: str, value: object, words: str
-) -> None:
-    path = tmp_path / "log.json"
-    save_log(path, played().log, 0, "MADE UP")
-    found = json.loads(path.read_text())
-    del found[name]
-    path.write_text(json.dumps(found if value is None else found | {name: value}))
-    with pytest.raises(BatchError, match=words):
-        read_log(path)
-
-
-def test_orders_from_before_the_first_one_are_refused(tmp_path: Path) -> None:
-    """Else they would be dropped without a word."""
-    log = played().log
-    save_log(tmp_path / "log.json", log, 0, "MADE UP")
-    text = (tmp_path / "log.json").read_text().replace('"first_order": 0', '"first_order": 20')
-    (tmp_path / "log.json").write_text(text)
-    with pytest.raises(BatchError, match="before the first order"):
-        read_log(tmp_path / "log.json")
-
-
-def test_a_yardstick_has_no_shop_log(tmp_path: Path) -> None:
-    study = made_up()
-    _, log = study.open(SHORT, 10, all_sales_shown=True)
-    with pytest.raises(BatchError, match="all sales"):
-        save_log(tmp_path / "log.json", log, 0, "MADE UP")
-
-
 def test_the_log_of_a_simulated_shop_says_what_it_is(tmp_path: Path) -> None:
     study = made_up(weeks=VALIDATE.periods)
     write(study, tmp_path / "log.json")
     what = json.loads((tmp_path / "log.json").read_text())["what"]
     assert "a SIMULATED shop" in what and "CC-BY-4.0" in what
     log, first = read_log(tmp_path / "log.json")
-    assert (log.date_of(first), log.date_of(log.now - 1)) == (FIRST, date(2023, 4, 10))
+    # Nobody has to play the comparing year for an example.
+    assert (log.date_of(first), log.date_of(log.now - 1)) == (FIRST, TUNE.end)
     # It holds the shop's own sales, which are lower than what was wanted.
-    assert (log.sold <= study.sold).all() and log.sold.sum() < study.sold.sum()
+    wanted = study.sold[:, : log.now]
+    assert (log.sold <= wanted).all() and log.sold.sum() < wanted.sum()
+
+
+def test_the_example_in_the_readme_stays_in_the_tuning_year() -> None:
+    text = (Path(__file__).resolve().parents[2] / "README.md").read_text(encoding="utf-8")
+    dates = re.findall(r"shelffog run --until (\S+)", text)
+    assert dates and all(FIRST < date.fromisoformat(day) <= TUNE.end for day in dates)
 
 
 # The command.

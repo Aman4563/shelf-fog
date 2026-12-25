@@ -156,7 +156,7 @@ add("YARDSTICK test: benchmark, all sales", Entry(lambda rules: Benchmark(), Tru
 
 # Made-up settings, so that every planner is tested before anything was chosen on real sales. The
 # trees are small, as the made-up shops are. The alarms go off often, so that they matter there.
-LEVELS = {SALES: (-3.0, 3.0), IN_STOCK: (-3.0, 2.0), EMPTY: (None, 3.0), CENSORED: (-3.0, 4.0)}
+LEVELS = {SALES: (-3.0, 3.0), IN_STOCK: (-3.0, 2.0), EMPTY: (None, 2.0), CENSORED: (-3.0, 4.0)}
 ALARMS = AlarmSettings(Usual(0.8, 0.7), alone=LEVELS, together=LEVELS)
 SETTINGS = Settings(
     window=9,

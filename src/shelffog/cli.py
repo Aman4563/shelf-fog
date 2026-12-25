@@ -8,8 +8,9 @@ from typing import Annotated
 import typer
 
 from shelffog import __version__
-from shelffog.batch import PLANNER, BatchError, read_log, run
+from shelffog.batch import PLANNER, BatchError, run
 from shelffog.data import DataError, fetch, sources
+from shelffog.logfile import LogError, read_log
 
 app = typer.Typer(add_completion=False)
 CACHE = Path(".cache")
@@ -74,7 +75,7 @@ def run_weeks(
     try:
         found, first = read_log(log)
         new = run(found, first, until.date(), out, planner)
-    except BatchError as error:
+    except (BatchError, LogError) as error:
         typer.echo(str(error), err=True)
         raise typer.Exit(1) from error
     typer.echo(f"{new} new weeks in {out}, for: {json.loads(log.read_text('utf-8')).get('what')}")

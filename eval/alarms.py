@@ -13,6 +13,8 @@ grid, and these three runs are taken together. For each forecaster:
    rows and year in the scored weeks. Of these, a number with two sides gets half for each side.
 3. For all four together, every side of every number gets the level at which it would raise k alarms
    by itself. k is the highest number for which all of them raise no more than 5 per 100.
+4. If no row passes the level of some side in that year, nothing is written. Such a side could stay
+   mute for good, and nobody would notice.
 
 Nobody knows whether anything changed in the tuning year, so all of its alarms count as false. The
 levels go into the package's settings. The log shows no result.
@@ -205,6 +207,17 @@ def levels_at(runs: Sequence[Mornings], name: str, allowed: float) -> tuple[floa
     return found.get(-1), found[1]
 
 
+def mute(runs: Sequence[Mornings], levels: Levels) -> list[str]:
+    """The sides of these numbers whose level no watched row ever passes."""
+    found = []
+    for name, (low, high) in levels.items():
+        for side in sides(name):
+            one: Levels = {name: (low, None) if side < 0 else (None, high)}
+            if not any(run.beyond(one).any() for run in runs):
+                found.append(f"{name}, too {'low' if side < 0 else 'high'}")
+    return found
+
+
 def watching(alarms: AlarmSettings) -> dict[str, Levels]:
     """The ways to watch: each number alone, and all four together."""
     return {name: {name: level} for name, level in alarms.alone.items()} | {
@@ -239,6 +252,9 @@ def choose(
     if not together:
         raise StudyError("all four numbers together raise too many alarms at any level")
     levels = AlarmSettings(usual, alone, together)
+    for what, some in watching(levels).items():
+        if silent := "; ".join(mute(runs, some)):
+            raise StudyError(f"{forecaster}, {what}: no row passes the level of {silent}")
     found = {
         "row_years": round(years, 1),
         "allowed": round(allowed, 2),

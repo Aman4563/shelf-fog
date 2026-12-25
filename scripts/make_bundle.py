@@ -166,7 +166,7 @@ def without_season(study: Study, view: str, levels: list[float]) -> Shop:
 
 
 def same_order(study: Study) -> Shop:
-    """Each row of the first morning orders the same every week: what it sold in one, on average."""
+    """Each row of the first morning orders one number every week: its average before the game."""
     shop, _ = study.open(GAME, LOST[0], all_sales_shown=False)
     usual = np.where(shop.open_now, shop.stock.transit[:, 0], 0)
     while shop.periods_left:
@@ -241,10 +241,11 @@ TOGETHER = {
     "average over the rows with a usable record, as the planner reads it. The season factors of a "
     "morning follow from the weeks before it. 'levels': the level of each order. 'opened': units "
     "left over and missed in the 26 played weeks, added up over all rows that opened on "
-    "2022-10-17. With 'sameOrder', each row orders the same every week: what it sold in an average "
-    "one before. 'planners' are those of the page. 'withoutSeason' are the same ones at the same "
-    "levels, if they expect every week to sell alike. The last part holds this for each of the 12 "
-    "rows. A week without a usable record counts nothing.",
+    "2022-10-17. With 'sameOrder', each row orders one number every week: its average over the "
+    "last 13 weeks with a usable record before, as a whole number. 'planners' are those of the "
+    "page. 'withoutSeason' are the same ones at the same levels, if they expect every week to sell "
+    "alike. The last part holds this for each of the 12 rows. A week without a usable record "
+    "counts nothing.",
 }
 
 
