@@ -184,9 +184,13 @@ def put(out: Path, step: str, files: Mapping[str, str]) -> None:
         write_whole(out / name, text)
 
 
-def check(folder: Path) -> dict[str, Any]:
-    """The manifest of a downloaded folder, if every file in it is the one that was published."""
-    manifest: dict[str, Any] = json.loads((folder / MANIFEST).read_text(encoding="utf-8"))
+def check(folder: Path, record: Path | None = None) -> dict[str, Any]:
+    """The manifest of a downloaded folder, if every file in it is the one that was published.
+
+    ``record``: another copy of that manifest to go by, not the one in the folder.
+    """
+    path = record or folder / MANIFEST
+    manifest: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
     there = {path.name for path in folder.iterdir()} - {MANIFEST}
     wrong = sorted(there ^ set(manifest["files"]))
     wrong += [

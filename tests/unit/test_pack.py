@@ -48,6 +48,20 @@ def save(path: Path, content: dict[str, Any]) -> Path:
     return path
 
 
+def test_a_folder_can_be_held_against_a_record_of_its_own(tmp_path: Path) -> None:
+    """The manifest in a folder may have been changed together with its files."""
+    save(tmp_path / "in" / "cell.json", CELL)
+    put(tmp_path / "out", "grid", grid_files(tmp_path / "in"))
+    record = tmp_path / "record.json"
+    record.write_text((tmp_path / "out" / "manifest.json").read_text())
+    assert check(tmp_path / "out", record) == check(tmp_path / "out")
+    save(tmp_path / "in" / "cell.json", CELL | {"cost": [10, 21]})
+    put(tmp_path / "out", "grid", grid_files(tmp_path / "in"))
+    assert check(tmp_path / "out")["files"]
+    with pytest.raises(Refused, match=r"cell\.json"):
+        check(tmp_path / "out", record)
+
+
 def test_the_open_dates_are_written_out_here_too() -> None:
     """Not taken from periods.py: a slip there must not open this lock as well."""
     from eval.periods import TUNE, VALIDATE
