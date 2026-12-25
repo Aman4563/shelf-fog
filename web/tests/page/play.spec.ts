@@ -3,13 +3,14 @@ import type { Page } from "@playwright/test";
 
 import { bundledShop } from "../data";
 import { byHand, WAYS } from "../ways";
-import { bundledDemand, expect, liftFog, order, PHONE, playAll, test } from "./site";
+import { bundledDemand, expect, liftFog, order, PHONE, playAll, rest, test } from "./site";
 
 const shop = bundledShop();
 const demand = bundledDemand();
 const ROW = shop.rows.indexOf("4-124");
 const focused = (page: Page) => page.evaluate(() => document.activeElement?.id);
-const said = (page: Page) => page.locator("#said");
+/** What the page says of a week. As a status, it is read out to whoever can't see it. */
+const said = (page: Page) => page.getByRole("status").and(page.locator("#said"));
 
 test("the whole half year with a keyboard alone", async ({ open, browserName }) => {
   const page = await open();
@@ -36,6 +37,7 @@ test("the whole half year with a keyboard alone", async ({ open, browserName }) 
   }
   await expect(page.locator("#go")).toHaveText("Lift the fog");
   expect(await focused(page)).toBe("go");
+  await rest(page);
   await page.keyboard.press("Enter");
   await expect(page.locator("#head")).toContainText("People wanted");
   expect(await focused(page)).toBe("head");
@@ -50,6 +52,38 @@ test("the whole half year with a keyboard alone", async ({ open, browserName }) 
   await page.keyboard.press("ArrowRight");
   await expect(page.getByRole("radio", { name: "€0.40" })).toBeChecked();
   expect([await answer.textContent(), await costs.textContent()]).not.toEqual(atOne);
+});
+
+test("a finger that clicks on after the last order doesn't lift the fog", async ({ open, page }) => {
+  await page.clock.install();
+  await open();
+  await page.locator("#units").fill("8");
+  await page.locator("#rush").click();
+  const [go, fog] = [page.locator("#go"), page.locator("#main:not(.done)")];
+  await expect(go).toHaveText("Lift the fog");
+  // Now only the test moves the time.
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+  await page.locator("#afresh").click();
+  await expect(go).toHaveText("Order 12");
+  for (let week = 1; week <= 24; week++) {
+    await go.click();
+    await expect(go).toHaveText(week < 24 ? "Order 12" : "Lift the fog");
+    if (week < 24) await expect(page.locator("#ask")).toContainText(`Order for week ${week + 3}`);
+  }
+  for (let i = 0; i < 6; i++) {
+    await page.clock.runFor(160);
+    await go.click();
+    await expect(said(page)).toContainText("Weeks 25 and 26 ran by themselves");
+    await expect(fog).toBeVisible();
+  }
+  await page.clock.runFor(490);
+  await go.click();
+  await page.clock.runFor(490);
+  await go.press("Enter");
+  await expect(fog).toBeVisible();
+  await page.clock.runFor(510);
+  await go.click();
+  await expect(page.locator("#head")).toContainText("People wanted");
 });
 
 test("a click right after a number was typed counts", async ({ open }) => {

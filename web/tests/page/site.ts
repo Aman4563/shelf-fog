@@ -118,7 +118,11 @@ export async function playAll(page: Page, orders: number[]): Promise<void> {
   for (const units of orders) await order(page, units);
 }
 
+/** The button was for orders until a moment ago, so for half a second it does nothing. */
+export const rest = (page: Page) => page.waitForTimeout(550);
+
 export async function liftFog(page: Page): Promise<void> {
+  await rest(page);
   await page.locator("#go").press("Enter");
   await expect(page.locator("#main")).toHaveClass(/done/);
 }
