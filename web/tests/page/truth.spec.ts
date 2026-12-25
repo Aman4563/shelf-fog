@@ -147,6 +147,7 @@ test("the sentences that never change fit the data file", async ({ open }) => {
   expect(text).toContain(`A missed sale costs ${euro(PRICES[0]!)}, but nobody`);
   expect([rows.length, weeksPlayed]).toEqual([12, 26]);
   expect(text).toContain("You ran one shelf of a shop with twelve: the other eleven ordered");
+  expect(text).toContain("The orders are the same at every price, yours and the planners’.");
   expect(text).toContain("the weekly sales of twelve products");
   const { about } = shop as unknown as { about: { changes: string } };
   expect(text).toContain(`among the study’s ${about.changes.match(/of the (\d+) rows/)![1]} shelves`);

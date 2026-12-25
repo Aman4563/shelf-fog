@@ -51,16 +51,35 @@ test("the planners' bills are those of Python's planners, at each price of a mis
   });
 });
 
-test("the planners order more here than among the study's 599 shelves, as the page says", () => {
+test("the planners order more here than among the study's 599 shelves, and the season is why", () => {
   const [most, ...others] = shop.history.sold.map(sum).sort((a, b) => b - a);
   expect(most).toBeGreaterThan(sum(others));
+  const opening = shop.rows.indexOf("4-124");
   for (const { lost, planners, amongAll } of game12()) {
     for (const view of VIEWS) {
-      planners[view].log.ordered.map(sum).forEach((units, row) => {
+      const [here, there] = [planners[view], amongAll[view]];
+      // The rows of a shop share the season and the level, and nothing else. The level is the same.
+      expect(here.level).toEqual(there.level);
+      here.log.ordered.map(sum).forEach((units, row) => {
         const what = `${shop.rows[row]}, ${view}, lost sale at ${lost}`;
-        expect(units, what).toBeGreaterThan(amongAll[view][row]!);
+        expect(units, what).toBeGreaterThan(there.units[row]!);
       });
+      // "On 4-124 they pay about three times as much", says docs/method.md.
+      expect(Math.round(sum(here.ledger.cost[opening]!) / there.cost[opening]!)).toBe(3);
     }
+  }
+});
+
+test("the planners order the same at every price, as the page says", () => {
+  const [first, ...others] = game12();
+  expect(others).toHaveLength(2);
+  for (const view of VIEWS) {
+    const { log, level } = first!.planners[view];
+    for (const { planners } of others) expect(planners[view].log.ordered).toEqual(log.ordered);
+    // Because the level goes down whenever it is looked at, each fourth week, says docs/method.md.
+    const looks = level.filter((_, week) => week % 4 === 0);
+    expect(looks).toEqual([...looks].sort((a, b) => b - a));
+    expect(new Set(looks).size).toBe(7);
   }
 });
 

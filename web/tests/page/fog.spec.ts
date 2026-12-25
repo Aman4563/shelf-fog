@@ -198,11 +198,14 @@ for (const [product, much] of [["61-34", 1], ["4-124", 1], ["60-23", 4]] as cons
     await page.goto(`${site.url}?product=${product}`);
     await expect(page.locator("#go")).toHaveText(/^Order \d+$/);
     const count = async (weeks: number) => {
-      const middles = await page
-        .locator(".rail span:not(.past)")
-        .evaluateAll((names) => names.map((name) => (name as HTMLElement).offsetLeft));
+      // Both in one step: every picture puts new names on the board, and old ones have no place.
+      const { middles, packs } = await page.evaluate(() => ({
+        middles: [...document.querySelectorAll<HTMLElement>(".rail span:not(.past)")].map(
+          (name) => name.offsetLeft,
+        ),
+        packs: (window as unknown as Seen).seen.packs,
+      }));
       const pitch = middles[1]! - middles[0]!;
-      const packs = await page.evaluate(() => (window as unknown as Seen).seen.packs);
       return middles.slice(0, weeks).map((middle) => {
         const here = packs.filter(({ x }) => Math.abs(x - middle) < pitch / 2);
         const paints = Object.entries(Object.groupBy(here, ({ paint }) => paint));
