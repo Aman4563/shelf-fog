@@ -4,8 +4,8 @@ An order has to last for several periods. So a forecast is judged by all of them
 as the last one is over. Each number has two readings:
 
 - ``score`` is one figure for the whole shop, about the latest forecasts that can be judged.
-- ``drift`` is one figure per row: how far the last ``WINDOW`` periods lie from what was planned,
-  counted so that misses to the same side add up and others cancel. Alarms come from it.
+- ``drift`` is one figure per row: how far the last periods lie from what was planned, counted so
+  that misses to the same side add up and others cancel. Alarms come from it.
 
 All this is worked out from a shop's log and the forecasts that it ordered by. Neither of them
 holds what an empty shelf hid, so an alarm can suspect hidden demand but never know it.
@@ -27,6 +27,7 @@ SALES, IN_STOCK, EMPTY, CENSORED = "sales", "in-stock", "empty", "censored"
 SCORE = "score"  # not one of the four. See ``CensoredScore``.
 KINDS = ("none", "demand_fell", "demand_rose", "shelf_hides")
 WINDOW = 13  # periods that an alarm looks back over
+EMPTY_WINDOW = 26  # the same for the share of empty shelves. See ``EmptyShare``.
 LEAST = 6  # forecasts in the window that can be judged, or the row isn't watched yet
 REST = 13  # periods after an alarm in which its row raises no other
 FALSE_ALARMS = 0.05  # per watched row and year: what the levels allow on the tuning year
@@ -225,6 +226,11 @@ class EmptyShare(Monitor):
     """The share of shelves that emptied, beside the share ``planned`` that the level aims at.
 
     Periods with nothing to sell are left out, as in ``ShopLog.shelf_counts``.
+
+    The drift counts periods, so there is a most that it can reach: when all of them emptied the
+    shelf. Over ``WINDOW`` periods, too many rows get there for an alarm, and above that no level is
+    left. So it looks back over ``EMPTY_WINDOW``, where a shelf that stays empty goes on to stand
+    out.
     """
 
     name = EMPTY
@@ -243,7 +249,7 @@ class EmptyShare(Monitor):
         """How many more emptied than planned, in units of what such a number usually is."""
         if log.all_sales_shown:
             raise ValueError("a yardstick is shown all sales: nobody watches it")
-        last = slice(max(t - WINDOW, 0), t)
+        last = slice(max(t - EMPTY_WINDOW, 0), t)
         judged = log.open[:, last] & ~log.not_observed[:, last] & ~log.nothing_to_sell[:, last]
         emptied, count = (judged & log.ended_empty[:, last]).sum(axis=1), judged.sum(axis=1)
         usual = np.sqrt(count * self.planned * (1 - self.planned))

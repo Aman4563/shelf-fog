@@ -16,13 +16,14 @@ from eval.alarms import (
     counted,
     level_for,
     look,
+    mute,
     numbers_of,
     played,
     raised,
     usual_miss,
 )
 from eval.periods import TUNE
-from eval.studies import Study
+from eval.studies import Study, StudyError
 from shelffog.level import STARTS
 from shelffog.monitor import CENSORED, EMPTY, FALSE_ALARMS, IN_STOCK, SALES, Usual, Watch, monitors
 from shelffog.planner import LevelPlanner
@@ -159,6 +160,45 @@ def test_all_four_together_get_farther_levels(
             if one is not None and all_four is not None:
                 assert abs(all_four) >= abs(one)
     assert settings.together != settings.alone
+
+
+def test_a_side_that_no_row_passes_is_mute() -> None:
+    """Three rows on two mornings, and nobody watches the last row."""
+    drifts = {SALES: np.array([[-2.0, 1.0], [0.0, 3.0], [-9.0, 9.0]]), EMPTY: np.array([[5.0]] * 3)}
+    run = Mornings(np.array([[True, True], [True, True], [False, False]]), drifts, first=1)
+    assert mute([run], {SALES: (-1.9, 2.9), EMPTY: (None, 4.9)}) == []
+    # The first morning comes before those that count, and shows all the same what is in reach.
+    assert mute([run], {SALES: (-2.0, 2.9), EMPTY: (None, 4.9)}) == ["sales, too low"]
+    assert mute([run], {SALES: (-1.9, 3.0), EMPTY: (None, 5.0)}) == [
+        "sales, too high",
+        "empty, too high",
+    ]
+    # One run in which a level is passed is enough.
+    more = replace(run, drifts=drifts | {EMPTY: np.array([[6.0]] * 3)})
+    assert mute([run, more], {EMPTY: (None, 5.0)}) == []
+
+
+def test_levels_with_a_mute_side_are_refused(
+    study: Study,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Over 7 weeks, "empty" has a level of its own here, but none that it can reach among four.
+
+    The real shop had the same over 13 weeks.
+    """
+    monkeypatch.setattr("shelffog.monitor.EMPTY_WINDOW", 7)
+    with pytest.raises(StudyError, match=r"average, together: .* empty, too high"):
+        choose(study, "average", SETTINGS)
+    file = tmp_path / "settings.json"
+    file.write_text("{}")
+    monkeypatch.setattr(alarms, "loader", lambda cache: lambda name: study)
+    monkeypatch.setattr(alarms, "FILE", file)
+    monkeypatch.setattr("sys.argv", ["alarms.py", "--results", str(tmp_path / "out")])
+    assert alarms.main() == 2
+    assert "empty, too high" in capsys.readouterr().err
+    assert file.read_text() == "{}" and not (tmp_path / "out").exists()
 
 
 def test_nothing_after_the_tuning_year_matters() -> None:
