@@ -28,8 +28,9 @@
 }
 
 /* The typeface has narrow spaces, and its kerning makes those after a k or an r narrower still. In small
-   text words would run together, so there the spaces are wider and nothing is kerned. */
-* { box-sizing: border-box; word-spacing: 0.06em; font-kerning: none; }
+   text words would run together, above all where letters stand on whole pixels. So there the spaces are as
+   wide as in Arial, and nothing is kerned. */
+* { box-sizing: border-box; word-spacing: 0.08em; font-kerning: none; }
 body { margin: 0; background: var(--page); color: var(--ink); font: 400 1rem/1.45 "Archivo", system-ui, sans-serif; }
 h1, h2, h3, p, dl, dd, ul, table { margin: 0; padding: 0; }
 p, li { text-wrap: pretty; }
@@ -222,7 +223,7 @@ legend { padding: 0; font-weight: 620; }
 .findings p { margin-top: 0.375rem; }
 .ways { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; align-items: center; margin-top: 1.5rem; font-weight: 640; }
 .ways .note { margin: 0; font-weight: 400; }
-.minute h2 { font-size: 1.25rem; word-spacing: 0.06em; font-kerning: none; scroll-margin-top: 1.5rem; }
+.minute h2 { font-size: 1.25rem; word-spacing: 0.08em; font-kerning: none; scroll-margin-top: 1.5rem; }
 .minute ul { max-width: 46rem; margin-top: 0.625rem; list-style: none; }
 .minute li { padding: 0.3125rem 0; }
 footer { padding: 1rem var(--gutter) 2rem; border-top: 1px solid var(--line); color: var(--soft); font-size: 0.8125rem; }
@@ -243,7 +244,7 @@ footer p + p { margin-top: 0.25rem; }
 @media (max-width: 59.99rem) and (max-height: 36rem) { .room { height: 6rem; } }
 @media (max-width: 59.99rem) and (max-height: 30rem) { .till { position: static; } }
 /* On a very narrow one the words below the order take two lines, and those of the button beside it three. */
-@media (max-width: 21.99rem) { .rest { min-height: 3rem; } .go { min-height: 3.625rem; } }
+@media (max-width: 21.99rem) { .said { font-size: 1rem; } .rest { min-height: 3rem; } .go { min-height: 3.625rem; } }
 
 @media (min-width: 60rem) {
   .top { padding-top: 1.25rem; }
