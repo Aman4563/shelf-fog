@@ -21,21 +21,22 @@ about it. Question 1 asks about the trees themselves.
 | 5 | Does tuning by a replay of the shop's own log pay? | The middle, but tuned by `replay`, against the middle | −11.3%, −12.1%, −11.7% | −8.9%, −9.8%, −9.6% |
 
 **Why these five.** The numbers are what the one planner cost more than the other on the comparing year, 18
-April 2022 to 10 April 2023, from the starting levels 1, 1.5 and 2. The column "Known before" is what we
-knew when the questions were chosen. A year that had a part in choosing a question can't answer it, so
-another one is asked. `replay` was cheaper there, but `share` stays in the middle, because it has been the
-judge since before any of these costs were known. "Rehearsed" is from [the rehearsal](#the-rehearsal).
+April 2022 to 10 April 2023, from the starting levels 1, 1.5 and 2: as known when the questions were chosen,
+and as [rehearsed](#the-rehearsal). A year that had a part in choosing a question can't answer it, so another
+one is asked. `replay` was cheaper there, but `share` stays in the middle, because it has been the judge since
+before any of these costs were known.
 
 ## What was seen before
 
 An early private trial, before this repository existed, played moving averages there: all four views, at
 fixed order levels, with a simpler program without a season, from April 2022 on. Its costs were read, also
 those of each view's cheapest level in that very year, and so were its forecast errors, so what a dashboard
-would pick for the moving average was seen too. An average over 26 weeks was compared there with one over
-13, and plain facts about the year's sales were read. Ours uses 26, chosen on the tuning year. No trees and
-no tuner ever ran on that year. How small a difference one such year can show was worked out there as well,
-and the bar of 3% was set after that. So one side of question 3, the moving average, was partly seen, at
-fixed levels and by a simpler program.
+would pick for the moving average was seen too. One of the four was shown all sales, so for the moving
+average the answers to questions 1 and 2 were seen there, at fixed levels. An average over 26 weeks was
+compared there with one over 13, and plain facts about the year's sales were read. Ours uses 26, chosen on
+the tuning year. No trees and no tuner ever ran on that year. How small a difference one such year can show
+was worked out there as well, and the bar of 3% was set after that. So one side of question 3, the moving
+average, was partly seen, at fixed levels and by a simpler program.
 
 ## How it is judged
 
@@ -43,26 +44,28 @@ fixed levels and by a simpler program.
   17 April 2023 to 8 April 2024 are scored, with a lost sale at €1.
 - **Four calendars.** [The dates alone](alarms.md#the-dates-alone-move-the-cost) can move a cost. So each
   planner is played four times from each level. After the same first year, all that it does at intervals,
-  learning anew and moving its level, comes 0, 3, 6 or 9 weeks later. For things done every 4 weeks these are
-  all four possible calendars, and for those done every 13 weeks four of thirteen. Costs are averaged over the
-  four, and planners compared on the same calendar.
-- **Luck.** Whole products and whole stores are drawn again, 4,000 times each. The p of a question is two-sided
-  and the largest of its six: three levels, two kinds of draws. Holm's method holds the five together at 5%.
+  learning anew and moving its level, comes 0, 3, 6 or 9 weeks later. So trees that learn every 13 weeks do it
+  in week 52, counted from 0, and next in week 65, 55, 58 or 61. For things done every 4 weeks these are all
+  possible calendars, for those done every 13 weeks four of 13. Costs are averaged over the four, and planners
+  compared on the same calendar.
+- **Luck.** Whole products and whole stores are drawn again, 4,000 times each. A p is twice the share of draws
+  on the smaller side of zero, with one draw added above and below the line, and that of a question is the
+  largest of its six: three levels, two kinds of draws. Holm's method holds the five together at 5%.
 - **A difference is claimed** only if Holm's method says so, if at least 3% were measured from every level,
   and if all twelve pairs of a level and a calendar have the same sign. Everything else is "not shown", with
   all its numbers. **That never means "makes no difference"**, above all for question 1.
 - **What we will say** stands [in the rule](../eval/final.yaml), a sentence for each outcome of each
-  question: that it cost money or did not, was worth it or was not, paid or did not, or is not shown.
-  [The judge](../eval/gate_final.py) puts the numbers in and changes no word.
+  question. [The judge](../eval/gate_final.py) puts the numbers in and changes no word.
 - **Why believing the record costs money**, if it does, is asked [as before](method.md#how-damage-is-judged):
-  extra holding cost and lost sales apart, and the same trees at fixed levels.
+  extra holding cost and lost sales apart, and the same trees at fixed levels, where "surely more" means that
+  both 95% intervals, by product and by store, lie above zero.
 - **Printed beside and never claimed:** questions 1 to 3 with the other two tuners, 1 and 2 for the moving
   average, marked as seen before, what the repair takes away of the damage, each calendar, what a dashboard
   would pick, dead rows, and all five if nobody had wanted anything in weeks marked as out of stock.
 
 ## The rehearsal
 
-On 26 December 2026 the same commands played the comparing year twice more, from the branch of this rule.
+On 25 December 2026 the same commands played the comparing year twice more, from the branch of this rule.
 That year was known, so [the printout](results/rehearsal/judge.txt) holds no finding. All 68 runs that had
 been published before came out the same in every row, on two kinds of processors. The dates alone moved the
 cost of the planner in the middle by −7.3% to +2.9%, that of the moving average with `floor` by −2.7% to
@@ -80,11 +83,18 @@ cost of the planner in the middle by −7.3% to +2.9%, that of the moving averag
 
 ## One door
 
-[`eval/final.py`](../eval/final.py) is the only way to that year. It opens for a commit of `main` with
-nothing else in the checkout, for this rule and the code that it names by a digest, and only if there is no
-trace of an earlier run. A second run takes a reason, and then both results are shown.
+[`eval/final.py`](../eval/final.py) is the only way to that year, and [a check](../scripts/check_wall.py) refuses
+the plain ways around it in `src/`, `eval/`, `scripts/` and `tests/`. It opens only for a run on GitHub that
+everybody can see, of a commit of `main` with nothing else in the checkout, for this rule and the code that it
+names by a digest, and if there is no trace of an earlier run. A second run takes a reason, and then both
+results are shown. If the answers differ, nothing is claimed for that question. If something was repaired in
+between, each run is judged by the judge of its own commit, and both printouts are published. They are made by
+`eval/final.py judge`, which refuses every commit but the one that played.
 
-**Changes of the rule** before it was merged, each with its reason. On 26 December 2026, between the two
-rehearsals: the judge's last section says how small a difference can be seen. It had given the smaller chance
-of two directions as the largest possible one, and had left out the twelve signs. Now it gives both and counts
-the signs, so the rule names another digest. No question, limit or sentence changed, and no answer.
+**Changes of the rule** before it was merged, each with its reason, while the year stayed closed:
+- 25 December 2026, between two rehearsals. The judge's last section, how small a difference can be seen, had
+  given the smaller chance of two directions as the largest and left out the twelve signs. Now it gives both
+  and counts the signs. No question, limit or sentence changed, and no answer.
+- 25 and 26 December 2026, after a review. The rule blamed the tuner if nothing was shown at fixed levels,
+  and two other causes said more than was measured. With any typed reason, the door opened for a run that
+  nobody can see. After a repair, the judge would have asked for an untrue sentence. All of this is mended.
