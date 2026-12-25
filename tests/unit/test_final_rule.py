@@ -152,6 +152,15 @@ def test_the_page_asks_the_same() -> None:
     assert len(page.splitlines()) <= 90
 
 
+def test_the_page_gives_the_numbers_of_the_rehearsal() -> None:
+    printout = PAGE.with_name("results") / "rehearsal" / "judge.txt"
+    behind = printout.read_text(encoding="utf-8").split("\n\n2. ")[1].split("\n\n")[0]
+    measured = re.findall(r"measured ([+-][\d.]+%)", behind)
+    rows = [line for line in PAGE.read_text("utf-8").splitlines() if re.match(r"\| \d \| ", line)]
+    told = [row.replace("\u2212", "-").split(" | ")[4].rstrip(" |") for row in rows]
+    assert told == [", ".join(measured[i : i + 3]) for i in range(0, 15, 3)]
+
+
 def test_its_hash_changes_with_one_letter(tmp_path: Path) -> None:
     copy = tmp_path / "final.yaml"
     copy.write_text(RULE.read_text().replace("the trees were worth it", "the trees were worth it!"))
