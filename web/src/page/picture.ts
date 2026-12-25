@@ -8,7 +8,7 @@
  */
 import { weeksOf, type Week } from "./account";
 import { $, el } from "./dom";
-import { cleared, createFog, smooth, type Air, type Box, type Fog } from "./fog";
+import { cleared, createFog, smooth, type Air, type Box, type Fog, type Weather } from "./fog";
 import type { ShelfLog } from "./messages";
 
 /** Weeks before the game that a wide picture shows. */
@@ -120,6 +120,8 @@ export function createPicture(): Picture {
   /** What each week, and the layer of outlines, looks like now. */
   let drawn = new Map<number, string>();
   let sketched = "";
+  /** The weather that the fog was drawn for. */
+  let blown = "";
 
   function measure(count: number): { short: boolean; empty: boolean } {
     // The style sheet shows one long shelf on a wide page, and two on a narrow one.
@@ -170,7 +172,7 @@ export function createPicture(): Picture {
     ground.fillRect(0, 0, width, height);
     stripes = striped(ground, wide);
     drawn = new Map();
-    sketched = "";
+    sketched = blown = "";
 
     // Whole pixels from one line to the next, on any screen: else some lines would be thicker than others.
     const usual = wide ? 7 : 5;
@@ -181,7 +183,8 @@ export function createPicture(): Picture {
       to: board.to,
       left: gutter,
       pitch,
-      bank: i > 0 ? null : wide ? { low: board.top + 40, sway: 60 } : { low: board.top + 11, sway: 22 },
+      // It must not hang down to the tallest stock, for which `fitting` leaves room.
+      bank: i > 0 ? null : wide ? { low: board.top + 20, sway: 34 } : { low: board.top + 8, sway: 16 },
     }));
     fog = createFog({
       width,
@@ -346,7 +349,7 @@ export function createPicture(): Picture {
       const flies = 1 - LANDS(moment);
       const missed = wanted ? Math.round((wanted[t]! - week.sold) * part(clearedAt(t), 0.35, 0.95)) : 0;
       column(t, `${sold} ${week.start} ${flies} ${missed}`, () => {
-        const had = Math.max(week.start - week.arrived, sold);
+        const had = flies > 0 ? Math.max(week.start - week.arrived, sold) : week.start;
         const kept = (all: Pack[]) => hollow(ground, all, "#a3c7b1", wide ? 1.5 : 1);
         solid(ground, packs(t, 0, sold), "#f6faf4", "rgb(12 46 32 / 15%)");
         kept(packs(t, sold, had));
@@ -369,15 +372,15 @@ export function createPicture(): Picture {
     if (!log) return;
     const paper = "rgb(235 239 232 / 90%)";
     const dashes = wide ? [4, 3] : [2.5, 1.5];
-    const here = (all: Pack[]) => hollow(sketch, all, "#2a5a42", wide ? 1.75 : 1.25, [], paper);
+    const here = (all: Pack[], behind = paper) => hollow(sketch, all, "#2a5a42", wide ? 1.75 : 1.25, [], behind);
     const due = (all: Pack[]) => hollow(sketch, all, "#2a5a42", wide ? 1.5 : 1, dashes, paper);
     const wish = (all: Pack[]) => hollow(sketch, all, "#0c2419", wide ? 2 : 1.25, dashes, "#fff");
     if (passed < 1) {
       // The outlines of the week that passes go with the fog that draws back from it.
       const { start, arrived } = weeks[now - 1]!;
       sketch.globalAlpha = 1 - CLEARS(passed);
-      here(packs(now - 1, 0, start - arrived));
-      here(above(packs(now - 1, start - arrived, start), 1 - LANDS(passed)));
+      here(packs(now - 1, 0, start - arrived), "");
+      here(above(packs(now - 1, start - arrived, start), 1 - LANDS(passed)), "");
       sketch.globalAlpha = 1;
     }
     if (now === log.weeks) return;
@@ -400,12 +403,8 @@ export function createPicture(): Picture {
   // ---- the fog, with a mark on every week that ended empty ----
 
   function paintFog(wind: number): void {
-    if (lifted === 1) {
-      air.clearRect(0, 0, fog.columns, fog.rows);
-      return;
-    }
     const { short, pitch } = place!;
-    fog.draw(pixels, {
+    const weather: Weather = {
       known: weeks.length - (passed < 1 ? 1 - CLEARS(passed) : 0),
       hiddenAbove: weeks.map(hidden),
       marks: marks.map(({ week }) => {
@@ -420,7 +419,12 @@ export function createPicture(): Picture {
       }),
       wind,
       lifted,
-    });
+    };
+    const key = lifted === 1 ? "clear" : JSON.stringify(weather);
+    if (blown === key) return;
+    blown = key;
+    if (lifted === 1) return air.clearRect(0, 0, fog.columns, fog.rows);
+    fog.draw(pixels, weather);
     air.putImageData(picture, 0, 0);
   }
 

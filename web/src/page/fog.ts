@@ -230,7 +230,8 @@ export function createFog(sky: Sky): Fog {
 
       for (let j = 0; j < lines; j++) {
         const y = (j + 0.5) * gap;
-        const board = Math.max(airs.findIndex((air) => y < air.bottom), 0);
+        // A line that lies across a board belongs to the air above it.
+        const board = Math.max(airs.findIndex((air) => y - gap / 2 < air.bottom), 0);
         const air = airs[board]!;
         const ragged = NOISE[(j * 37) % NOISE.length]!;
         lie(air, y, ragged, weather);

@@ -125,26 +125,27 @@ test("nothing moves when less movement is asked for", async ({ page }) => {
 // ---- a week passes ----
 
 test("a week passes in 0.4 seconds, and leaves the picture that a still page has", async ({ still, browser }) => {
-  const weeks = byHand(shop, demand, ROW, [0, 0, 0]);
-  await order(still, 0);
-  await order(still, 0);
+  // With no orders at all: the first week that ends with an empty shelf.
+  const weeks = byHand(shop, demand, ROW, Array<number>(24).fill(0));
+  const last = weeks.findIndex(({ left }) => left === 0);
+  expect(weeks[last]!.sold).toBeGreaterThan(3);
+  for (let week = 0; week < last; week++) await order(still, 0);
   await ended(still);
   const start = await pixels(still);
-  await order(still, 0); // the third week ends with an empty shelf
-  expect(weeks[2]!.left).toBe(0);
-  await expect(said(still)).toContainText("Week 3:"); // the words don't wait
-  /** The packs of the week that passes, from sold ones to all that there were. */
+  await order(still, 0);
+  await expect(said(still)).toContainText(`Week ${last + 1}:`); // the words don't wait
+  /** The sold packs of the week that passes, and how much of its mark is to be seen. */
   const sold: number[] = [];
   const marked: number[] = [];
   for (const ms of [40, 80, 80, 80, 80]) {
     await still.clock.runFor(ms);
-    sold.push((await packs(still, 3))[2]!["#f6faf4"] ?? 0);
+    sold.push((await packs(still, last + 1))[last]!["#f6faf4"] ?? 0);
     marked.push(Number(await still.locator("#marks span").last().evaluate((one) => getComputedStyle(one).opacity)));
   }
   expect(sold[0]).toBe(0);
   expect(sold).toEqual([...sold].sort((a, b) => a - b));
   expect(new Set(sold).size, "one after another").toBeGreaterThan(3);
-  expect(sold.at(-1)).toBe(weeks[2]!.sold);
+  expect(sold.at(-1)).toBe(weeks[last]!.sold);
   expect(marked[0]).toBe(0);
   await still.clock.runFor(60);
   const after = await pixels(still);
@@ -157,7 +158,7 @@ test("a week passes in 0.4 seconds, and leaves the picture that a still page has
   await page.goto(still.url());
   await expect(go(page)).toHaveText("Order 12");
   await page.evaluate(() => document.fonts.ready);
-  for (let i = 0; i < 3; i++) await order(page, 0);
+  for (let week = 0; week <= last; week++) await order(page, 0);
   const [ground, , plan] = await pixels(page);
   expect([later[0], later[2]]).toEqual([ground, plan]);
   const marks = (one: Page) => one.locator("#marks").innerHTML();
@@ -193,7 +194,8 @@ test("a run passes eight weeks a second and stops at the first empty shelf", asy
   expect(first).toBeGreaterThan(5);
   await still.locator("#again").click();
   await expect(now(still)).toHaveText("week 2"); // the first week passes
-  for (let week = 2; week < first; week++) {
+  await still.clock.runFor(20); // a picture comes up to 16 ms after its time
+  for (let week = 2; week <= first; week++) {
     await still.clock.runFor(125);
     await expect(now(still)).toHaveText(`week ${week + 1}`);
   }
@@ -232,7 +234,7 @@ test("the fog lifts from left to right in 3.6 seconds, and what was missed comes
   const weeks = await lift(still, 7);
   const missed = weeks.map((week) => week.missed);
   // Whoever hears the page has the whole end at once. Whoever sees it sees no words yet.
-  await expect(still.getByRole("heading", { level: 1 })).toHaveText(/^People wanted \d+\. You sold \d+\.$/);
+  await expect(still.getByRole("heading", { level: 1 })).toHaveText(/^People wanted\s\d+\. You\ssold\s\d+\.$/);
   await expect(still.getByRole("heading", { name: "Run another shelf" })).toHaveCount(1);
   expect(await still.evaluate(() => document.activeElement?.id)).toBe("head");
   expect(await opacity(still, "#title")).toBe(0);

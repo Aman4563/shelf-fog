@@ -19,7 +19,7 @@ const motion = createMotion($("scene"), picture.paint, picture.breeze);
 /** A later order would arrive after the end, so the last two weeks run by themselves. */
 const ORDERS = weeksPlayed - 2;
 const MOST = 999;
-/** After the last order the same button lifts the fog, once nobody has pressed it for this long. */
+/** After the last single order the same button lifts the fog, once nobody has pressed it for this long. */
 const PAUSE = 500;
 
 const units = $<HTMLInputElement>("units");
@@ -130,7 +130,6 @@ function show(text?: readonly Piece[]): void {
   for (const id of ["less", "units", "more", "again", "rush"]) $(id).hidden = over;
   $("afresh").hidden = now === 0;
   $("prices").hidden = now > 0;
-  if (over && !lifts) resting = performance.now() + PAUSE;
   lifts = over;
   buttons();
   if (over && inForm) $("go").focus();
@@ -330,6 +329,7 @@ async function play(until: "once" | "empty" | "end", amount: number): Promise<vo
   }
   if (until === "once") {
     // The page says at once what happened, and the shelf shows it.
+    if (isOver(log)) resting = performance.now() + PAUSE;
     motion.show(
       passing(from, (t) => (t === from ? WEEK.one : WEEK.last)),
       () => {

@@ -333,12 +333,19 @@ its shop would see. `cd web && npm ci && npm run dev` opens it. It is not online
   This rule was written down before the page showed any cost. It looks at past sales alone, but the
   study had already run its planners on this row, as on all 599.
 - **The page can't know.** A worker alone loads what people wanted and what the planners know. Until the
-  visitor lifts the fog after the last week, it sends the visitor's own shop log. A test plays two games
-  with the same record, one of them with 40 more people behind each empty shelf. Up to the end they are
-  equal in every message, in the page's code and in every pixel of the picture, and an answer takes as
-  long in both.
+  visitor lifts the fog after the last week, it sends the visitor's own shop log. The fog is told which
+  weeks it covers, from which height on, and how far the wind has blown it. A test plays two games with
+  the same record, one of them with 40 more people behind each empty shelf, and holds the clock of both.
+  At every moment that it looks at, most of them in the middle of a passing week, the two are equal in
+  every message, in the page's code and in every pixel of the picture. An answer takes as long in both.
+- **What moves, and when nothing does.** The fog drifts, a week passes in 0.4 seconds, and at the end the
+  fog lifts in 3.6. A click never waits for a movement: it ends it. For a visitor whose device asks for
+  less movement nothing moves at all. Nothing is drawn while the page or the shelf is out of sight, and a
+  minute after the last touch the fog comes to rest.
 - **Starting again replays the same half year.** So whoever has run it before can know what people will
-  want. The page says so beside the button.
+  want. The page says so beside the button, and after the end it offers the other 11 shelves first. There
+  it shows what each sold in the 13 weeks before the game, and nothing of the weeks to come. Each shelf
+  keeps its own orders until the tab is closed.
 - **The last two weeks.** Their orders would arrive after the end, so weeks 25 and 26 run by themselves.
 - **The same forecast, judged twice.** Each week the planner with view `none` reads the visitor's record
   and forecasts the next three weeks together, as in the study. It expects the season that the same
