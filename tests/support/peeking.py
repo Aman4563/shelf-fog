@@ -30,7 +30,7 @@ from shelffog.shop import Demand, Shop, replay
 from support import planners
 from support.build import DAY, FRESH, MONDAY, WEEK, open_log, recorded
 
-ROWS = 5
+ROWS, WEEKS = 5, 42
 EXTRA = (1, 5, 60)  # units, wanted on top wherever the shelf sold out anyway
 PROCESSES = int(os.environ.get("TEST_PROCESSES", "2"))
 SAMPLES = 4  # moments per shop from which the future is changed
@@ -90,9 +90,11 @@ class Recorder:
         return order
 
 
-def random_case(rng: np.random.Generator, daily: bool, lost: int = 10, rows: int = ROWS) -> Case:
+def random_case(
+    rng: np.random.Generator, daily: bool, lost: int = 10, rows: int = ROWS, weeks: int = WEEKS
+) -> Case:
     """Long enough for a tuner that acts every 13 weeks, or every 28 days and looks back 56."""
-    past, periods = (15, 70) if daily else (15, 42)
+    past, periods = (15, 70) if daily else (15, weeks)
     shape = (rows, past + periods)
     sales = rng.poisson(rng.uniform(0.5, 6, (rows, 1)), shape)
     # Two rows start to sell late, so that some open during the replay.
@@ -104,11 +106,13 @@ def random_case(rng: np.random.Generator, daily: bool, lost: int = 10, rows: int
     return Case(rules, DAY if daily else WEEK, past, sales, hidden)
 
 
-def random_cases(count: int, seed: int, weekly_only: bool = False, rows: int = ROWS) -> list[Case]:
+def random_cases(
+    count: int, seed: int, weekly_only: bool = False, rows: int = ROWS, weeks: int = WEEKS
+) -> list[Case]:
     """One in three is a daily shop. Each cost of a lost sale comes up in both kinds."""
     rng = np.random.default_rng(seed)
     return [
-        random_case(rng, not weekly_only and i % 3 == 2, LOST[(i + i // 3) % 3], rows)
+        random_case(rng, not weekly_only and i % 3 == 2, LOST[(i + i // 3) % 3], rows, weeks)
         for i in range(count)
     ]
 
