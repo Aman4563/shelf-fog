@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { bundledDemand, bundledShop } from "../data";
+import { bundledDemand, bundledShop, bundledStudy } from "../data";
 import { built, DESK, DIST, expect, liftFog, order, PHONE, serve, test } from "./site";
 
 const tooWide = (page: Page) =>
@@ -217,6 +217,8 @@ for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE 
 test("the start needs under 250 KB, all from here, and leaves no cookie", async ({ page }) => {
   const site = await serve();
   const files: { name: string; size: number }[] = [];
+  const asked: string[] = [];
+  page.on("request", (request) => asked.push(request.url()));
   page.on("response", async (answer) => {
     files.push({ name: answer.url(), size: (await answer.body()).length });
   });
@@ -227,7 +229,12 @@ test("the start needs under 250 KB, all from here, and leaves no cookie", async 
   const total = files.reduce((all, { size }) => all + size, 0);
   console.log(`first load: ${files.length} files, ${Math.round(total / 1000)} KB`);
   expect(total).toBeLessThan(250_000);
-  expect(files.filter(({ name }) => name.includes("demand-"))).toHaveLength(1);
+  // Once each, and by the worker.
+  const at = ["worker-", "demand-", "study-"].map((name) => {
+    expect(asked.filter((one) => one.includes(name)), name).toHaveLength(1);
+    return asked.findIndex((one) => one.includes(name));
+  });
+  expect(at[0]).toBeLessThan(Math.min(at[1]!, at[2]!));
 
   await order(page, 5);
   const context = page.context();
@@ -239,13 +246,39 @@ test("the start needs under 250 KB, all from here, and leaves no cookie", async 
   site.close();
 });
 
-test("what people wanted is in the worker's file alone", () => {
+test("the first picture waits for no sales and for nothing that the planners know", async ({ page }) => {
+  const site = await serve();
+  const held: (() => void)[] = [];
+  await page.route(/\/(shop|demand|study)-[^/]+\.json$/, async (route) => {
+    await new Promise<void>((goOn) => held.push(goOn));
+    await route.continue();
+  });
+  await page.goto(site.url);
+  await expect.poll(() => held.length).toBe(3);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(page.locator("#said")).toHaveText("The shop is opening.");
+  const colours = await page.locator("#view").evaluate((view) => {
+    const { width, height } = view as HTMLCanvasElement;
+    const { data } = (view as HTMLCanvasElement).getContext("2d")!.getImageData(0, 0, width, height);
+    return new Set(new Uint32Array(data.buffer)).size;
+  });
+  expect(colours).toBeGreaterThan(3); // the shelf and the fog above it are drawn
+  for (const goOn of held) goOn();
+  await expect(page.locator("#go")).toHaveText("Order 12");
+  site.close();
+});
+
+test("what people wanted is in the worker's files alone, and so is what the planners know", () => {
   const wanted = bundledDemand().wanted.map((row) => row.slice(0, 8).join(","));
+  const known = Object.values(bundledStudy().planners).map(({ averages }) => averages.at(-1)!.toString());
   const past = bundledShop().history.sold.map((row) => row.slice(-13).join(","));
   const page = readFileSync(join(DIST, "index.html"), "utf8") + built("index.js") + built("worker.js");
-  for (const row of [...wanted, ...past]) expect(page).not.toContain(row);
+  for (const part of [...wanted, ...known, ...past]) expect(page).not.toContain(part);
   for (const row of wanted) expect(built("demand.json")).toContain(row);
-  // The page doesn't even know the file's name. Only the worker does.
-  expect(built("index.js")).not.toContain("demand-");
-  expect(built("worker.js")).toContain("demand-");
+  for (const average of known) expect(built("study.json")).toContain(average);
+  // The page doesn't even know the files' names. Only the worker does.
+  for (const name of ["demand-", "study-"]) {
+    expect(built("index.js")).not.toContain(name);
+    expect(built("worker.js")).toContain(name);
+  }
 });

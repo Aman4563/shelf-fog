@@ -1,4 +1,4 @@
-"""The small data file of the browser page: made again from the pinned sales, and compared."""
+"""The small data files of the browser page: made again from the pinned sales, and compared."""
 
 import hashlib
 import json
@@ -10,11 +10,16 @@ import numpy as np
 import pytest
 
 from eval.opening import live, opening_stock
-from eval.periods import LAST_OPEN
+from eval.periods import LAST_OPEN, WEEK
 from eval.studies import Study, weekly_study
-from scripts.make_bundle import build
-from shelffog.data import load_vn2
+from scripts.make_bundle import GAME, PLANNERS, build
+from shelffog.data import Row, load_vn2
+from shelffog.forecast import season
+from shelffog.planner import LevelPlanner
+from shelffog.repair import Floats, History
 from shelffog.rules import VN2
+from shelffog.settings import LOST
+from shelffog.shop import replay_with_notes
 
 ROOT = Path(__file__).resolve().parents[2]
 CACHE = ROOT / ".cache"
@@ -73,6 +78,36 @@ def test_the_played_weeks_are_in_their_own_part(study: Study) -> None:
     assert shop["opening"]["transit"] == stock.transit.tolist()
 
 
+@pytest.mark.parametrize("lost", LOST)
+@pytest.mark.parametrize("view", PLANNERS)
+def test_the_averages_give_each_morning_the_season_of_all_599_rows(
+    study: Study, monkeypatch: pytest.MonkeyPatch, view: str, lost: int
+) -> None:
+    used: list[Floats] = []
+
+    def noting(history: History) -> Floats:
+        used.append(season(history))
+        return used[-1]
+
+    monkeypatch.setattr("shelffog.forecast.season", noting)
+    shop, log = study.open(GAME, lost, view == "all-sales")
+    planner = replay_with_notes(shop, PLANNERS[view], log).planner
+    assert isinstance(planner, LevelPlanner)
+    found = read("study.json")
+    assert found["shelves"] == len(study.rows) == 599
+    kept = found["planners"][view]
+    assert kept["levels"] == planner.levels
+    assert len(used) == GAME.periods
+    before = study.past(GAME)
+    assert len(kept["averages"]) == before + GAME.periods - 1  # The last week follows all orders.
+    for week, factors in enumerate(used):
+        # One row that sold the average has the season of them all.
+        value = np.array([kept["averages"][: before + week]])
+        row = (Row("1-1", 1, 1, {}),)
+        one = History(row, study.start, WEEK, value, np.ones_like(value), value < 0)
+        assert np.array_equal(season(one), factors), week
+
+
 def test_the_settings_are_those_of_the_study() -> None:
     shop = read("shop.json")
     chosen = json.loads((ROOT / "src/shelffog/settings.json").read_text(encoding="utf-8"))
@@ -91,3 +126,6 @@ def test_the_file_says_where_it_comes_from() -> None:
         assert about["licence"] == "CC BY 4.0"
         assert "VN2" in about["source"] and "Vandeput" in about["credit"]
         assert about["seed"] == 11 and "quarter" in about["rule"]
+    about = read("study.json")["about"]
+    assert about["licence"] == "CC BY 4.0"
+    assert "Vandeput" in about["credit"] and "average sales of all 599 rows" in about["changes"]
