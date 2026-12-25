@@ -150,7 +150,8 @@ test("nothing moves when a visitor asks for that", async ({ open, page }) => {
 });
 
 for (const [name, viewport] of Object.entries({ "wide page": DESK, phone: PHONE })) {
-  test(`nothing jumps while a ${name} opens, or when a week ends`, async ({ open, page }) => {
+  test(`nothing jumps while a ${name} opens, or when a week ends`, async ({ open, page, browserName }) => {
+    test.skip(browserName === "webkit", "Safari doesn't tell a page what jumps");
     await page.setViewportSize(viewport);
     await page.addInitScript(() => {
       const jumps: string[] = [];
