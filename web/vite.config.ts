@@ -30,9 +30,11 @@ function fromFiles(): Plugin {
             `${link(`${CODE}/${one.link}`, "The rule and the whole result")}</p>`,
         )
         .join("\n");
-      const { source, credit, changes, files, licence, licenceLink } = JSON.parse(
-        bundled("shop.json").toString(),
-      ).about;
+      const [shop, study] = ["shop.json", "study.json"].map(
+        (file) => JSON.parse(bundled(file).toString()).about,
+      );
+      const { source, credit, files, licence, licenceLink } = shop;
+      const changes = `${shop.changes} ${study.changes}`;
       const credits =
         `<p>${safe(source)}, under ${link(licenceLink, licence)}. ${safe(changes)}</p>` +
         `<p>${safe(credit)} ${link(files, "The files")}.</p>`;
@@ -52,7 +54,11 @@ function fromFiles(): Plugin {
 export default defineConfig({
   root: WEB,
   base: "./", // the page works in any folder of any site
-  define: { SHOP_INTEGRITY: integrity("shop.json"), DEMAND_INTEGRITY: integrity("demand.json") },
+  define: {
+    SHOP_INTEGRITY: integrity("shop.json"),
+    DEMAND_INTEGRITY: integrity("demand.json"),
+    STUDY_INTEGRITY: integrity("study.json"),
+  },
   plugins: [fromFiles()],
   worker: { format: "es" },
   build: {

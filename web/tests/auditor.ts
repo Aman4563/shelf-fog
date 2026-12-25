@@ -1,13 +1,11 @@
 /**
- * Checks what the page says at the end against numbers worked out another way: from the shop by hand,
- * from the planners' ledgers and from a planner that reads the finished record cut back to each week.
+ * Checks what the page says at the end against numbers worked out another way: the visitor's shelf and
+ * their forecasts by hand, and the planners' bills from Python's planners among all 599 shelves.
  * A sentence that isn't on the list below is a problem too: nobody would check it.
  */
 import type { DemandData, ShopData } from "../src/engine/game";
-import type { ShopLog } from "../src/engine/log";
-import { newPlanner, planOrder } from "../src/engine/planner";
-import { playAll } from "./play";
-import { byHand } from "./ways";
+import { game12, VIEWS } from "./data";
+import { byHand, forecastByHand } from "./ways";
 
 export type Who = "you" | "none" | "floor" | "all-sales";
 export const PEOPLE: Record<Who, string> = {
@@ -35,55 +33,41 @@ export interface Facts {
 
 const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0);
 
-/** The log as it was before week `week` was played. */
-function cutBack(log: ShopLog, week: number): ShopLog {
-  const past = <T>(part: readonly (readonly T[])[], more = 0) =>
-    part.map((row) => row.slice(0, log.since + week + more));
-  return {
-    rows: log.rows,
-    firstWeek: log.firstWeek,
-    since: log.since,
-    sold: past(log.sold),
-    endedEmpty: past(log.endedEmpty),
-    notObserved: past(log.notObserved),
-    nothingToSell: past(log.nothingToSell),
-    ordered: past(log.ordered),
-    shelf: past(log.shelf, 1),
-    transit: past(log.transit, 1),
-  };
-}
+const games = game12();
 
 export function facts(shop: ShopData, demand: DemandData, row: number, orders: number[]): Facts {
   const weeks = byHand(shop, demand, row, orders);
-  // The opening stock has the past average of each product on its way.
-  const all = shop.rows.map((_, i) =>
-    weeks.map((_, week) => (i === row ? (orders[week] ?? 0) : shop.opening.transit[i]![0]!)),
-  );
-  const { lostSaleCosts, holdCost, startLevel, window } = shop.settings;
+  const { holdCost } = shop.settings;
 
   const costs: Facts["costs"] = {};
-  for (const price of lostSaleCosts) {
-    const { visitor, planners } = playAll(shop, demand, price, all);
-    const paid = ({ ledger }: typeof visitor) => ({
-      left: holdCost * sum(ledger.left[row]!),
-      missed: price * sum(ledger.lost[row]!),
-      all: sum(ledger.cost[row]!),
+  for (const { lost: price, amongAll } of games) {
+    const [left, missed] = [
+      holdCost * sum(weeks.map((week) => week.left)),
+      price * sum(weeks.map((week) => week.missed)),
+    ];
+    const [none, floor, all] = VIEWS.map((view) => {
+      const { ledger } = amongAll[view];
+      return {
+        left: holdCost * sum(ledger.left[row]!),
+        missed: price * sum(ledger.lost[row]!),
+        all: sum(ledger.cost[row]!),
+      };
     });
     costs[price] = {
-      you: paid(visitor),
-      none: paid(planners.none),
-      floor: paid(planners.floor),
-      "all-sales": paid(planners["all-sales"]),
+      you: { left, missed, all: left + missed },
+      none: none!,
+      floor: floor!,
+      "all-sales": all!,
     };
   }
 
-  const { log } = playAll(shop, demand, lostSaleCosts[0]!, all).visitor;
-  let reader = newPlanner("none", { window, startLevel, target: 0.5 });
+  // The season of the planner that believes its record, as Python's had it on each morning.
+  const seasons = games[0]!.amongAll.none.season;
+  const record = weeks.map(({ sold }) => sold);
   const forecasts = weeks.slice(2).map((_, week) => {
-    reader = planOrder(reader, cutBack(log, week)).planner;
     const three = weeks.slice(week, week + 3);
     return {
-      forecast: reader.issued[week]![row]!,
+      forecast: forecastByHand(shop, row, record.slice(0, week), seasons[week]!),
       sold: sum(three.map(({ sold }) => sold)),
       wanted: sum(three.map(({ wanted }) => wanted)),
       dark: three.some(({ left }) => left === 0),

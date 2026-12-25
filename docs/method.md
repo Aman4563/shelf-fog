@@ -252,30 +252,40 @@ expire.
 ## The shop in the browser
 
 [`web/src/engine/`](../web/src/engine/) holds the same shop and three of the planners in TypeScript,
-for [a page](#the-page) on which a visitor runs one shelf. It plays the 12 rows of the
-[data file](../web/bundle/), chosen by a rule that is written in the file. The rule reads only the
+for [a page](#the-page) on which a visitor runs one shelf. It can be any of the 12 rows of the
+[data files](../web/bundle/), chosen by a rule that is written in the files. The rule reads only the
 sales before the game and which weeks have no usable record, never a planner's result. The study had
 already run its planners on all 599 rows over these weeks. A row code is the store and the product:
 4-124 is product 124 in store 4.
 
-- The page's shop holds only these rows. So the season factors come from these 12 rows alone, and one
-  of them, 60-23, made 70% of all their sales before the game: its season sets that of all. For each
-  of the 12 rows the planners here order more than the same ones among all 599, and on 4-124 they pay
-  about three times as much. The page says that they order more, and why. The level of `share`, one for
-  all shelves of a shop, comes from these rows alone too, but in these 26 weeks it is the same in both.
-- The visitor and the three planners start alike on 17 October 2022, with the study's opening stock
-  and the real history before. The 26 weeks up to 10 April 2023 are played.
+- The visitor and the three planners each run this one shelf. They start alike on 17 October 2022,
+  with the study's opening stock and the real history before. The 26 weeks up to 10 April 2023 are
+  played.
 - The planners are the moving average of 26 weeks under the views `none` and `floor`, and the same
   one shown all sales, a yardstick. All use the tuner `share`, from level 1.5.
+- **They order exactly what they order in a shop of all 599 shelves.** A planner learns two things from
+  all shelves of its shop together: the season factors and the level. Here both come from a shop of all
+  599 rows that opens on the same day and is run by the same planner.
+  [`scripts/make_bundle.py`](../scripts/make_bundle.py) runs it and writes down what a shelf sold in
+  each week, on average, and the level of each order. From these averages the page works out the season
+  factors of each morning. A test compares them with those of the planner in Python, to the last bit,
+  and so it does with every order, delivery, sale and forecast, for all 12 rows, the three planners and
+  the three prices of a missed sale.
+- These shops of 599 shelves open in October 2022. So they are not the study's published runs, which
+  open in April 2021 and never restart their stock.
+- **Changed after we had seen the results on the page.** At first its shop held the 12 rows only, and
+  the planners learned the season from these. One of them, 60-23, had made 70% of all their sales
+  before the game, so its season set that of all. For each of the 12 rows the planners ordered more
+  than they do now, and on 4-124 they paid about three times as much. The levels were the same as now.
 - Until the last week was played, a game gives out the visitor's own shop log and nothing else. That
   stops a page from showing too much by mistake. It doesn't stop a visitor, who can read the data
   file.
 - Only what these planners need is there: weekly goods that never expire, and rows that are all open
   from the first week.
 
-The tests let Python's shop and planners play 200 made-up shops and the 12 rows, and compare every
-number of every week, to the last bit, with what TypeScript does. To get there, TypeScript adds long
-rows of numbers in the order that NumPy does.
+In 200 made-up shops and in a shop of the 12 rows, the planners learn from the shelves that are there.
+Python plays these too, and a test compares every number of every week, to the last bit. To get there,
+TypeScript adds long rows of numbers in the order that NumPy does.
 
 ```sh
 uv run shelffog fetch vn2
@@ -292,21 +302,20 @@ its shop would see. `cd web && npm ci && npm run dev` opens it. It is not online
   and 61-39 with 3. Eight of the others sold about one a week or less, and such a shelf shows little.
   This rule was written down before the page showed any cost. It looks at past sales alone, but the
   study had already run its planners on this row, as on all 599.
-- **The page can't know.** A worker alone loads what people wanted. Until the visitor lifts the fog
-  after the last week, it sends the visitor's own row of the shop log. A test plays two games with the
-  same record, one of them with 40 more people behind each empty shelf. Up to the end they are equal in
-  every message, in the page's code and in every pixel of the picture.
-- **One shelf.** The visitor orders one product, and the other eleven get their past average, the mean of
-  the last 13 weeks. Only the visitor's product is compared. Orders for the last two weeks would arrive
-  after the end, so weeks 25 and 26 run by themselves.
+- **The page can't know.** A worker alone loads what people wanted and what the planners know. Until the
+  visitor lifts the fog after the last week, it sends the visitor's own shop log. A test plays two games
+  with the same record, one of them with 40 more people behind each empty shelf. Up to the end they are
+  equal in every message, in the page's code and in every pixel of the picture.
+- **The last two weeks.** Their orders would arrive after the end, so weeks 25 and 26 run by themselves.
 - **The same forecast, judged twice.** Each week the planner with view `none` reads the visitor's record
-  and forecasts the next three weeks together, as in the study. 24 of these forecasts have all their
-  weeks inside the game. Their mean error, in packs, is worked out by what was sold and by what was
-  wanted. The first one is what the study's own function gives, and a test compares the two.
+  and forecasts the next three weeks together, as in the study. It expects the season that the same
+  planner knew that morning among all 599 shelves. 24 of these forecasts have all their weeks inside the
+  game. Their mean error, in packs, is worked out by what was sold and by what was wanted. The first one
+  is what the study's own function gives, and a test compares the two.
 - **Three prices.** The orders are the same at each price of a missed sale, and only the bill changes. The
-  visitor's are given. The planners aim at another share of empty shelves for each price. But here fewer
-  shelves emptied than any of these aims allows, so at each price the level went down whenever it was
-  looked at, every fourth week, and the orders came out the same.
+  visitor's are given. The planners aim at another share of empty shelves for each price. But fewer of
+  the 599 shelves emptied than any of these aims allows, so at each price the level went down whenever it
+  was looked at, every fourth week, and the orders came out the same.
 - **"Wanted" is what the real shop sold.** Its own shelf may have been empty too, so even that number can
   be too low. The page says so below its result.
 - **Every sentence at the end follows from the numbers.** A test plays all 12 products in six ways, reads

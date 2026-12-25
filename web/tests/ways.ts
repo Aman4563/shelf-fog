@@ -45,3 +45,28 @@ export function byHand(shop: ShopData, demand: DemandData, row: number, orders: 
     return { arrived, start, wanted, sold, left: shelf, missed: wanted - sold };
   });
 }
+
+/** The number of the week that starts on this Monday: a week belongs to the year of its Thursday. */
+function numberOf(monday: string, later: number): number {
+  const day = new Date(monday);
+  day.setUTCDate(day.getUTCDate() + 7 * later + 3);
+  const newYear = Date.UTC(day.getUTCFullYear(), 0, 1);
+  return 1 + Math.floor((day.getTime() - newYear) / 604_800_000);
+}
+
+/**
+ * Units expected in the next three weeks together: what the shelf sold in the last 26 weeks that count,
+ * each without its season, times the season to come. It shares nothing with the engine either.
+ */
+export function forecastByHand(shop: ShopData, row: number, sold: number[], season: number[]): number {
+  const record = [...shop.history.sold[row]!, ...sold];
+  const factor = (week: number) => season[numberOf(shop.firstWeek, week)]!;
+  const first = record.findIndex((units) => units > 0);
+  const counts = record.map((units, week) => ({ units, week })).filter(
+    ({ week }) => first >= 0 && week >= first && !shop.history.notObserved[row]![week],
+  );
+  const last = counts.slice(-shop.settings.window).map(({ units, week }) => units / factor(week));
+  if (last.length === 0) return 0;
+  const level = last.reduce((a, b) => a + b) / last.length;
+  return level * [0, 1, 2].reduce((all, k) => all + factor(record.length + k), 0);
+}

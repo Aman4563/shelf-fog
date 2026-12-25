@@ -1,7 +1,7 @@
-/** Which product the page opens with, and what the other eleven order. Past sales alone decide. */
+/** Which product the page opens with. Past sales alone decide. */
 import { expect, test } from "@playwright/test";
 
-import { openingRow, pastAverage, soldBefore } from "../src/page/products";
+import { openingRow, soldBefore } from "../src/page/products";
 import { bundledShop } from "./data";
 
 const shop = bundledShop();
@@ -32,13 +32,6 @@ test("the rule looks at past sales and nothing else", () => {
 });
 
 test("every one of the 13 weeks before the game has a record", () => {
+  shop.rows.forEach((_, row) => expect(soldBefore(shop, row)).toHaveLength(13));
   for (const row of shop.history.notObserved) expect(row.slice(-13)).not.toContain(true);
-});
-
-test("the past average is what the study's opening stock was made from", () => {
-  shop.rows.forEach((_, i) => {
-    expect(soldBefore(shop, i)).toHaveLength(13);
-    const average = pastAverage(shop, i);
-    expect([average, average]).toEqual(shop.opening.transit[i]);
-  });
 });

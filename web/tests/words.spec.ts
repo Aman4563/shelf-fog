@@ -5,11 +5,12 @@ import { createHalfYear } from "../src/page/halfyear";
 import type { Bill, Ending, ShelfLog } from "../src/page/messages";
 import { answer, before, bills, outcome, plain, verdict, week } from "../src/page/words";
 import { audit, facts, PEOPLE, type Shown, type Who } from "./auditor";
-import { bundledDemand, bundledShop } from "./data";
+import { bundledDemand, bundledShop, bundledStudy } from "./data";
 import { WAYS } from "./ways";
 
 const shop = bundledShop();
 const demand = bundledDemand();
+const study = bundledStudy();
 const PRICES = shop.settings.lostSaleCosts;
 const { holdCost } = shop.settings;
 
@@ -39,7 +40,7 @@ test("every sentence and number of the end is true", () => {
   shop.rows.forEach((product, row) => {
     for (const [name, way] of Object.entries(WAYS)) {
       const orders = way(shop, row);
-      const half = createHalfYear(shop, demand, product);
+      const half = createHalfYear(shop, demand, study, product);
       for (const units of [...orders, 0, 0]) half.play(units);
       const problems = audit(said(half.log(), half.ending()), facts(shop, demand, row, orders));
       expect(problems, `${product}, ${name}`).toEqual([]);
@@ -67,7 +68,7 @@ function made(weeks: [number, number][], forecast: number[] = []) {
   const ending: Ending = {
     wanted: weeks.map(([, wanted]) => wanted),
     forecast: weeks.map((_, i) => forecast[i] ?? 0),
-    bills: [{ lostSale: 10, you: none, none, floor: none, "all-sales": none }],
+    bills: { you: none, none, floor: none, "all-sales": none },
   };
   return { log, ending };
 }
@@ -134,7 +135,7 @@ test("the two errors are over three weeks together, and the sentence names the s
 test("the answer follows from what the two planners paid", () => {
   const { ending } = made([[1, 1]]);
   const say = (none: Bill, all: Bill) => {
-    ending.bills[0] = { ...ending.bills[0]!, none, "all-sales": all };
+    ending.bills = { ...ending.bills, none, "all-sales": all };
     return answer(ending, 10, 2);
   };
   const hardly =

@@ -29,8 +29,8 @@ export interface Ending {
   wanted: number[];
   /** Made each week from the visitor's record, for three weeks together. */
   forecast: number[];
-  /** For each price of a missed sale, in tenths of a euro. */
-  bills: ({ lostSale: number; you: Bill } & Record<View, Bill>)[];
+  /** The same at each price of a missed sale, because nobody orders anything else then. */
+  bills: Record<"you" | View, Bill>;
 }
 
 /** The page always sends all orders so far. So a new worker can go on where another one stopped. */

@@ -86,7 +86,7 @@ function show(text?: readonly Piece[]): void {
     $("lead").replaceChildren(...drawn(tail));
     $("limit").textContent = limit;
     showForecasts(log, ending);
-    showPrices(ending, settings.holdCost);
+    showPrices(ending, settings.lostSaleCosts, settings.holdCost);
   } else {
     $("head").textContent = opening.head;
     $("lead").textContent = opening.lead;
