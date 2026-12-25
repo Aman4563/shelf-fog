@@ -585,8 +585,12 @@ every week, once the forecast has learned its low sales.
 - **How little these alarms notice** was measured with the older levels. Nothing here shows that the new
   ones do better.
 
-`eval/alarms.py` now refuses to set levels if no row of the tuning year passes the level of some side,
-and [a test](../tests/unit/test_monitor.py) asks the same of the levels that ship.
-[`look_back.py`](../tests/support/look_back.py) makes these trials. Here is
-[what came of them](results/shipped-levels/look-back.json) and the
-[record of that run](results/shipped-levels/look-back-run.json).
+**The levels** were then set in a run of its own. `empty` goes off above 6.37 with the trees, where a
+shelf can reach 7.737, and above 6.898 with the moving average, where it can reach 7.864. `eval/alarms.py`
+now refuses to set levels if no row of the tuning year passes the level of some side, and
+[a test](../tests/unit/test_monitor.py) asks the same of the levels that ship. Here are the
+[counts behind them](results/shipped-levels/alarms.json) and the
+[record of that run](results/shipped-levels/tuning-year.json). The trials above were made by
+[`look_back.py`](../tests/support/look_back.py). Here is
+[what came of them](results/shipped-levels/look-back.json) and
+[their record](results/shipped-levels/look-back-run.json).

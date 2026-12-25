@@ -66,11 +66,12 @@ numbers of 0 or more, and no row sold more than it had. If something is wrong, t
 the row and the week, and writes nothing. It doesn't check whether the stock of one week follows from that
 of the week before.
 
-The trees learn every 13 weeks. Alarms are for a person to read and change no order. One of the four
-numbers behind them is mute: `empty`, the share of weeks that sold out, can't raise an alarm here,
-because its level lies just out of reach. [Their page](docs/alarms.md) says why, and how little these
-alarms notice. With `--planner trees/floor/share/from-1.0/on-alarms`, the trees learn anew by alarms
-instead, which wasn't shown to be better.
+The trees learn every 13 weeks. Alarms are for a person to read and change no order. They come from four
+numbers. One of them counts the weeks that sold out, and goes off after 18 such weeks in a row at the
+earliest. That is slow, and [such alarms noticed little](docs/alarms.md) when they were tested, with
+[older levels](docs/method.md#the-alarm-levels-that-ship) than those that ship now. With
+`--planner trees/floor/share/from-1.0/on-alarms`, the trees learn anew by alarms instead, which wasn't
+shown to be better.
 
 ## In the browser
 

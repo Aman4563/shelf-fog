@@ -1,7 +1,10 @@
 """Four numbers that a shop can watch, and the alarms they raise. All sales here are made up."""
 
+import hashlib
+import json
 import math
 from dataclasses import replace
+from pathlib import Path
 
 import numpy as np
 import pytest
@@ -31,9 +34,10 @@ from shelffog.monitor import (
 )
 from shelffog.planner import LevelPlanner
 from shelffog.rules import VN2, Stock, Units
-from shelffog.settings import LOST, Settings, read_settings
+from shelffog.settings import FILE, LOST, Settings, read_settings
 from shelffog.shop import Demand, Shop, replay_with_notes
 
+ROOT = Path(__file__).resolve().parents[2]
 LOG2 = math.log(2)
 ONE = Usual(1.0, 0.0)  # every forecast usually misses by one unit
 # Far out, so that only what is meant to raise an alarm does.
@@ -582,3 +586,32 @@ def test_a_number_that_falls_silent_is_found(name: str, way: str) -> None:
         levels = {**getattr(alarms, way), name: far}
         moved = replace(settings, alarms={"trees": replace(alarms, **{way: levels})})
         assert mute_sides(moved) == {("trees", way, name, side) for side in sides}
+
+
+def test_the_levels_are_those_of_the_published_run() -> None:
+    """Not the older ones that the results in docs/alarms.md were made with."""
+    records = ROOT / "docs/results"
+    now, before = (
+        json.loads((records / folder / "tuning-year.json").read_text())["files"]["settings.json"]
+        for folder in ("shipped-levels", "alarms")
+    )
+    assert hashlib.sha256(FILE.read_bytes()).hexdigest() == now != before
+
+
+@pytest.mark.parametrize(("forecaster", "weeks"), [("trees", 18), ("average", 21)])
+def test_a_shelf_that_always_sells_out_is_noticed_although_its_forecast_fits(
+    forecaster: str, weeks: int
+) -> None:
+    """The forecast has learned the low sales, so no error shows, however much the row sells.
+
+    docs/method.md, docs/alarms.md and README.md quote these weeks.
+    """
+    log = log_of(np.repeat(units([1], [5], [30]), 60, 1), np.ones((3, 60), np.bool_))
+    watch = roster.watch_of(read_settings(), forecaster, 3)
+    found = look_at_all(log, log.sold * 3.0, watch)
+    mornings = range(weeks, 61, REST)
+    assert found == [(row, "shelf_hides", t) for t in mornings for row in range(3)]
+    # No other number notices it.
+    others = [one for one in watch.monitors if one.name != EMPTY]
+    without = Watch(others, {one.name: watch.levels[one.name] for one in others})
+    assert look_at_all(log, log.sold * 3.0, without) == []

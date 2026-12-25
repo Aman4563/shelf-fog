@@ -9,12 +9,15 @@ cost. The rule asks for two such refits from every start. Nothing ships as a tri
 goes on learning every 13 weeks. That is not because these dates were shown to be enough.
 
 **One of the four numbers behind the alarms was mute, which was found only after the run.** Where all
-four are watched together, as the trigger and `shelffog run` do, `empty` can't raise an alarm. A shelf
-that sold out in 13 of the last 13 weeks reaches 5.471, and the level is 5.472
-([why](#how-often-the-alarms-went-off)). On 27 March 2023, the last morning that counts, start 1 had 6 of
-the 7 alarms that it needed for a second refit. With one more, and all else as it was, the rule would
-have said that fixed dates are enough. Nobody can tell from the files whether the mute number cost that
-alarm.
+four were watched together, as the trigger did, `empty` couldn't raise an alarm. A shelf that sold out in
+13 of the last 13 weeks reaches 5.471, and the level was 5.472 ([why](#how-often-the-alarms-went-off)).
+On 27 March 2023, the last morning that counts, start 1 had 6 of the 7 alarms that it needed for a second
+refit. With one more, and all else as it was, the rule would have said that fixed dates are enough.
+Nobody can tell from the files whether the mute number cost that alarm.
+
+**All figures and levels on this page are those of commit `2f3e8a1`, and the levels that ship now are
+[newer ones](method.md#the-alarm-levels-that-ship), with which `empty` can raise an alarm.** The
+comparison was not run again with them.
 
 **No number is shown to be worth watching.** None of the four that were tried was shown to follow the
 true extra cost of even one planner from every start. This doesn't rest on the alarms or their levels.
@@ -165,12 +168,12 @@ These are alarms per 100 watched rows and year. The levels allowed 5 on the tuni
 All planners here use `floor`, on the usual dates. Fewer of the trees' alarms went off than the levels
 allow. On 12 made-up shops with levels of their own, it had been 2.9 to 9.1.
 
-**Why `empty` is mute among the four.** It counts weeks, so it can take only a few values. In the tuning
+**Why `empty` was mute among the four.** It counts weeks, so it can take only a few values. In the tuning
 year, the highest one, 13 sold-out weeks of 13, already came up more often than each number may go off
 when four are watched. So the level ended just above it: at 5.472 where 5.471 is the most for the trees,
 and at 5.562 where 5.561 is the most for the moving average. Watched alone, `empty` may raise more
-alarms, and there its level can be reached. All other levels can be reached too.
-[A test](../tests/unit/test_monitor.py) now asks this for each side of each number, and names this gap.
+alarms, and there its level could be reached. All other levels could be reached too.
+[A test](../tests/unit/test_monitor.py) now asks this for each side of each number that ships.
 
 ## SIMULATED changes
 
@@ -280,8 +283,9 @@ result files after the verdict:
   and the other wasn't.
 - **What an alarm can't see.** All four numbers come from the shop's own log and forecasts. So they can't
   know what people wanted at an empty shelf. A forecast that has learned from low sales agrees with them,
-  and nothing goes off. Most single rows sell so little that chance hides a change. And no alarm here
-  looks at the whole shop at once.
+  and nothing goes off. (With the [newer levels](method.md#the-alarm-levels-that-ship), `empty` does, but
+  after 18 sold-out weeks in a row at the earliest, or 21 with the moving average.) Most single rows sell
+  so little that chance hides a change. And no alarm here looks at the whole shop at once.
 - **What `censored` can't see.** It never reads a sold-out week as a forecast that was too high, because
   it puts in what the forecast itself expects behind that week. On made-up rows that sell out in 9 of 10
   weeks, a forecast of three times the demand even looks a little better than the right one.
@@ -291,11 +295,14 @@ result files after the verdict:
 
 - The run took one free machine 97 minutes. [Its record](results/alarms/comparing-year.json) names the
   commit, the machine, the libraries and the hash of all 363 result files. They take up 44 MB and aren't
-  in this repository. To make them again, push commit `2f3e8a1` to a branch `runs/refits-<name>`.
+  in this repository. To make them again, push commit `2f3e8a1` to a branch `runs/refits-<name>`. The
+  judge, `eval/gate_trigger.py`, knows them by these hashes. So it still takes them, although the code and
+  the levels have changed.
 - What refits every 13 weeks cost was known from an earlier run. This one gave the same to the last digit
   from all three starts.
 - [The alarm levels](results/alarms/alarms.json) are from the tuning year alone. That step ran before the
   rule was written. It was repeated with the final code, at commit `2f3e8a1`, and gave the same files.
+  `src/shelffog/settings.json` holds them there.
   [Its record](results/alarms/tuning-year.json) names the commit `9533d52…-changed`, because this step
   itself writes the levels into `settings.json`.
 - All numbers are worked out from the VN2 sales, published by SupChains under CC BY 4.0
